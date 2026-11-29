@@ -977,7 +977,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         double nodeScale = Math.Clamp((1.5 - bestMoveFraction) * 1.35, 0.55, 1.65);
                         targetTime = Math.Min(Math.Max(1, _engine._timeManager.HardLimitMs - 1), (long)(targetTime * nodeScale));
                     }
-                    if (currentElapsed >= targetTime || currentElapsed + (iterDuration * 2) >= _engine._timeManager.HardLimitMs)
+                    // Minimum-depth guard: avoid aborting at depth <= 4 while >= 30% of hard time remains
+                    bool allowEarlyExit = currentDepth > 4 || currentElapsed >= (_engine._timeManager.HardLimitMs * 7) / 10;
+                    if (allowEarlyExit && (currentElapsed >= targetTime || currentElapsed + (iterDuration * 2) >= _engine._timeManager.HardLimitMs))
                     {
                         break;
                     }
@@ -985,6 +987,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                 int score;
                 Move iterBestMove = Move.Null;
+                Move failHighBestMove = Move.Null;
 
                 // Aspiration Windows for depth >= 6
                 if (currentDepth >= 6)
@@ -1016,10 +1019,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         }
                         else if (score >= beta)
                         {
-                            // Fail-high: preserve the better move immediately in case re-search times out, and widen beta
-                            if (!iterBestMove.IsNull)
+                            // Fail-high: record the better move at full depth (only adopt with synced PV if re-search times out)
+                            if (!iterBestMove.IsNull && searchDepth == currentDepth)
                             {
-                                bestMove = iterBestMove;
+                                failHighBestMove = iterBestMove;
                             }
                             beta = Math.Min(Value.InfiniteValue, beta + delta);
                             failHighCount++;
@@ -1046,7 +1049,31 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 // If search was interrupted before completing this depth, discard incomplete iteration
                 if (_engine._stopped || cancellationToken.IsCancellationRequested)
                 {
-                    if (!iterBestMove.IsNull && bestMove.IsNull)
+                    if (!failHighBestMove.IsNull && failHighBestMove != bestMove)
+                    {
+                        bestMove = failHighBestMove;
+                        CompletedBestMove = bestMove;
+                        if (infoCallback != null)
+                        {
+                            long fhElapsed = _engine._timeManager.ElapsedMilliseconds;
+                            ulong fhNodes = _engine.GetTotalNodes();
+                            infoCallback(new SearchStatistics
+                            {
+                                Depth = currentDepth,
+                                SelDepth = Math.Max(currentDepth, SelDepth),
+                                Nodes = fhNodes,
+                                TimeMs = fhElapsed,
+                                Nps = fhElapsed > 0 ? (fhNodes * 1000UL) / (ulong)fhElapsed : 0,
+                                ScoreCp = bestScore,
+                                RootScore = MathF.Tanh(bestScore / 400.0f),
+                                BestMove = bestMove,
+                                Pv = ExtractPv(in board, bestMove),
+                                HashfullPermille = _tt.HashfullPermille(),
+                                TbHits = _engine.GetTotalTbHits(),
+                            });
+                        }
+                    }
+                    else if (!iterBestMove.IsNull && bestMove.IsNull)
                     {
                         bestMove = iterBestMove;
                     }

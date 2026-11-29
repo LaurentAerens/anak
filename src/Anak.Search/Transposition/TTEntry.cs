@@ -24,6 +24,7 @@ public enum TTFlags : byte
 [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 20)]
 public struct TTEntry
 {
+    public const short TbBound = 19000;
     public const short MateBound = 29000;
     public const short MateScore = 30000;
 
@@ -90,14 +91,14 @@ public struct TTEntry
     }
 
     /// <summary>
-    /// Converts a search score to a ply-independent TT score for mate distance adjustment.
+    /// Converts a search score to a ply-independent TT score for mate and tablebase distance adjustment.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static short ScoreToTt(int score, int ply)
     {
-        if (score >= MateBound)
+        if (score >= TbBound)
             return (short)(score + ply);
-        if (score <= -MateBound)
+        if (score <= -TbBound)
             return (short)(score - ply);
         return (short)score;
     }
@@ -108,9 +109,9 @@ public struct TTEntry
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int ScoreFromTt(int score, int ply)
     {
-        if (score >= MateBound)
+        if (score >= TbBound)
             return score - ply;
-        if (score <= -MateBound)
+        if (score <= -TbBound)
             return score + ply;
         return score;
     }

@@ -1,9 +1,9 @@
 <Project>
   <PropertyGroup>
-    <Version>1.2.8</Version>
-    <AssemblyVersion>1.0.30.0</AssemblyVersion>
-    <FileVersion>1.0.30.0</FileVersion>
-    <InformationalVersion>1.0.30</InformationalVersion>
+    <Version>1.2.9</Version>
+    <AssemblyVersion>1.0.31.0</AssemblyVersion>
+    <FileVersion>1.0.31.0</FileVersion>
+    <InformationalVersion>1.0.31</InformationalVersion>
     <Authors>Laurent Aerens</Authors>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>

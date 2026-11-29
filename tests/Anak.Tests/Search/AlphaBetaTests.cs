@@ -479,4 +479,22 @@ public class AlphaBetaTests
 
         Assert.True(board.IsRepetition(searchPly: 4, out _));
     }
+
+    [Fact]
+    public void TTEntry_ScoreToTtAndFromTt_NormalizesSyzygyTablebaseScoresAcrossPlies()
+    {
+        // TB win found at ply 10 (20000 - 10 = 19990) should round-trip as 20000 - 4 = 19996 when probed at ply 4
+        short storedWin = TTEntry.ScoreToTt(20000 - 10, ply: 10);
+        Assert.Equal(20000, storedWin);
+        Assert.Equal(20000 - 4, TTEntry.ScoreFromTt(storedWin, ply: 4));
+
+        // TB loss found at ply 12 (-(20000 - 12) = -19988) should round-trip as -(20000 - 2) = -19998 when probed at ply 2
+        short storedLoss = TTEntry.ScoreToTt(-(20000 - 12), ply: 12);
+        Assert.Equal(-20000, storedLoss);
+        Assert.Equal(-(20000 - 2), TTEntry.ScoreFromTt(storedLoss, ply: 2));
+
+        // Regular centipawn scores remain unaffected
+        Assert.Equal(450, TTEntry.ScoreToTt(450, ply: 15));
+        Assert.Equal(-450, TTEntry.ScoreFromTt(-450, ply: 15));
+    }
 }

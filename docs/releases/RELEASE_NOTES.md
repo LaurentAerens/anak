@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.8` (Estimated Rating: **3271 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.9` (Estimated Rating: **3272 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,15 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.9` (2026-11-29) — QS Clock Polling, Depth-3 Guard, Aspiration PV Sync & Syzygy TT Ply Normalization
+- **Category:** Search Correctness / Time Safety / UCI Compliance (Patch Release; Full Notes: [`RELEASE_v1.2.9.md`](RELEASE_v1.2.9.md))
+- **Estimated Elo:** **3272 &plusmn; 5** (`+0.39 ± 5.80` logistic Elo / `+1.94 ± 5.38` normalized Elo vs `v1.2.8` in 8,000 games; `0` PV warnings vs `1,034` in `v1.2.8`, `0` timeouts)
+- **Validation (`v1.2.9` vs `v1.2.8`, 8,000 games at `1+0.01`):** `4004.5 / 8000` (`50.06%`, `2606W / 2597L / 2797D`, `55.25%` LOS, `Ptnml(0-2): [342, 912, 1521, 845, 380]`).
+- **Highlights:**
+  - **QS Clock Polling (`QuiescenceSearch.cs`):** Polls `_engine.IsTimeUp()` on `TimeManager.CheckMask` inside deep QS subtrees to prevent low-time overruns.
+  - **Minimum-Depth Guard & Aspiration PV Sync (`AlphaBetaEngine.cs`):** Guards against exiting iterative deepening at `depth <= 4` while ≥ 30% hard time remains, and synchronizes UCI `info ... pv` on root aspiration fail-high timeout (`1,034 → 0` PV mismatch warnings).
+  - **Syzygy TT Ply Normalization (`TTEntry.cs`):** Normalizes `±(20000 - ply)` Syzygy TB scores in `ScoreToTt` / `ScoreFromTt` via `TbBound = 19000`.
 
 ### `v1.2.8` (2026-11-27) — Full Multi-Table `CorrectionHistory` in QuiescenceSearch & SearchRoot
 - **Category:** Search / Static Eval Correction (Patch Release; Full Notes: [`RELEASE_v1.2.8.md`](RELEASE_v1.2.8.md))

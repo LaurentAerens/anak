@@ -79,6 +79,13 @@ public sealed class QuiescenceSearch
             return 0;
         }
 
+        // Periodic hard-time check inside deep QS subtrees to prevent ultra-bullet time forfeits
+        if (_engine != null && (_qsNodes & _engine.TimeManager.CheckMask) == 0 && _engine.IsTimeUp())
+        {
+            _aborted = true;
+            return 0;
+        }
+
         bool hasPriorOccurrence = false;
         if (board.HalfmoveClock >= 4)
         {
