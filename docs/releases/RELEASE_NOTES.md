@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.12` (Estimated Rating: **3279 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.13` (Estimated Rating: **3281 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.13` (2026-11-30) — Check Extension Ply Cap
+- **Category:** Search / Check Extensions (Patch Release; Full Notes: [`RELEASE_v1.2.13.md`](RELEASE_v1.2.13.md))
+- **Estimated Elo:** **3281 &plusmn; 5** (`+1.78 ± 5.35` logistic Elo / `+2.54 ± 7.61` fastchess nElo vs `v1.2.12` in 8,000 games, `74.31%` LOS)
+- **Validation (`v1.2.13` vs `v1.2.12`, 8,000 games at `1+0.01`):** `4020.5 / 8000` (`50.26%`, `2541W / 2500L / 2959D`, `Ptnml(0-2): [271, 867, 1683, 908, 271]`).
+- **Highlights:**
+  - **Check Extension Ply Cap (`AlphaBetaEngine.cs`):** Caps check extensions at `ply < 2 * _rootDepth` to prevent tree explosions in deep checking sequences.
 
 ### `v1.2.12` (2026-11-30) — Singular Negative Extensions
 - **Category:** Search / Singular Extensions (Patch Release; Full Notes: [`RELEASE_v1.2.12.md`](RELEASE_v1.2.12.md))

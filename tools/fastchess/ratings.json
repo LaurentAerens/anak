@@ -1317,6 +1317,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.11_20261130_043816.pgn",
       "notes": "Singular Negative Extensions (singularExtension = -1 when non-singular and ttScore >= beta) in AlphaBetaEngine (+2.17 logistic / +2.93 fastchess nElo over 8,000 games vs v1.2.11, 77.48% LOS)"
+    },
+    "v1.2.13": {
+      "version": "v1.2.13",
+      "date": "2026-11-30",
+      "estimated_elo": 3281,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.12 (+1.78 logistic / +2.54 nElo in 8,000 games, 74.31% LOS)",
+      "score": "4020.5 / 8000",
+      "wins": 2541,
+      "losses": 2500,
+      "draws": 2959,
+      "perf_percent": 50.26,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.12_20261130_055533.pgn",
+      "notes": "Check Extension Ply Cap (ply < 2 * _rootDepth) in AlphaBetaEngine (+1.78 logistic / +2.54 fastchess nElo over 8,000 games vs v1.2.12, 74.31% LOS)"
     }
   }
 }

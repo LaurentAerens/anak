@@ -1581,7 +1581,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             bool inCheck = knownInCheck >= 0 ? knownInCheck != 0 : board.IsInCheck();
             _stack[ply].InCheck = inCheck;
 
-            if (inCheck && depth < MaxSearchDepth)
+            if (inCheck && depth < MaxSearchDepth && ply < 2 * _rootDepth)
             {
                 depth++;
             }
