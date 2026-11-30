@@ -1302,6 +1302,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.10_20261130_024131.pgn",
       "notes": "ttCapture +1 LMR for quiet moves when TT move is a capture in AlphaBetaEngine (+3.43 logistic / +4.55 fastchess nElo over 8,000 games vs v1.2.10, 87.93% LOS)"
+    },
+    "v1.2.12": {
+      "version": "v1.2.12",
+      "date": "2026-11-30",
+      "estimated_elo": 3279,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.11 (+2.17 logistic / +2.93 nElo in 8,000 games, 77.48% LOS)",
+      "score": "4025.0 / 8000",
+      "wins": 2540,
+      "losses": 2490,
+      "draws": 2970,
+      "perf_percent": 50.31,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.11_20261130_043816.pgn",
+      "notes": "Singular Negative Extensions (singularExtension = -1 when non-singular and ttScore >= beta) in AlphaBetaEngine (+2.17 logistic / +2.93 fastchess nElo over 8,000 games vs v1.2.11, 77.48% LOS)"
     }
   }
 }

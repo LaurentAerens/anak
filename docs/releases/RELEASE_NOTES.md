@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.11` (Estimated Rating: **3277 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.12` (Estimated Rating: **3279 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.12` (2026-11-30) — Singular Negative Extensions
+- **Category:** Search / Singular Extensions (Patch Release; Full Notes: [`RELEASE_v1.2.12.md`](RELEASE_v1.2.12.md))
+- **Estimated Elo:** **3279 &plusmn; 5** (`+2.17 ± 5.64` logistic Elo / `+2.93 ± 7.61` fastchess nElo vs `v1.2.11` in 8,000 games, `77.48%` LOS)
+- **Validation (`v1.2.12` vs `v1.2.11`, 8,000 games at `1+0.01`):** `4025.0 / 8000` (`50.31%`, `2540W / 2490L / 2970D`, `Ptnml(0-2): [325, 882, 1524, 956, 313]`).
+- **Highlights:**
+  - **Singular Negative Extensions (`AlphaBetaEngine.cs`):** Reduces non-singular TT moves by `-1` ply (`singularExtension = -1`) when `sScore >= singularBeta` and `ttScore >= beta`.
 
 ### `v1.2.11` (2026-11-30) — `ttCapture` +1 Late Move Reduction
 - **Category:** Search / Late Move Reductions (Patch Release; Full Notes: [`RELEASE_v1.2.11.md`](RELEASE_v1.2.11.md))

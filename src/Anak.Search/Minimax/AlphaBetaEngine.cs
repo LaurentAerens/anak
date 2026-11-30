@@ -1885,6 +1885,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 {
                     singularExtension = (!isPv && ttScore >= beta) ? 2 : 1;
                 }
+                else if (ttScore >= beta)
+                {
+                    // Negative extension: TT move is not singular despite beating beta
+                    singularExtension = -1;
+                }
             }
 
             // 11. Move Ordering with staged MovePicker
