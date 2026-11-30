@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.14` (Estimated Rating: **3285 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.15` (Estimated Rating: **3286 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.15` (2026-11-30) — Extend Late Move Pruning (LMP) to `depth <= 4`
+- **Category:** Search / Late Move Pruning (Patch Release; Full Notes: [`RELEASE_v1.2.15.md`](RELEASE_v1.2.15.md))
+- **Estimated Elo:** **3286 &plusmn; 5** (`+0.87 ± 5.73` logistic Elo / `+1.15 ± 7.61` fastchess nElo vs `v1.2.14` in 8,000 games, `61.69%` LOS)
+- **Validation (`v1.2.15` vs `v1.2.14`, 8,000 games at `1+0.01`):** `4010.0 / 8000` (`50.12%`, `2547W / 2527L / 2926D`, `Ptnml(0-2): [334, 912, 1493, 922, 339]`).
+- **Highlights:**
+  - **Extend LMP to `depth <= 4` (`AlphaBetaEngine.cs`):** Applies improving-aware Late Move Pruning up to `depth <= 4` (previously `depth <= 3`).
 
 ### `v1.2.14` (2026-11-30) — Internal Iterative Reductions at `depth >= 3`
 - **Category:** Search / Internal Iterative Reductions (Patch Release; Full Notes: [`RELEASE_v1.2.14.md`](RELEASE_v1.2.14.md))

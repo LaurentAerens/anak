@@ -89,6 +89,7 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.2.12**](https://github.com/LaurentAerens/anak/releases/tag/v1.2.12) | 2026-11-30 | **3279** | &plusmn;5 | Anak v1.2.11 (+2.17 logistic / +2.93 nElo in 8,000 games, 77.48% LOS) | 4025.0 / 8000 (50.31%) | 2540 / 2490 / 2970 | 1+0.01 | [`anak_dev_vs_v1.2.11_20261130_043816.pgn`](tools/fastchess/results/anak_dev_vs_v1.2.11_20261130_043816.pgn) |
 | [**v1.2.13**](https://github.com/LaurentAerens/anak/releases/tag/v1.2.13) | 2026-11-30 | **3281** | &plusmn;5 | Anak v1.2.12 (+1.78 logistic / +2.54 nElo in 8,000 games, 74.31% LOS) | 4020.5 / 8000 (50.26%) | 2541 / 2500 / 2959 | 1+0.01 | [`anak_dev_vs_v1.2.12_20261130_055533.pgn`](tools/fastchess/results/anak_dev_vs_v1.2.12_20261130_055533.pgn) |
 | [**v1.2.14**](https://github.com/LaurentAerens/anak/releases/tag/v1.2.14) | 2026-11-30 | **3285** | &plusmn;5 | Anak v1.2.13 (+4.39 logistic / +5.77 nElo in 8,000 games, 93.13% LOS) | 4050.5 / 8000 (50.63%) | 2610 / 2509 / 2881 | 1+0.01 | [`anak_dev_vs_v1.2.13_20261130_071240.pgn`](tools/fastchess/results/anak_dev_vs_v1.2.13_20261130_071240.pgn) |
+| [**v1.2.15**](https://github.com/LaurentAerens/anak/releases/tag/v1.2.15) | 2026-11-30 | **3286** | &plusmn;5 | Anak v1.2.14 (+0.87 logistic / +1.15 nElo in 8,000 games, 61.69% LOS) | 4010.0 / 8000 (50.12%) | 2547 / 2527 / 2926 | 1+0.01 | [`anak_dev_vs_v1.2.14_20261130_082930.pgn`](tools/fastchess/results/anak_dev_vs_v1.2.14_20261130_082930.pgn) |
 
 ## ⚔️ Self-Benchmarking (Candidate vs Baseline)
 

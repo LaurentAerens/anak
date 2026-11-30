@@ -1347,6 +1347,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.13_20261130_071240.pgn",
       "notes": "Internal Iterative Reductions (IIR) lowered from depth >= 4 to depth >= 3 when ttMove.IsNull in AlphaBetaEngine (+4.39 logistic / +5.77 fastchess nElo over 8,000 games vs v1.2.13, 93.13% LOS)"
+    },
+    "v1.2.15": {
+      "version": "v1.2.15",
+      "date": "2026-11-30",
+      "estimated_elo": 3286,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.14 (+0.87 logistic / +1.15 nElo in 8,000 games, 61.69% LOS)",
+      "score": "4010.0 / 8000",
+      "wins": 2547,
+      "losses": 2527,
+      "draws": 2926,
+      "perf_percent": 50.12,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.14_20261130_082930.pgn",
+      "notes": "Extend Late Move Pruning (LMP) from depth <= 3 to depth <= 4 in AlphaBetaEngine (+0.87 logistic / +1.15 fastchess nElo over 8,000 games vs v1.2.14, 61.69% LOS)"
     }
   }
 }
