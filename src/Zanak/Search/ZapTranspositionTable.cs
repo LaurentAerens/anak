@@ -148,6 +148,12 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
 
         if (cluster.Entry0.Key == key)
         {
+            // Never overwrite a same-search deeper or higher-confidence agent-verified entry.
+            if (cluster.Entry0.Flags >= 2 && cluster.Entry0.Age == _currentAge &&
+                (flags < cluster.Entry0.Flags || (flags == cluster.Entry0.Flags && depth < cluster.Entry0.Depth)))
+            {
+                return;
+            }
             cluster.Entry0.Key = key;
             if (!bestMove.IsNull) cluster.Entry0.BestMove = bestMove;
             cluster.Entry0.Depth = depth;
@@ -159,6 +165,11 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
 
         if (cluster.Entry1.Key == key)
         {
+            if (cluster.Entry1.Flags >= 2 && cluster.Entry1.Age == _currentAge &&
+                (flags < cluster.Entry1.Flags || (flags == cluster.Entry1.Flags && depth < cluster.Entry1.Depth)))
+            {
+                return;
+            }
             cluster.Entry1.Key = key;
             if (!bestMove.IsNull) cluster.Entry1.BestMove = bestMove;
             cluster.Entry1.Depth = depth;
@@ -168,24 +179,15 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
             return;
         }
 
-        // Replacement: replace oldest or lowest depth
-        if (cluster.Entry0.Age != _currentAge || cluster.Entry0.Depth <= depth)
-        {
-            cluster.Entry0.Key = key;
-            cluster.Entry0.BestMove = bestMove;
-            cluster.Entry0.Depth = depth;
-            cluster.Entry0.Score = score;
-            cluster.Entry0.Age = _currentAge;
-            cluster.Entry0.Flags = flags;
-        }
-        else
-        {
-            cluster.Entry1.Key = key;
-            cluster.Entry1.BestMove = bestMove;
-            cluster.Entry1.Depth = depth;
-            cluster.Entry1.Score = score;
-            cluster.Entry1.Age = _currentAge;
-            cluster.Entry1.Flags = flags;
-        }
+        // Replacement: protect current-age completed (flags == 3), agent-verified (flags == 2), and deeper entries
+        int val0 = (cluster.Entry0.Age == _currentAge ? 512 : 0) + (cluster.Entry0.Flags >= 3 ? 384 : cluster.Entry0.Flags >= 2 ? 256 : 0) + cluster.Entry0.Depth;
+        int val1 = (cluster.Entry1.Age == _currentAge ? 512 : 0) + (cluster.Entry1.Flags >= 3 ? 384 : cluster.Entry1.Flags >= 2 ? 256 : 0) + cluster.Entry1.Depth;
+        ref ZapTTEntry target = ref (val0 <= val1 ? ref cluster.Entry0 : ref cluster.Entry1);
+        target.Key = key;
+        target.BestMove = bestMove;
+        target.Depth = depth;
+        target.Score = score;
+        target.Age = _currentAge;
+        target.Flags = flags;
     }
 }

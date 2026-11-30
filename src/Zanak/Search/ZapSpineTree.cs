@@ -185,6 +185,90 @@ internal sealed class ZapSpineTree
         lock (_lock) return PrincipalLineLocked(rootIndex);
     }
 
+    /// <summary>
+    /// Walks the current principal line of <paramref name="rootIndex"/> and returns its unexpanded terminal
+    /// leaf edge along with the full principal line leading through it. Returns false if no root spine exists.
+    /// </summary>
+    public bool TryGetPrincipalLeaf(int rootIndex, out Edge? leafEdge, out ZapTrajectoryStep[] fullLine)
+    {
+        lock (_lock)
+        {
+            Edge? edge = (uint)rootIndex < (uint)_roots.Length ? _roots[rootIndex] : null;
+            if (edge == null || !edge.Live)
+            {
+                leafEdge = null;
+                fullLine = [];
+                return false;
+            }
+            var line = new List<ZapTrajectoryStep>(64);
+            for (int guard = 0; edge != null && guard < 512; guard++)
+            {
+                Node? next = FirstExpanded(edge, out int at);
+                if (next == null || next.Best == null)
+                {
+                    for (int j = 0; j < edge.Steps.Length; j++) line.Add(edge.Steps[j]);
+                    leafEdge = edge;
+                    fullLine = line.ToArray();
+                    return true;
+                }
+                for (int j = 0; j < at; j++) line.Add(edge.Steps[j]);
+                edge = next.Best;
+            }
+            leafEdge = null;
+            fullLine = [];
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Appends newly traced deepening steps onto an existing unexpanded leaf edge, preserves all verified
+    /// parent nodes in the spine tree, and backs the updated leaf evaluation up to affected roots.
+    /// </summary>
+    public bool ExtendLeafEdge(Edge leafEdge, ReadOnlySpan<ZapTrajectoryStep> addedSteps, int newLeafScore)
+    {
+        lock (_lock)
+        {
+            if (!leafEdge.Live) return false;
+            // If a worker already expanded a node along this leaf edge while we were tracing, don't clobber it.
+            if (FirstExpanded(leafEdge, out _) != null) return false;
+
+            int oldLen = leafEdge.Steps.Length;
+            if (addedSteps.Length > 0)
+            {
+                var combined = new ZapTrajectoryStep[oldLen + addedSteps.Length];
+                Array.Copy(leafEdge.Steps, combined, oldLen);
+                addedSteps.CopyTo(combined.AsSpan(oldLen));
+                leafEdge.Steps = combined;
+                RegisterRange(leafEdge, Math.Max(leafEdge.StartIdx, oldLen));
+            }
+
+            leafEdge.Leaf = newLeafScore;
+            int newVal = EdgeValue(leafEdge);
+            leafEdge.Value = newVal;
+
+            if (leafEdge.Owner == null)
+            {
+                if (leafEdge.RootIndex >= 0)
+                {
+                    RootChanged?.Invoke(leafEdge.RootIndex, leafEdge.Value, PrincipalLineLocked(leafEdge.RootIndex));
+                }
+                return true;
+            }
+
+            var changed = new List<int>();
+            bool ownerChanged = Recompute(leafEdge.Owner);
+            if (ownerChanged || leafEdge.Owner.Best == leafEdge)
+            {
+                BackUp(leafEdge.Owner, changed);
+                if (RootChanged is { } publish)
+                {
+                    foreach (int r in changed) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
+                }
+            }
+            return true;
+        }
+    }
+
     private ZapTrajectoryStep[] PrincipalLineLocked(int rootIndex)
     {
         Edge? edge = (uint)rootIndex < (uint)_roots.Length ? _roots[rootIndex] : null;
@@ -204,9 +288,11 @@ internal sealed class ZapSpineTree
         return line.ToArray();
     }
 
-    private void Register(Edge edge)
+    private void Register(Edge edge) => RegisterRange(edge, edge.StartIdx);
+
+    private void RegisterRange(Edge edge, int startIdx)
     {
-        for (int j = edge.StartIdx; j < edge.Steps.Length; j++)
+        for (int j = startIdx; j < edge.Steps.Length; j++)
         {
             ulong key = Key(edge.Steps[j].ZobristKey, edge.FirstPly + j);
             if (!_edgesThrough.TryGetValue(key, out List<Edge>? list))

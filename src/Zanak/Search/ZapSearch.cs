@@ -693,57 +693,60 @@ public sealed class ZapSearch : IDisposable
             ZapRootCandidate currentLeader = _sharedState.GetBestCandidate(out int leaderIdx);
             _sharedState.SetCompletedDepth(currentLeader.CompletedDepth);
 
-            // If a new Leader was promoted, immediately dispatch Refutation Squad on the new Leader!
+            // If a new Leader was promoted, immediately deepen its principal leaf & dispatch Refutation Squad!
             if (leaderIdx != prevLeaderIdx && !_sharedState.IsRootMoveRefutedOrDead(leaderIdx))
             {
-                Board newLeaderBoard = rootBoard;
-                if (MakeSearchMove(ref newLeaderBoard, currentLeader.Move))
+                if (!TryExtendPrincipalLeaf(in rootBoard, currentLeader.Move, leaderIdx, currentIterDepth, rootPolicy, engineColor, generation, ZapAgentRole.Refutation, "LeaderPromoteDeepen"))
                 {
-                    if ((newLeaderBoard.HalfmoveClock >= 4 && (newLeaderBoard.IsFiftyMoveRule() || newLeaderBoard.IsThreefoldRepetition() || newLeaderBoard.IsRepetition(1))) ||
-                        newLeaderBoard.HasInsufficientMaterial())
+                    Board newLeaderBoard = rootBoard;
+                    if (MakeSearchMove(ref newLeaderBoard, currentLeader.Move))
                     {
-                        // Leader is an immediate terminal draw: score remains 0, cannot be refuted or deepened
-                        prevLeaderIdx = leaderIdx;
-                        continue;
-                    }
+                        if ((newLeaderBoard.HalfmoveClock >= 4 && (newLeaderBoard.IsFiftyMoveRule() || newLeaderBoard.IsThreefoldRepetition() || newLeaderBoard.IsRepetition(1))) ||
+                            newLeaderBoard.HasInsufficientMaterial())
+                        {
+                            // Leader is an immediate terminal draw: score remains 0, cannot be refuted or deepened
+                            prevLeaderIdx = leaderIdx;
+                            continue;
+                        }
 
-                    Board newLeaderStart = newLeaderBoard;
-                    ZapTrajectory newLeaderTraj = default;
-                    int newLeaderScore = ZapProbe.Trace(
-                        ref newLeaderBoard,
-                        currentIterDepth - 1,
-                        rootPolicy,
-                        _evaluator,
-                        engineColor,
-                        ref newLeaderTraj,
-                        initialLastMove: currentLeader.Move,
-                        parameters: _params,
-                        tablebase: _tablebase,
-                        searchTrace: _searchTrace);
-
-                    // Check if new leader allows immediate 3-fold draw by opponent on reply 1
-                    MoveList newLeaderReplies = default;
-                    MoveGenerator.GenerateLegalMoves(in newLeaderStart, ref newLeaderReplies);
-                    if (AllowsOpponentImmediateDraw(in newLeaderStart, in newLeaderReplies))
-                    {
-                        newLeaderScore = Math.Min(newLeaderScore, 0);
-                    }
-
-                    _sharedState.IncrementNodes(newLeaderTraj.Count);
-                    _sharedState.AppendCandidateScoreHistory(leaderIdx, $"LeaderPromoteDeepen(d={currentIterDepth})->{newLeaderScore} ");
-                    _workerPool.SpineTree.SetRootSpine(leaderIdx, newLeaderTraj.AsSpan(), newLeaderScore);
-
-                    if (!_sharedState.IsRootMoveRefutedOrDead(leaderIdx))
-                    {
-                        ExtractCrosspoints(
-                            in rootBoard,
-                            currentLeader.Move,
-                            leaderIdx,
-                            newLeaderTraj.AsSpan(),
+                        Board newLeaderStart = newLeaderBoard;
+                        ZapTrajectory newLeaderTraj = default;
+                        int newLeaderScore = ZapProbe.Trace(
+                            ref newLeaderBoard,
+                            currentIterDepth - 1,
+                            rootPolicy,
+                            _evaluator,
                             engineColor,
-                            generation,
-                            ZapAgentRole.Refutation);
-                        _workerPool.WakeWorkers();
+                            ref newLeaderTraj,
+                            initialLastMove: currentLeader.Move,
+                            parameters: _params,
+                            tablebase: _tablebase,
+                            searchTrace: _searchTrace);
+
+                        // Check if new leader allows immediate 3-fold draw by opponent on reply 1
+                        MoveList newLeaderReplies = default;
+                        MoveGenerator.GenerateLegalMoves(in newLeaderStart, ref newLeaderReplies);
+                        if (AllowsOpponentImmediateDraw(in newLeaderStart, in newLeaderReplies))
+                        {
+                            newLeaderScore = Math.Min(newLeaderScore, 0);
+                        }
+
+                        _sharedState.IncrementNodes(newLeaderTraj.Count);
+                        _sharedState.AppendCandidateScoreHistory(leaderIdx, $"LeaderPromoteDeepen(d={currentIterDepth})->{newLeaderScore} ");
+                        _workerPool.SpineTree.SetRootSpine(leaderIdx, newLeaderTraj.AsSpan(), newLeaderScore);
+
+                        if (!_sharedState.IsRootMoveRefutedOrDead(leaderIdx))
+                        {
+                            ExtractCrosspoints(
+                                in rootBoard,
+                                currentLeader.Move,
+                                leaderIdx,
+                                newLeaderTraj.AsSpan(),
+                                engineColor,
+                                generation,
+                                ZapAgentRole.Refutation);
+                            _workerPool.WakeWorkers();
+                        }
                     }
                 }
                 prevLeaderIdx = _sharedState.BestCandidateIndex;
@@ -841,9 +844,10 @@ public sealed class ZapSearch : IDisposable
                 lastDeepenMs = _timeManager.ElapsedMilliseconds;
                 _tt.Store(rootBoard.ZobristKey, currentLeader.Move, (byte)Math.Min(255, currentIterDepth), (short)currentLeader.Score);
 
-                // Deepen Leader (Refutation Squad)
+                // Deepen Leader (Refutation Squad) by extending its verified principal leaf edge
                 currentLeader = _sharedState.GetBestCandidate(out leaderIdx);
-                if (!_sharedState.IsRootMoveRefutedOrDead(leaderIdx))
+                if (!_sharedState.IsRootMoveRefutedOrDead(leaderIdx) &&
+                    !TryExtendPrincipalLeaf(in rootBoard, currentLeader.Move, leaderIdx, currentIterDepth, rootPolicy, engineColor, generation, ZapAgentRole.Refutation, "LeaderEmptyQueueDeepen"))
                 {
                     Board leaderBoard = rootBoard;
                     if (MakeSearchMove(ref leaderBoard, currentLeader.Move) &&
@@ -914,6 +918,11 @@ public sealed class ZapSearch : IDisposable
                 {
                     int c = contenderIdx[k];
                     ZapRootCandidate cand = _sharedState.GetCandidate(c);
+
+                    if (TryExtendPrincipalLeaf(in rootBoard, cand.Move, c, currentIterDepth, rootPolicy, engineColor, generation, ZapAgentRole.Promotion))
+                    {
+                        continue;
+                    }
 
                     Board candBoard = rootBoard;
                     if (!MakeSearchMove(ref candBoard, cand.Move)) continue;
@@ -1035,6 +1044,99 @@ public sealed class ZapSearch : IDisposable
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Extends the unexpanded leaf edge at the tip of <paramref name="candidateIndex"/>'s current principal line
+    /// in <see cref="ZapSpineTree"/> instead of re-tracing from Ply 1 and discarding verified parent nodes.
+    /// Returns false only when no valid principal leaf exists (caller falls back to full root spine trace).
+    /// </summary>
+    private bool TryExtendPrincipalLeaf(
+        in Board rootBoard,
+        Move rootMove,
+        int candidateIndex,
+        int targetDepth,
+        ZapPolicy policy,
+        Color engineColor,
+        uint generation,
+        ZapAgentRole role,
+        string? historyTag = null)
+    {
+        if (!_workerPool.SpineTree.TryGetPrincipalLeaf(candidateIndex, out ZapSpineTree.Edge? leafEdge, out ZapTrajectoryStep[] fullLine) ||
+            leafEdge == null ||
+            fullLine.Length == 0)
+        {
+            return false;
+        }
+
+        int extraPlies = (targetDepth - 1) - fullLine.Length;
+        if (extraPlies <= 0)
+        {
+            return true;
+        }
+
+        Board leafBoard = rootBoard;
+        if (!leafBoard.MakeMove(rootMove, out _)) return false;
+        if ((leafBoard.HalfmoveClock >= 4 && (leafBoard.IsFiftyMoveRule() || leafBoard.IsThreefoldRepetition() || leafBoard.IsRepetition(1))) ||
+            leafBoard.HasInsufficientMaterial())
+        {
+            return true;
+        }
+
+        for (int i = 0; i < fullLine.Length; i++)
+        {
+            ZapTrajectoryStep step = fullLine[i];
+            if (step.ZobristKey != leafBoard.ZobristKey || !leafBoard.MakeMove(step.Move, out _))
+            {
+                return false;
+            }
+        }
+
+        if ((leafBoard.HalfmoveClock >= 4 && (leafBoard.IsFiftyMoveRule() || leafBoard.IsThreefoldRepetition() || leafBoard.IsRepetition(fullLine.Length + 1))) ||
+            leafBoard.HasInsufficientMaterial())
+        {
+            return true;
+        }
+
+        Board preExtBoard = leafBoard;
+        Move lastMove = fullLine[^1].Move;
+        ZapTrajectory extTraj = default;
+        int extScore = ZapProbe.Trace(
+            ref leafBoard,
+            extraPlies,
+            policy,
+            _evaluator,
+            engineColor,
+            ref extTraj,
+            initialLastMove: lastMove,
+            parameters: _params,
+            sharedState: _sharedState,
+            tablebase: _tablebase,
+            searchPly: fullLine.Length + 1,
+            tt: _tt,
+            searchTrace: _searchTrace);
+
+        _sharedState.IncrementNodes(extTraj.Count);
+        if (historyTag != null)
+        {
+            _sharedState.AppendCandidateScoreHistory(candidateIndex, $"{historyTag}Ext(d={targetDepth},+{extTraj.Count})->{extScore} ");
+        }
+
+        if (_workerPool.SpineTree.ExtendLeafEdge(leafEdge, extTraj.AsSpan(), extScore) && extTraj.Count > 0)
+        {
+            _workQueue.EnqueueTrajectory(
+                in preExtBoard,
+                candidateIndex,
+                extTraj.AsSpan(),
+                engineColor,
+                generation,
+                startingPly: fullLine.Length + 1,
+                role: role,
+                immediateOnly: false,
+                prevWasCapture: lastMove.IsCapture);
+            _workerPool.WakeWorkers();
+        }
+        return true;
     }
 
     internal void ExtractCrosspoints(
