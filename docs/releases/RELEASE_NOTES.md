@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.10` (Estimated Rating: **3274 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.11` (Estimated Rating: **3277 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.11` (2026-11-30) — `ttCapture` +1 Late Move Reduction
+- **Category:** Search / Late Move Reductions (Patch Release; Full Notes: [`RELEASE_v1.2.11.md`](RELEASE_v1.2.11.md))
+- **Estimated Elo:** **3277 &plusmn; 5** (`+3.43 ± 5.74` logistic Elo / `+4.55 ± 7.61` fastchess nElo vs `v1.2.10` in 8,000 games, `87.93%` LOS)
+- **Validation (`v1.2.11` vs `v1.2.10`, 8,000 games at `1+0.01`):** `4039.5 / 8000` (`50.49%`, `2584W / 2505L / 2911D`, `Ptnml(0-2): [341, 853, 1551, 896, 359]`).
+- **Highlights:**
+  - **`ttCapture` LMR (`AlphaBetaEngine.cs`):** Adds `+1` ply LMR to late quiet moves when the transposition table move is a capture (`!ttMove.IsNull && ttMove.IsCapture`).
 
 ### `v1.2.10` (2026-11-30) — Shallow Razoring (`depth <= 2`)
 - **Category:** Search / Shallow Pruning (Patch Release; Full Notes: [`RELEASE_v1.2.10.md`](RELEASE_v1.2.10.md))

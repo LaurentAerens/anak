@@ -1914,6 +1914,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             int bestScore = -Value.InfiniteValue;
             Move bestMove = Move.Null;
             int movesSearched = 0;
+            bool ttCapture = !ttMove.IsNull && ttMove.IsCapture;
 
             Span<Move> quietsSearched = stackalloc Move[64];
             Span<Piece> quietsSearchedPiece = stackalloc Piece[64];
@@ -2026,6 +2027,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             r = SearchHeuristics.AdjustLmrForTopology(r, openness, isPv, isTactical: false, inCheck: false);
 
                             if (!improving)
+                            {
+                                r++;
+                            }
+
+                            if (ttCapture)
                             {
                                 r++;
                             }
