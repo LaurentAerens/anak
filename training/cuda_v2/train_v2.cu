@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -93,6 +94,7 @@ __global__ void forward_pairwise_kernel(
     float* __restrict__ loss_sum_out,
     float wdl_weight,
     float inv_eval_scale,
+    float loss_power,
     bool compute_grad
 ) {
     constexpr int HALF = HL / 2;
@@ -170,9 +172,14 @@ __global__ void forward_pairwise_kernel(
         float game_wdl = 0.5f * static_cast<float>(rec.wdl);
         float target_prob = (1.0f - wdl_weight) * eval_prob + wdl_weight * game_wdl;
         float diff = pred_prob - target_prob;
-        atomicAdd(loss_sum_out, diff * diff);
+        float abs_diff = fabsf(diff);
+        float sample_loss = (loss_power == 2.0f) ? (diff * diff) : powf(abs_diff, loss_power);
+        atomicAdd(loss_sum_out, sample_loss);
         if (compute_grad) {
-            grad_pred_out[pos] = (2.0f / static_cast<float>(batch_size)) * diff * pred_prob * (1.0f - pred_prob);
+            float dloss_dprob = (loss_power == 2.0f)
+                ? (2.0f * diff)
+                : (loss_power * copysignf(powf(fmaxf(abs_diff, 1e-7f), loss_power - 1.0f), diff));
+            grad_pred_out[pos] = (dloss_dprob / static_cast<float>(batch_size)) * pred_prob * (1.0f - pred_prob);
         }
     }
 }
@@ -355,6 +362,22 @@ struct ParamBuffer {
         CUDA_CHECK(cudaMemcpy(host.data(), d_ema, sizeof(float) * n, cudaMemcpyDeviceToHost));
     }
 
+    void save_to(std::ofstream& out) const {
+        std::vector<float> h(n);
+        for (const float* ptr : {d_param, d_ema, d_m, d_v}) {
+            CUDA_CHECK(cudaMemcpy(h.data(), ptr, sizeof(float) * n, cudaMemcpyDeviceToHost));
+            out.write(reinterpret_cast<const char*>(h.data()), sizeof(float) * n);
+        }
+    }
+
+    void load_from(std::ifstream& in) {
+        std::vector<float> h(n);
+        for (float* ptr : {d_param, d_ema, d_m, d_v}) {
+            in.read(reinterpret_cast<char*>(h.data()), sizeof(float) * n);
+            CUDA_CHECK(cudaMemcpy(ptr, h.data(), sizeof(float) * n, cudaMemcpyHostToDevice));
+        }
+    }
+
     void step(float lr, float inv_bc1, float inv_bc2, float ema_decay) {
         int threads = 256;
         int blocks = (n + threads - 1) / threads;
@@ -405,6 +428,10 @@ void export_v2_pairwise_nnue(
         q_ft_b[j] = static_cast<std::int16_t>(std::clamp(q, -32768, 32767));
     }
 
+    std::filesystem::path p(out_path);
+    if (p.has_parent_path()) {
+        std::filesystem::create_directories(p.parent_path());
+    }
     std::ofstream f(out_path, std::ios::binary | std::ios::out | std::ios::trunc);
     if (!f) {
         std::cerr << "ERROR: Could not open output path " << out_path << "\n";
@@ -439,16 +466,86 @@ void export_v2_pairwise_nnue(
     std::cout << "  --> Exported ArchV2-Pairwise (16x768 -> " << HL << "x2 -> 8x1) [EMA] to " << out_path << "\n" << std::flush;
 }
 
+template <int HL>
+bool load_nnue_v2(
+    const std::string& nnue_path,
+    ParamBuffer& ft_bucket,
+    ParamBuffer& ft_base,
+    ParamBuffer& ft_bias,
+    ParamBuffer& out_weight,
+    ParamBuffer& out_bias
+) {
+    std::ifstream f(nnue_path, std::ios::binary);
+    if (!f) {
+        std::cerr << "ERROR: Cannot open --init-nnue file: " << nnue_path << "\n";
+        return false;
+    }
+    std::uint32_t magic = 0, ver = 0;
+    std::uint16_t arch = 0, hl_u16 = 0, ob_u16 = 0, packed = 0;
+    f.read(reinterpret_cast<char*>(&magic), 4);
+    f.read(reinterpret_cast<char*>(&ver), 4);
+    f.read(reinterpret_cast<char*>(&arch), 2);
+    f.read(reinterpret_cast<char*>(&hl_u16), 2);
+    f.read(reinterpret_cast<char*>(&ob_u16), 2);
+    f.read(reinterpret_cast<char*>(&packed), 2);
+    if (magic != MAGIC_HEADER || arch != ARCH_V2 || hl_u16 != HL || ob_u16 != OUTPUT_BUCKETS) {
+        std::cerr << "ERROR: Incompatible NNUE header in " << nnue_path
+                  << " (arch=" << arch << ", hl=" << hl_u16 << ", ob=" << ob_u16 << ")\n";
+        return false;
+    }
+
+    std::vector<std::int16_t> q_ft_w(FEATURE_COUNT * HL);
+    std::vector<std::int16_t> q_ft_b(HL);
+    f.read(reinterpret_cast<char*>(q_ft_w.data()), q_ft_w.size() * sizeof(std::int16_t));
+    f.read(reinterpret_cast<char*>(q_ft_b.data()), q_ft_b.size() * sizeof(std::int16_t));
+
+    std::vector<float> h_ft_bucket(FEATURE_COUNT * HL);
+    for (std::size_t i = 0; i < q_ft_w.size(); ++i) h_ft_bucket[i] = static_cast<float>(q_ft_w[i]) / static_cast<float>(V2_QA);
+    std::vector<float> h_ft_bias(HL);
+    for (int j = 0; j < HL; ++j) h_ft_bias[j] = static_cast<float>(q_ft_b[j]) / static_cast<float>(V2_QA);
+
+    std::vector<float> h_out_w(OUTPUT_BUCKETS * HL);
+    std::vector<float> h_out_b(OUTPUT_BUCKETS);
+    std::vector<std::int16_t> q_ow(HL);
+    for (int ob = 0; ob < OUTPUT_BUCKETS; ++ob) {
+        std::int32_t q_ob = 0;
+        f.read(reinterpret_cast<char*>(q_ow.data()), q_ow.size() * sizeof(std::int16_t));
+        f.read(reinterpret_cast<char*>(&q_ob), sizeof(std::int32_t));
+        for (int j = 0; j < HL; ++j) h_out_w[ob * HL + j] = static_cast<float>(q_ow[j]) / static_cast<float>(V2_QB);
+        h_out_b[ob] = static_cast<float>(q_ob) / static_cast<float>(V2_QA * V2_QB);
+    }
+
+    if (!f) {
+        std::cerr << "ERROR: Truncated NNUE file: " << nnue_path << "\n";
+        return false;
+    }
+
+    ft_bucket.upload(h_ft_bucket);
+    ft_base.upload(std::vector<float>(RAW_FEATURES * HL, 0.0f));
+    ft_bias.upload(h_ft_bias);
+    out_weight.upload(h_out_w);
+    out_bias.upload(h_out_b);
+    std::cout << "[+] Warm-started ArchV2-Pairwise weights from " << nnue_path << "\n" << std::flush;
+    return true;
+}
+
 template <int HL, int BLOCK_DIM>
 int run_training(
     const std::string& data_path,
+    const std::string& extra_data_path,
+    int extra_repeat,
     const std::string& out_path,
     int epochs,
     int batch_size,
     float lr_start,
     float lr_end,
-    float wdl_weight,
-    float eval_scale
+    float wdl_start,
+    float wdl_end,
+    float eval_scale,
+    float loss_power,
+    const std::string& save_ckpt_path,
+    const std::string& resume_ckpt_path,
+    const std::string& init_nnue_path
 ) {
     std::ifstream in(data_path, std::ios::binary);
     if (!in) {
@@ -466,14 +563,33 @@ int run_training(
     std::uint64_t val_records = std::min<std::uint64_t>(2000000, total_records / 50);
     std::uint64_t train_records = total_records - val_records;
 
+    std::uint64_t extra_records = 0;
+    if (!extra_data_path.empty() && extra_repeat > 0) {
+        std::ifstream ex(extra_data_path, std::ios::binary);
+        if (!ex) {
+            std::cerr << "ERROR: Cannot open extra dataset: " << extra_data_path << "\n";
+            return 1;
+        }
+        V2BinHeader ex_hdr;
+        ex.read(reinterpret_cast<char*>(&ex_hdr), sizeof(ex_hdr));
+        if (std::memcmp(ex_hdr.magic, "ANAKV2BN", 8) != 0 || ex_hdr.rec_size != sizeof(V2Record)) {
+            std::cerr << "ERROR: Invalid V2BinHeader in " << extra_data_path << "\n";
+            return 1;
+        }
+        extra_records = ex_hdr.count;
+    }
+
     cudaDeviceProp prop;
     CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
     std::cout << "============================================================================\n";
     std::cout << "Anak Native CUDA ArchV2-Pairwise Trainer | (16x768 -> " << HL << ")x2 -> 8x1 | EMA\n";
     std::cout << "GPU: " << prop.name << " | Dataset: " << data_path << " (" << (total_records / 1000000) << "M recs)\n";
-    std::cout << "Train: " << train_records << " | Val: " << val_records << " | Epochs: " << epochs
+    if (extra_records > 0) {
+        std::cout << "Extra Dataset: " << extra_data_path << " (" << (extra_records / 1000000.0) << "M recs x " << extra_repeat << ")\n";
+    }
+    std::cout << "Train: " << (train_records + extra_records * extra_repeat) << " | Val: " << val_records << " | Epochs: " << epochs
               << " | Batch: " << batch_size << " | LR: " << lr_start << " -> " << lr_end
-              << " | WDL: " << wdl_weight << "\n";
+              << " | WDL: " << wdl_start << " -> " << wdl_end << " | LossPower: " << loss_power << "\n";
     std::cout << "============================================================================\n" << std::flush;
 
     ParamBuffer ft_bucket, ft_base, ft_bias, out_weight, out_bias;
@@ -516,25 +632,65 @@ int run_training(
     CUDA_CHECK(cudaMallocHost(&h_chunks[0], CHUNK_RECS * sizeof(V2Record)));
     CUDA_CHECK(cudaMallocHost(&h_chunks[1], CHUNK_RECS * sizeof(V2Record)));
 
-    std::uint64_t steps_per_epoch = (train_records + batch_size - 1) / batch_size;
+    std::uint64_t total_train_samples = train_records + extra_records * static_cast<std::uint64_t>(extra_repeat);
+    std::uint64_t steps_per_epoch = (total_train_samples + batch_size - 1) / batch_size;
     std::uint64_t total_steps = steps_per_epoch * epochs;
     std::uint64_t warmup_steps = std::min<std::uint64_t>(500, total_steps / 20);
     std::uint64_t global_step = 0;
 
     float inv_eval_scale = 1.0f / eval_scale;
     float best_val_loss = 1e9f;
+    int start_epoch = 1;
 
-    for (int epoch = 1; epoch <= epochs; ++epoch) {
+    if (!init_nnue_path.empty()) {
+        if (!load_nnue_v2<HL>(init_nnue_path, ft_bucket, ft_base, ft_bias, out_weight, out_bias)) {
+            return 1;
+        }
+    }
+
+    if (!resume_ckpt_path.empty()) {
+        std::ifstream ckpt_in(resume_ckpt_path, std::ios::binary);
+        if (ckpt_in) {
+            int saved_hl = 0;
+            ckpt_in.read(reinterpret_cast<char*>(&saved_hl), sizeof(saved_hl));
+            if (saved_hl == HL) {
+                ckpt_in.read(reinterpret_cast<char*>(&start_epoch), sizeof(start_epoch));
+                ckpt_in.read(reinterpret_cast<char*>(&global_step), sizeof(global_step));
+                ckpt_in.read(reinterpret_cast<char*>(&best_val_loss), sizeof(best_val_loss));
+                ft_bucket.load_from(ckpt_in);
+                ft_base.load_from(ckpt_in);
+                ft_bias.load_from(ckpt_in);
+                out_weight.load_from(ckpt_in);
+                out_bias.load_from(ckpt_in);
+                start_epoch += 1;
+                std::cout << "[+] Resumed checkpoint from " << resume_ckpt_path
+                          << " (next epoch " << start_epoch << ", global_step " << global_step << ")\n" << std::flush;
+            }
+        }
+    }
+
+    for (int epoch = start_epoch; epoch <= epochs; ++epoch) {
         auto t0 = std::chrono::steady_clock::now();
-        std::uint64_t num_chunks = (train_records + CHUNK_RECS - 1) / CHUNK_RECS;
-        std::vector<std::uint64_t> chunk_order(num_chunks);
-        for (std::uint64_t c = 0; c < num_chunks; ++c) chunk_order[c] = c;
+        float epoch_t = (epochs > 1) ? static_cast<float>(epoch - 1) / static_cast<float>(epochs - 1) : 1.0f;
+        float wdl_weight = wdl_start + (wdl_end - wdl_start) * epoch_t;
+        struct ChunkRef { bool is_extra; std::uint64_t idx; };
+        std::uint64_t num_main_chunks = (train_records + CHUNK_RECS - 1) / CHUNK_RECS;
+        std::uint64_t num_extra_chunks = (extra_records > 0) ? ((extra_records + CHUNK_RECS - 1) / CHUNK_RECS) : 0;
+        std::vector<ChunkRef> chunk_order;
+        chunk_order.reserve(num_main_chunks + num_extra_chunks * extra_repeat);
+        for (std::uint64_t c = 0; c < num_main_chunks; ++c) chunk_order.push_back({false, c});
+        for (int r = 0; r < extra_repeat; ++r) {
+            for (std::uint64_t c = 0; c < num_extra_chunks; ++c) chunk_order.push_back({true, c});
+        }
+        std::uint64_t num_chunks = chunk_order.size();
         std::shuffle(chunk_order.begin(), chunk_order.end(), rng);
 
-        auto read_chunk = [&](std::uint64_t chunk_idx, V2Record* dst) -> std::uint64_t {
-            std::uint64_t start = chunk_idx * CHUNK_RECS;
-            std::uint64_t count = std::min<std::uint64_t>(CHUNK_RECS, train_records - start);
-            std::ifstream f_local(data_path, std::ios::binary);
+        auto read_chunk = [&](const ChunkRef& cref, V2Record* dst) -> std::uint64_t {
+            std::uint64_t start = cref.idx * CHUNK_RECS;
+            std::uint64_t max_recs = cref.is_extra ? extra_records : train_records;
+            std::uint64_t count = std::min<std::uint64_t>(CHUNK_RECS, max_recs - start);
+            const std::string& p = cref.is_extra ? extra_data_path : data_path;
+            std::ifstream f_local(p, std::ios::binary);
             f_local.seekg(sizeof(V2BinHeader) + start * sizeof(V2Record), std::ios::beg);
             f_local.read(reinterpret_cast<char*>(dst), count * sizeof(V2Record));
             return count;
@@ -566,7 +722,7 @@ int run_training(
                     ft_bucket.d_param, ft_base.d_param, ft_bias.d_param,
                     out_weight.d_param, out_bias.d_param,
                     d_acc_our, d_acc_their, d_grad_pred, d_loss_sum,
-                    wdl_weight, inv_eval_scale, true
+                    wdl_weight, inv_eval_scale, loss_power, true
                 );
 
                 backward_pairwise_kernel<HL, BLOCK_DIM><<<bs, BLOCK_DIM>>>(
@@ -618,7 +774,7 @@ int run_training(
                 ft_bucket.d_ema, ft_base.d_ema, ft_bias.d_ema,
                 out_weight.d_ema, out_bias.d_ema,
                 d_acc_our, d_acc_their, d_grad_pred, d_loss_sum,
-                wdl_weight, inv_eval_scale, false
+                wdl_end, inv_eval_scale, loss_power, false
             );
             float h_vloss = 0.0f;
             CUDA_CHECK(cudaMemcpy(&h_vloss, d_loss_sum, sizeof(float), cudaMemcpyDeviceToHost));
@@ -630,14 +786,33 @@ int run_training(
         float avg_val = static_cast<float>(val_loss_sum / val_records);
 
         std::cout << "Epoch " << std::setw(2) << epoch << "/" << epochs
-                  << " | Train WDL MSE: " << std::fixed << std::setprecision(6) << avg_train
-                  << " | EMA Val WDL MSE: " << avg_val
+                  << " | WDL=" << std::fixed << std::setprecision(2) << wdl_weight
+                  << " | Train Loss: " << std::setprecision(6) << avg_train
+                  << " | EMA Val Loss: " << avg_val
                   << " | " << std::setprecision(2) << (double(epoch_seen) / dt / 1e6) << "M pos/s ("
                   << std::setprecision(1) << dt << "s)\n" << std::flush;
 
         if (avg_val < best_val_loss) {
             best_val_loss = avg_val;
             export_v2_pairwise_nnue<HL>(out_path, ft_bucket, ft_base, ft_bias, out_weight, out_bias);
+        }
+
+        if (!save_ckpt_path.empty()) {
+            std::filesystem::path cp(save_ckpt_path);
+            if (cp.has_parent_path()) std::filesystem::create_directories(cp.parent_path());
+            std::ofstream ckpt_out(save_ckpt_path, std::ios::binary | std::ios::trunc);
+            if (ckpt_out) {
+                int saved_hl = HL;
+                ckpt_out.write(reinterpret_cast<const char*>(&saved_hl), sizeof(saved_hl));
+                ckpt_out.write(reinterpret_cast<const char*>(&epoch), sizeof(epoch));
+                ckpt_out.write(reinterpret_cast<const char*>(&global_step), sizeof(global_step));
+                ckpt_out.write(reinterpret_cast<const char*>(&best_val_loss), sizeof(best_val_loss));
+                ft_bucket.save_to(ckpt_out);
+                ft_base.save_to(ckpt_out);
+                ft_bias.save_to(ckpt_out);
+                out_weight.save_to(ckpt_out);
+                out_bias.save_to(ckpt_out);
+            }
         }
     }
 
@@ -660,30 +835,45 @@ int run_training(
 
 int main(int argc, char** argv) {
     std::string data_path = "training/data/v2_train_300m.v2bin";
+    std::string extra_data_path = "";
+    int extra_repeat = 1;
     std::string out_path = "networks/exp_v2/anak.nnue";
     int hidden_dim = 1024;
-    int epochs = 6;
+    int epochs = 18;
     int batch_size = 16384;
-    float lr_start = 1.0e-3f;
+    float lr_start = 1.2e-3f;
     float lr_end = 1.0e-5f;
-    float wdl_weight = 0.25f;
+    float wdl_start = 0.15f;
+    float wdl_end = 0.35f;
     float eval_scale = 400.0f;
+    float loss_power = 2.5f;
+    std::string save_ckpt_path = "";
+    std::string resume_ckpt_path = "";
+    std::string init_nnue_path = "";
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--data" && i + 1 < argc) data_path = argv[++i];
+        else if (a == "--extra-data" && i + 1 < argc) extra_data_path = argv[++i];
+        else if (a == "--extra-repeat" && i + 1 < argc) extra_repeat = std::atoi(argv[++i]);
         else if (a == "--output" && i + 1 < argc) out_path = argv[++i];
         else if (a == "--hidden-dim" && i + 1 < argc) hidden_dim = std::atoi(argv[++i]);
         else if (a == "--epochs" && i + 1 < argc) epochs = std::atoi(argv[++i]);
         else if (a == "--batch-size" && i + 1 < argc) batch_size = std::atoi(argv[++i]);
         else if (a == "--lr" && i + 1 < argc) lr_start = std::atof(argv[++i]);
         else if (a == "--lr-min" && i + 1 < argc) lr_end = std::atof(argv[++i]);
-        else if (a == "--wdl" && i + 1 < argc) wdl_weight = std::atof(argv[++i]);
+        else if (a == "--wdl" && i + 1 < argc) { float v = std::atof(argv[++i]); wdl_start = v; wdl_end = v; }
+        else if (a == "--wdl-start" && i + 1 < argc) wdl_start = std::atof(argv[++i]);
+        else if (a == "--wdl-end" && i + 1 < argc) wdl_end = std::atof(argv[++i]);
         else if (a == "--scale" && i + 1 < argc) eval_scale = std::atof(argv[++i]);
+        else if (a == "--loss-power" && i + 1 < argc) loss_power = std::atof(argv[++i]);
+        else if (a == "--save-ckpt" && i + 1 < argc) save_ckpt_path = argv[++i];
+        else if (a == "--resume" && i + 1 < argc) resume_ckpt_path = argv[++i];
+        else if (a == "--init-nnue" && i + 1 < argc) init_nnue_path = argv[++i];
     }
 
     if (hidden_dim == 1536) {
-        return run_training<1536, 256>(data_path, out_path, epochs, batch_size, lr_start, lr_end, wdl_weight, eval_scale);
+        return run_training<1536, 256>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
     }
-    return run_training<1024, 256>(data_path, out_path, epochs, batch_size, lr_start, lr_end, wdl_weight, eval_scale);
+    return run_training<1024, 256>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
 }

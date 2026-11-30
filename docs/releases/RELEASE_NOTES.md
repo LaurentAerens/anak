@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.16` (Estimated Rating: **3298 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.17` (Estimated Rating: **3303 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.17` (2026-11-30) — Weakness-Guided NNUE Warm-Start Fine-Tune (Exp 1, 3M)
+- **Category:** NNUE / Fine-Tuning (Patch Release; Full Notes: [`RELEASE_v1.2.17.md`](RELEASE_v1.2.17.md))
+- **Estimated Elo:** **3303 &plusmn; 5** (**`+4.86 ± 5.80` logistic Elo** / **`+6.39 ± 7.61` fastchess nElo** vs `v1.2.16` in 8,000 games, **`95.00%` LOS**)
+- **Validation (`v1.2.17` vs `v1.2.16`, 8,000 games at `1+0.01`):** `4056.0 / 8000` (`50.70%`, `2574W / 2462L / 2964D`, `Ptnml(0-2): [334, 896, 1460, 944, 366]`).
+- **Highlights:**
+  - **Weakness-Guided NNUE Fine-Tune (`networks/anak.nnue`):** Warm-started from `v1.2.16` `anak.nnue` via `--init-nnue` in `train_v2.cu` and fine-tuned 2 epochs on 3M positions (`99.09%` `v2_train_300m` + `0.91%` noise-filtered, 1-ply sign-balanced `weakness_training_st9.epd`).
 
 ### `v1.2.16` (2026-11-30) — Store `Move.Null` on TT `UpperBound` (Fail-Low)
 - **Category:** Search / Transposition Table & IIR (Patch Release; Full Notes: [`RELEASE_v1.2.16.md`](RELEASE_v1.2.16.md))
