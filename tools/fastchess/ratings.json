@@ -1392,6 +1392,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.16_20261130_202017.pgn",
       "notes": "Weakness-guided NNUE warm-start fine-tune (Exp 1: 3M positions, 0.91% noise-filtered & 1-ply sign-balanced weakness_training_st9.epd, 2 epochs lr 3e-5->5e-6) (+4.86 logistic / +6.39 fastchess nElo over 8,000 games vs v1.2.16, 95.00% LOS)"
+    },
+    "v1.2.18": {
+      "version": "v1.2.18",
+      "date": "2026-12-01",
+      "estimated_elo": 3310,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.17 (+7.25 logistic / +10.01 nElo in 8,000 games, 99.50% LOS)",
+      "score": "4083.5 / 8000",
+      "wins": 2487,
+      "losses": 2320,
+      "draws": 3193,
+      "perf_percent": 51.04,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.17_20261130_233304.pgn",
+      "notes": "Multi-opponent DuckDB weakness NNUE warm-start fine-tune (Exp 2: 15M positions, 1.74% noise-filtered, 1-ply sign-balanced, real-WDL high-disagreement plies across all 2000-3400 tiers + clean ST9, warm-started from v1.2.16) (+7.25 logistic / +10.01 fastchess nElo over 8,000 games vs v1.2.17, 99.50% LOS)"
     }
   }
 }

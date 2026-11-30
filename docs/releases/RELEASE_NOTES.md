@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.17` (Estimated Rating: **3303 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.18` (Estimated Rating: **3310 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.18` (2026-12-01) — Multi-Opponent DuckDB Weakness NNUE Fine-Tune (Exp 2, 15M)
+- **Category:** NNUE / Multi-Opponent Fine-Tuning (Patch Release; Full Notes: [`RELEASE_v1.2.18.md`](RELEASE_v1.2.18.md))
+- **Estimated Elo:** **3310 &plusmn; 5** (**`+7.25 ± 5.52` logistic Elo** / **`+10.01 ± 7.61` fastchess nElo** vs `v1.2.17` in 8,000 games, **`99.50%` LOS**)
+- **Validation (`v1.2.18` vs `v1.2.17`, 8,000 games at `1+0.01`):** `4083.5 / 8000` (`51.04%`, `2487W / 2320L / 3193D`, `Ptnml(0-2): [265, 906, 1545, 965, 319]`).
+- **Highlights:**
+  - **Multi-Opponent Weakness NNUE Fine-Tune (`networks/anak.nnue`):** Warm-started from original `v1.2.16` `anak.nnue` and fine-tuned on 15M positions (`98.26%` `v2_train_300m` + `1.74%` noise-filtered, 1-ply sign-balanced, real-WDL high-disagreement plies across all engine tiers `2000–3400` in `weakness_finder.duckdb` + clean ST9 positions).
 
 ### `v1.2.17` (2026-11-30) — Weakness-Guided NNUE Warm-Start Fine-Tune (Exp 1, 3M)
 - **Category:** NNUE / Fine-Tuning (Patch Release; Full Notes: [`RELEASE_v1.2.17.md`](RELEASE_v1.2.17.md))
