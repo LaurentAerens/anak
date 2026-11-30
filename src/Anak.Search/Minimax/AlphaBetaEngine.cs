@@ -2183,7 +2183,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             if (_stack[ply].ExcludedMove.IsNull)
             {
                 TTFlags flag = (bestScore > alphaOrig) ? TTFlags.Exact : TTFlags.UpperBound;
-                Move storeMove = !bestMove.IsNull ? bestMove : ttMove;
+                Move storeMove = (flag == TTFlags.Exact) ? bestMove : Move.Null;
                 short evalShort = TTEntry.ClampEval(rawEval);
                 _tt.Store(key, storeMove, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(bestScore, ply), _tt.CurrentAge, flag, _activeExpertId, evalShort);
             }

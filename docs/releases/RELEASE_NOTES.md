@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.15` (Estimated Rating: **3286 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.16` (Estimated Rating: **3298 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.16` (2026-11-30) — Store `Move.Null` on TT `UpperBound` (Fail-Low)
+- **Category:** Search / Transposition Table & IIR (Patch Release; Full Notes: [`RELEASE_v1.2.16.md`](RELEASE_v1.2.16.md))
+- **Estimated Elo:** **3298 &plusmn; 5** (**`+12.32 ± 5.68` logistic Elo** / **`+16.71 ± 7.70` fastchess nElo** vs `v1.2.15` in 7,818 games, **`100.00%` LOS**, SPRT `[0.00, 3.00]` H1 accepted)
+- **Validation (`v1.2.16` vs `v1.2.15`, 7,818 games at `1+0.01`):** `4047.5 / 7818` (`51.77%`, `2507W / 2230L / 3081D`, `Ptnml(0-2): [265, 861, 1453, 992, 338]`).
+- **Highlights:**
+  - **TT `UpperBound` Move Preservation (`AlphaBetaEngine.cs`):** Passes `Move.Null` when storing `UpperBound` (fail-low) TT entries, preventing bogus fail-low moves from overwriting existing TT moves or suppressing IIR on ALL-nodes.
 
 ### `v1.2.15` (2026-11-30) — Extend Late Move Pruning (LMP) to `depth <= 4`
 - **Category:** Search / Late Move Pruning (Patch Release; Full Notes: [`RELEASE_v1.2.15.md`](RELEASE_v1.2.15.md))

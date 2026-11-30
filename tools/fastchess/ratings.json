@@ -1362,6 +1362,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.14_20261130_082930.pgn",
       "notes": "Extend Late Move Pruning (LMP) from depth <= 3 to depth <= 4 in AlphaBetaEngine (+0.87 logistic / +1.15 fastchess nElo over 8,000 games vs v1.2.14, 61.69% LOS)"
+    },
+    "v1.2.16": {
+      "version": "v1.2.16",
+      "date": "2026-11-30",
+      "estimated_elo": 3298,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.15 (+12.32 logistic / +16.71 nElo in 7,818 games, 100.00% LOS, SPRT H1)",
+      "score": "4047.5 / 7818",
+      "wins": 2507,
+      "losses": 2230,
+      "draws": 3081,
+      "perf_percent": 51.77,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.15_20261130_122354.pgn",
+      "notes": "Store Move.Null on TT UpperBound (fail-low) in AlphaBetaEngine to preserve existing TT moves and enable IIR on ALL-nodes (+12.32 logistic / +16.71 fastchess nElo in 7,818 games vs v1.2.15, 100.00% LOS, SPRT [0.00, 3.00] H1 accepted)"
     }
   }
 }
