@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.9` (Estimated Rating: **3272 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.10` (Estimated Rating: **3274 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.10` (2026-11-30) — Shallow Razoring (`depth <= 2`)
+- **Category:** Search / Shallow Pruning (Patch Release; Full Notes: [`RELEASE_v1.2.10.md`](RELEASE_v1.2.10.md))
+- **Estimated Elo:** **3274 &plusmn; 5** (`+1.82 ± 5.69` logistic Elo / `+3.72 ± 5.38` normalized Elo vs `v1.2.9` in 8,000 games, `73.50%` LOS)
+- **Validation (`v1.2.10` vs `v1.2.9`, 8,000 games at `1+0.01`):** `4021.0 / 8000` (`50.26%`, `2542W / 2500L / 2958D`, `Ptnml(0-2): [329, 884, 1547, 896, 344]`).
+- **Highlights:**
+  - **Shallow Razoring (`AlphaBetaEngine.cs`):** At `depth <= 2` on non-PV, non-check nodes where `eval + 300 * depth < alpha`, verifies via `QuiescenceSearch` and returns early on fail-low (`razorScore <= alpha`).
 
 ### `v1.2.9` (2026-11-29) — QS Clock Polling, Depth-3 Guard, Aspiration PV Sync & Syzygy TT Ply Normalization
 - **Category:** Search Correctness / Time Safety / UCI Compliance (Patch Release; Full Notes: [`RELEASE_v1.2.9.md`](RELEASE_v1.2.9.md))

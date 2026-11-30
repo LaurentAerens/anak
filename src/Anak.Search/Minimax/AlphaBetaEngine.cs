@@ -1761,6 +1761,18 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
             }
 
+            // 6b. Razoring: at shallow depth, if static eval is far below alpha, verify via QuiescenceSearch
+            if (!isPv && !inCheck && depth <= 2 && _stack[ply].ExcludedMove.IsNull &&
+                Math.Abs(alpha) < TTEntry.MateBound &&
+                eval + 300 * depth < alpha)
+            {
+                int razorScore = _qsearch.Search(ref board, alpha, alpha + 1, ply, qsDepth: 0, knownInCheck: 0, prev1Piece, prev1To);
+                if (razorScore <= alpha)
+                {
+                    return razorScore;
+                }
+            }
+
             float openness = -1.0f;
 
             // 7. Adaptive Null Move Pruning (NMP)
