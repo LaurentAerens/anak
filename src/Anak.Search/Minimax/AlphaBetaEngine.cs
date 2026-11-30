@@ -1739,8 +1739,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
             }
 
-            // 5. Internal Iterative Reductions (IIR): depth >= 4 and no TT move -> depth--
-            if (depth >= 4 && ttMove.IsNull)
+            // 5. Internal Iterative Reductions (IIR): depth >= 3 and no TT move -> depth--
+            if (depth >= 3 && ttMove.IsNull)
             {
                 depth--;
             }

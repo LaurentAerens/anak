@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.13` (Estimated Rating: **3281 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.14` (Estimated Rating: **3285 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.14` (2026-11-30) — Internal Iterative Reductions at `depth >= 3`
+- **Category:** Search / Internal Iterative Reductions (Patch Release; Full Notes: [`RELEASE_v1.2.14.md`](RELEASE_v1.2.14.md))
+- **Estimated Elo:** **3285 &plusmn; 5** (`+4.39 ± 5.79` logistic Elo / `+5.77 ± 7.61` fastchess nElo vs `v1.2.13` in 8,000 games, `93.13%` LOS)
+- **Validation (`v1.2.14` vs `v1.2.13`, 8,000 games at `1+0.01`):** `4050.5 / 8000` (`50.63%`, `2610W / 2509L / 2881D`, `Ptnml(0-2): [346, 871, 1472, 958, 353]`).
+- **Highlights:**
+  - **IIR at `depth >= 3` (`AlphaBetaEngine.cs`):** Lowers the Internal Iterative Reductions trigger from `depth >= 4` to `depth >= 3` when `ttMove.IsNull`.
 
 ### `v1.2.13` (2026-11-30) — Check Extension Ply Cap
 - **Category:** Search / Check Extensions (Patch Release; Full Notes: [`RELEASE_v1.2.13.md`](RELEASE_v1.2.13.md))

@@ -1332,6 +1332,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.12_20261130_055533.pgn",
       "notes": "Check Extension Ply Cap (ply < 2 * _rootDepth) in AlphaBetaEngine (+1.78 logistic / +2.54 fastchess nElo over 8,000 games vs v1.2.12, 74.31% LOS)"
+    },
+    "v1.2.14": {
+      "version": "v1.2.14",
+      "date": "2026-11-30",
+      "estimated_elo": 3285,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.13 (+4.39 logistic / +5.77 nElo in 8,000 games, 93.13% LOS)",
+      "score": "4050.5 / 8000",
+      "wins": 2610,
+      "losses": 2509,
+      "draws": 2881,
+      "perf_percent": 50.63,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.13_20261130_071240.pgn",
+      "notes": "Internal Iterative Reductions (IIR) lowered from depth >= 4 to depth >= 3 when ttMove.IsNull in AlphaBetaEngine (+4.39 logistic / +5.77 fastchess nElo over 8,000 games vs v1.2.13, 93.13% LOS)"
     }
   }
 }
