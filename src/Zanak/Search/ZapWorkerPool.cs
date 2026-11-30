@@ -256,7 +256,7 @@ public sealed class ZapWorkerPool : IDisposable
 
         Board board;
         if (cp.HasBoard) board = cp.Board;
-        else if (cp.TreeEdge == null || !ZapSpineTree.TryRebuildBoard(cp.TreeEdge, cp.TreeStep, out board) ||
+        else if (cp.TreeEdge == null || !cp.TreeEdge.Live || !ZapSpineTree.TryRebuildBoard(cp.TreeEdge, cp.TreeStep, out board) ||
             board.ZobristKey != cp.ZobristKey) return;
         ulong zobrist = board.ZobristKey;
         bool isOpponentTurn = board.SideToMove != _engineColor;
@@ -281,7 +281,9 @@ public sealed class ZapWorkerPool : IDisposable
                 ? Math.Max(80, _params.RootFilterMarginCp * 3 / 4)
                 : _params.RootFilterMarginCp;
             ZapRootFilter.Filter(in board, legalMoves.AsSpan(), keep, filterMargin, siblingLoss, out int nullLoss);
-            var siblings = new List<(Move Move, int Score)>(legalMoves.Count);
+            Span<Move> candMoves = stackalloc Move[legalMoves.Count];
+            Span<int> candScores = stackalloc int[legalMoves.Count];
+            int candCount = 0;
             Move hint = _tt != null && _tt.TryGet(zobrist, out var entry) ? entry.BestMove : Move.Null;
             int killerRaw = (uint)cp.Ply < (uint)_killerMoves.Length ? Volatile.Read(ref _killerMoves[cp.Ply]) : 0;
             for (int i = 0; i < legalMoves.Count; i++)
@@ -302,10 +304,19 @@ public sealed class ZapWorkerPool : IDisposable
                     score += ZapPolicy.ScoreQuietCentrality(move);
                 }
                 if (board.GivesCheck(move)) score += 5_000;
-                siblings.Add((move, score));
+
+                int pos = candCount++;
+                while (pos > 0 && candScores[pos - 1] < score)
+                {
+                    candScores[pos] = candScores[pos - 1];
+                    candMoves[pos] = candMoves[pos - 1];
+                    pos--;
+                }
+                candScores[pos] = score;
+                candMoves[pos] = move;
             }
             // This orders agent siblings only; the greedy spine policy still selects exactly one move.
-            work = new ZapSiblingWork { Moves = siblings.OrderByDescending(s => s.Score).Select(s => s.Move).ToArray() };
+            work = new ZapSiblingWork { Moves = candMoves[..candCount].ToArray() };
             ZapTrajectory originalTrajectory = default;
             work.Baseline = TraceContinuation(in board, cp.OriginalMove, remainingHorizon, cp.Ply, policy, evaluator, ref originalTrajectory);
             work.BestScore = work.Baseline;
@@ -351,6 +362,7 @@ public sealed class ZapWorkerPool : IDisposable
             return;
         }
 
+        byte ttFlags = completed ? (byte)3 : (byte)2;
         if (!work.BestMove.IsNull)
         {
             if (improved)
@@ -361,7 +373,12 @@ public sealed class ZapWorkerPool : IDisposable
                     Volatile.Write(ref _killerMoves[cp.Ply], work.BestMove.RawValue);
                 }
             }
-            _tt?.Store(zobrist, work.BestMove, (byte)Math.Clamp(remainingHorizon, 1, 255), (short)Math.Clamp(work.BestScore, short.MinValue + 1, short.MaxValue - 1), flags: 2);
+            _tt?.Store(zobrist, work.BestMove, (byte)Math.Clamp(remainingHorizon, 1, 255), (short)Math.Clamp(work.BestScore, short.MinValue + 1, short.MaxValue - 1), flags: ttFlags);
+        }
+        else if (completed)
+        {
+            // All surviving siblings were tested and none beat the original greedy move: mark it completed in TT.
+            _tt?.Store(zobrist, cp.OriginalMove, (byte)Math.Clamp(remainingHorizon, 1, 255), (short)Math.Clamp(work.BestScore, short.MinValue + 1, short.MaxValue - 1), flags: 3);
         }
 
         // 6. Expand the tree node and back the values up to every root spine through it.
