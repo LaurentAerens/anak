@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.18` (Estimated Rating: **3310 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.19` (Estimated Rating: **3317 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.19` (2026-12-01) — GPU Hard-Example Mined NNUE Fine-Tune (Exp 3, 15M)
+- **Category:** NNUE / Hard-Example Mining (Patch Release; Full Notes: [`RELEASE_v1.2.19.md`](RELEASE_v1.2.19.md))
+- **Estimated Elo:** **3317 &plusmn; 5** (**`+7.08 ± 5.53` logistic Elo** / **`+9.75 ± 7.61` fastchess nElo** vs `v1.2.18` in 8,000 games, **`99.40%` LOS**)
+- **Validation (`v1.2.19` vs `v1.2.18`, 8,000 games at `1+0.01`):** `4081.5 / 8000` (`51.02%`, `2517W / 2354L / 3129D`, `Ptnml(0-2): [285, 862, 1571, 969, 313]`).
+- **Highlights:**
+  - **GPU Hard-Example Mined NNUE (`networks/anak.nnue`, `mine_hard_examples.cu`):** Mined `250,000` top-1.4% highest-error quiet positions (`|pred_prob - eval_prob| >= 0.22`) from `17.8M` records of `v2_train_300m.v2bin`, mixed at `1.70%` into `15M` records, and warm-start fine-tuned from `v1.2.16` weights.
 
 ### `v1.2.18` (2026-12-01) — Multi-Opponent DuckDB Weakness NNUE Fine-Tune (Exp 2, 15M)
 - **Category:** NNUE / Multi-Opponent Fine-Tuning (Patch Release; Full Notes: [`RELEASE_v1.2.18.md`](RELEASE_v1.2.18.md))
