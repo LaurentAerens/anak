@@ -148,9 +148,12 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
 
         if (cluster.Entry0.Key == key)
         {
-            // Never overwrite a same-search deeper or higher-confidence agent-verified entry.
-            if (cluster.Entry0.Flags >= 2 && cluster.Entry0.Age == _currentAge &&
-                (flags < cluster.Entry0.Flags || (flags == cluster.Entry0.Flags && depth < cluster.Entry0.Depth)))
+            // Never overwrite a same-search deeper or higher-confidence agent-verified entry,
+            // and never let an unverified greedy probe (flags == 1) overwrite any agent-verified entry.
+            if (cluster.Entry0.Flags >= 2 &&
+                ((flags < 2 && !cluster.Entry0.BestMove.IsNull) ||
+                 (cluster.Entry0.Age == _currentAge &&
+                  (flags < cluster.Entry0.Flags || (flags == cluster.Entry0.Flags && depth < cluster.Entry0.Depth)))))
             {
                 return;
             }
@@ -165,8 +168,10 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
 
         if (cluster.Entry1.Key == key)
         {
-            if (cluster.Entry1.Flags >= 2 && cluster.Entry1.Age == _currentAge &&
-                (flags < cluster.Entry1.Flags || (flags == cluster.Entry1.Flags && depth < cluster.Entry1.Depth)))
+            if (cluster.Entry1.Flags >= 2 &&
+                ((flags < 2 && !cluster.Entry1.BestMove.IsNull) ||
+                 (cluster.Entry1.Age == _currentAge &&
+                  (flags < cluster.Entry1.Flags || (flags == cluster.Entry1.Flags && depth < cluster.Entry1.Depth)))))
             {
                 return;
             }
