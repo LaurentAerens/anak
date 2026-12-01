@@ -22,6 +22,10 @@ internal sealed class ZapSpineTree
         public int Leaf;
         public int Value;
         public bool Live = true;
+        public volatile bool IsBest;
+        public volatile int Gap;
+        internal int QueueStartIdx = -1;
+        internal int QueueEndIdx = -1;
     }
 
     internal sealed class Node
@@ -77,7 +81,7 @@ internal sealed class ZapSpineTree
             if (rootIndex < 0) return leaf;
             if (rootIndex >= _roots.Length) Array.Resize(ref _roots, rootIndex + 1);
             if (_roots[rootIndex] is { } old) old.Live = false;
-            var edge = new Edge { RootIndex = rootIndex, Steps = steps.ToArray(), FirstPly = 1, StartIdx = 0, Leaf = leaf };
+            var edge = new Edge { RootIndex = rootIndex, Steps = steps.ToArray(), FirstPly = 1, StartIdx = 0, Leaf = leaf, IsBest = true, Gap = 0 };
             Register(edge);
             edge.Value = EdgeValue(edge);
             _roots[rootIndex] = edge;
@@ -90,10 +94,14 @@ internal sealed class ZapSpineTree
     /// Expands the node at a picked crosspoint with its traced subspines and backs the new value up.
     /// Returns the child edges with their gap (distance from the node's value), in child order.
     /// </summary>
-    public (Edge Edge, int Gap)[] Expand(in ZapCrosspoint cp, bool engineToMove, IReadOnlyList<Child> children, out int changedRoots)
+    public (Edge Edge, int Gap)[] Expand(in ZapCrosspoint cp, bool engineToMove, IReadOnlyList<Child> children, out int changedRoots) =>
+        Expand(in cp, engineToMove, children, out changedRoots, out _);
+
+    public (Edge Edge, int Gap)[] Expand(in ZapCrosspoint cp, bool engineToMove, IReadOnlyList<Child> children, out int changedRoots, out List<Edge>? promotedEdges)
     {
         lock (_lock)
         {
+            promotedEdges = null;
             ulong key = Key(cp.ZobristKey, cp.Ply);
             if (!_nodes.TryGetValue(key, out Node? node))
             {
@@ -129,10 +137,10 @@ internal sealed class ZapSpineTree
                 node.Edges.Add(edge);
                 added.Add(edge);
             }
-            Recompute(node);
+            Recompute(node, ref promotedEdges);
 
             var changed = new List<int>();
-            BackUp(node, changed);
+            BackUp(node, changed, ref promotedEdges);
             if (RootChanged is { } publish)
             {
                 foreach (int r in changed) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
@@ -256,10 +264,11 @@ internal sealed class ZapSpineTree
             }
 
             var changed = new List<int>();
-            bool ownerChanged = Recompute(leafEdge.Owner);
+            List<Edge>? promotedEdges = null;
+            bool ownerChanged = Recompute(leafEdge.Owner, ref promotedEdges);
             if (ownerChanged || leafEdge.Owner.Best == leafEdge)
             {
-                BackUp(leafEdge.Owner, changed);
+                BackUp(leafEdge.Owner, changed, ref promotedEdges);
                 if (RootChanged is { } publish)
                 {
                     foreach (int r in changed) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
@@ -324,7 +333,7 @@ internal sealed class ZapSpineTree
 
     private int EdgeValue(Edge edge) => FirstExpanded(edge, out _) is { } node ? node.Value : edge.Leaf;
 
-    private static bool Recompute(Node node)
+    private static bool Recompute(Node node, ref List<Edge>? promoted)
     {
         Edge? best = null;
         foreach (Edge edge in node.Edges)
@@ -332,13 +341,25 @@ internal sealed class ZapSpineTree
             if (best == null || (node.EngineToMove ? edge.Value > best.Value : edge.Value < best.Value)) best = edge;
         }
         int value = best?.Value ?? node.Value;
+        bool bestFlipped = best != null && best != node.Best;
         bool changed = value != node.Value || best != node.Best;
         node.Best = best;
         node.Value = value;
+        foreach (Edge edge in node.Edges)
+        {
+            bool isBest = edge == best;
+            edge.IsBest = isBest;
+            edge.Gap = Math.Abs(edge.Value - value);
+            if (isBest && bestFlipped && edge.QueueStartIdx >= 0)
+            {
+                promoted ??= new List<Edge>(2);
+                promoted.Add(edge);
+            }
+        }
         return changed;
     }
 
-    private void BackUp(Node start, List<int> changedRoots)
+    private void BackUp(Node start, List<int> changedRoots, ref List<Edge>? promoted)
     {
         var pending = new Stack<Node>();
         pending.Push(start);
@@ -355,7 +376,7 @@ internal sealed class ZapSpineTree
                 {
                     if (!changedRoots.Contains(edge.RootIndex)) changedRoots.Add(edge.RootIndex);
                 }
-                else if (Recompute(edge.Owner))
+                else if (Recompute(edge.Owner, ref promoted))
                 {
                     pending.Push(edge.Owner);
                 }

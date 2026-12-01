@@ -101,6 +101,7 @@ public sealed class ZapWorkQueue
         Board board = nodeBoard;
         int offered = 0;
         int maxResponsibilityAbove = 0;
+        int startIdx = Volatile.Read(ref _entryCount);
         for (int i = 0; i < steps.Length; i++)
         {
             ZapTrajectoryStep step = steps[i];
@@ -131,7 +132,34 @@ public sealed class ZapWorkQueue
                 board = nextBoard;
             }
         }
+        int endIdx = Volatile.Read(ref _entryCount);
+        if (offered > 0 && endIdx > startIdx)
+        {
+            edge.QueueStartIdx = startIdx;
+            edge.QueueEndIdx = endIdx;
+        }
         return offered;
+    }
+
+    internal void PromoteEdge(ZapSpineTree.Edge edge)
+    {
+        int start = edge.QueueStartIdx;
+        int end = edge.QueueEndIdx;
+        if (start < 0 || end <= start) return;
+        lock (_lock)
+        {
+            int limit = Math.Min(end, _entries.Count);
+            Span<ZapCrosspoint> span = CollectionsMarshal.AsSpan(_entries);
+            for (int i = start; i < limit; i++)
+            {
+                ref ZapCrosspoint item = ref span[i];
+                if (!item.Picked && item.TreeEdge == edge && item.SpineGap > 0)
+                {
+                    item.SpineGap = 0;
+                    Push(i);
+                }
+            }
+        }
     }
 
     private bool AtCapacity => Volatile.Read(ref _entryCount) >= _params.MaxQueueEntries;
@@ -556,6 +584,12 @@ public sealed class ZapWorkQueue
             else if (span[top].Role == ZapAgentRole.Promotion && r != leaderIdx && leaderScore - spineScore <= _params.HardAspirationMarginCp)
             {
                 roleBoost = 20;
+            }
+            if (!span[top].HasBoard && span[top].TreeEdge is { Live: true } treeEdge)
+            {
+                roleBoost += treeEdge.IsBest
+                    ? 30
+                    : -Math.Min(150, (long)treeEdge.Gap * _params.CrosspointSubspineGapWeight / 100);
             }
             long priority = -negKey
                 + (long)spineScore * _params.CrosspointSpineEvalWeight / 100
