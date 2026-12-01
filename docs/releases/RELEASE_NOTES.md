@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.20` (Estimated Rating: **3326 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.21` (Estimated Rating: **3328 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.21` (2026-12-01) — GPU Hard-Example Mining on Converged `v1.2.20` Base
+- **Category:** NNUE / Hard-Example Mining (Patch Release; Full Notes: [`RELEASE_v1.2.21.md`](RELEASE_v1.2.21.md))
+- **Estimated Elo:** **3328 &plusmn; 5** (**`+2.35 ± 5.63` logistic Elo** / **`+3.17 ± 7.61` fastchess nElo** vs `v1.2.20` in 8,000 games, **`79.31%` LOS**)
+- **Validation (`v1.2.21` vs `v1.2.20`, 8,000 games at `1+0.01`):** `4027.0 / 8000` (`50.34%`, `2477W / 2423L / 3100D`, `Ptnml(0-2): [299, 939, 1492, 949, 321]`).
+- **Highlights:**
+  - **Fresh GPU Hard-Example Mining on Converged Base (`networks/anak.nnue`):** Mined `250,000` top-1.35% highest-error quiet Stockfish positions from `18.5M` `v2_train_300m` records using `v1.2.20` itself, mixed at `1.70%` into `15M` records, and fine-tuned gently (`lr = 1.5e-5 → 3e-6`).
 
 ### `v1.2.20` (2026-12-01) — Extended Pure `v2_train_300m` NNUE Training (Exp 4 Control, 3 Epochs)
 - **Category:** NNUE / Extended Training Convergence (Patch Release; Full Notes: [`RELEASE_v1.2.20.md`](RELEASE_v1.2.20.md))

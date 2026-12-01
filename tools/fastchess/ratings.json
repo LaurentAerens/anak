@@ -1437,6 +1437,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.19_20261201_084823.pgn",
       "notes": "Extended pure v2_train_300m NNUE training (Exp 4 control: 3 full epochs = 900M updates on pure v2_train_300m.v2bin with zero weakness data, lr 3e-5->5e-6, batch 16384, warm-started from v1.2.16) (+8.56 logistic / +11.58 fastchess nElo over 8,000 games vs v1.2.19, 99.86% LOS)"
+    },
+    "v1.2.21": {
+      "version": "v1.2.21",
+      "date": "2026-12-01",
+      "estimated_elo": 3328,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.20 (+2.35 logistic / +3.17 nElo in 8,000 games, 79.31% LOS)",
+      "score": "4027.0 / 8000",
+      "wins": 2477,
+      "losses": 2423,
+      "draws": 3100,
+      "perf_percent": 50.34,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.20_20261201_110312.pgn",
+      "notes": "GPU hard-example mining on converged v1.2.20 base (Exp 3-on-v1.2.20: 250k top-1.35% Stockfish errors mined with v1.2.20, mixed at 1.70% into 15M records, lr 1.5e-5->3e-6) (+2.35 logistic / +3.17 fastchess nElo over 8,000 games vs v1.2.20, 79.31% LOS)"
     }
   }
 }
