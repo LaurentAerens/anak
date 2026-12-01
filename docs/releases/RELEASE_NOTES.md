@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.19` (Estimated Rating: **3317 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.20` (Estimated Rating: **3326 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.20` (2026-12-01) — Extended Pure `v2_train_300m` NNUE Training (Exp 4 Control, 3 Epochs)
+- **Category:** NNUE / Extended Training Convergence (Patch Release; Full Notes: [`RELEASE_v1.2.20.md`](RELEASE_v1.2.20.md))
+- **Estimated Elo:** **3326 &plusmn; 5** (**`+8.56 ± 5.63` logistic Elo** / **`+11.58 ± 7.61` fastchess nElo** vs `v1.2.19` in 8,000 games, **`99.86%` LOS**)
+- **Validation (`v1.2.20` vs `v1.2.19`, 8,000 games at `1+0.01`):** `4098.5 / 8000` (`51.23%`, `2531W / 2334L / 3135D`, `Ptnml(0-2): [277, 925, 1456, 1008, 334]`).
+- **Highlights:**
+  - **Extended Pure `v2_train_300m` Convergence (`networks/anak.nnue`):** Warm-started from original `v1.2.16` `anak.nnue` and trained 3 full epochs (`900M` updates) on pure `v2_train_300m.v2bin` (`lr = 3e-5 → 5e-6`, `batch_size = 16384`, `wdl = 0.25`), proving the base net was undertrained.
 
 ### `v1.2.19` (2026-12-01) — GPU Hard-Example Mined NNUE Fine-Tune (Exp 3, 15M)
 - **Category:** NNUE / Hard-Example Mining (Patch Release; Full Notes: [`RELEASE_v1.2.19.md`](RELEASE_v1.2.19.md))
