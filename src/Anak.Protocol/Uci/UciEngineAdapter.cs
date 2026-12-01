@@ -136,6 +136,7 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.LmpMultiplier = _options.LmpMultiplier.Value;
         _alphaBetaEngine.SeeCaptureMargin = _options.SeeCaptureMargin.Value;
         _alphaBetaEngine.SeeQuietMargin = _options.SeeQuietMargin.Value;
+        _alphaBetaEngine.RazorMargin = _options.RazorMargin.Value;
         _alphaBetaEngine.MoveOverheadMs = _options.MoveOverhead.Value;
         _alphaBetaEngine.TimeMovesToGo = _options.TimeMovesToGo.Value;
         _alphaBetaEngine.TimeIncFactor = _options.TimeIncFactor.Value;
@@ -164,6 +165,7 @@ public sealed class UciEngineAdapter
         _options.LmpMultiplier.ValueChanged += val => _alphaBetaEngine.LmpMultiplier = val;
         _options.SeeCaptureMargin.ValueChanged += val => _alphaBetaEngine.SeeCaptureMargin = val;
         _options.SeeQuietMargin.ValueChanged += val => _alphaBetaEngine.SeeQuietMargin = val;
+        _options.RazorMargin.ValueChanged += val => _alphaBetaEngine.RazorMargin = val;
         _options.HistoryBonusScale.ValueChanged += val => HistoryTable.BonusScale = val;
         _options.HistoryMaxBonus.ValueChanged += val => HistoryTable.MaxBonus = val;
         _options.HistoryMaxMalus.ValueChanged += val => HistoryTable.MaxMalus = val;

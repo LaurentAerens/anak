@@ -17,29 +17,30 @@ public static class SearchHeuristics
     public const int MaxLmrDepth = 128;
     public const int MaxLmrMoves = 128;
 
-    // SPSA Tuned Search Parameters (from live engine self-play)
-    public const int TunedLmrBase = 83;             // default: 80
-    public const int TunedLmrDivision = 228;        // default: 229, SPSA-tuned: 228
-    public const int TunedRfpMargin = 74;           // default: 72, SPSA-tuned: 74
-    public const int TunedNmpBase = 3;              // default: 3
-    public const int TunedAspirationDelta = 19;     // default: 27, SPSA-tuned: 19
+    // SPSA Tuned Search Parameters (from live engine self-play on v1.2.21)
+    public const int TunedLmrBase = 81;             // v1.2.21: 83, SPSA: 81
+    public const int TunedLmrDivision = 226;        // v1.2.21: 228, SPSA: 226
+    public const int TunedRfpMargin = 75;           // v1.2.21: 74, SPSA: 75
+    public const int TunedNmpBase = 4;              // v1.2.21: 3, SPSA: 4
+    public const int TunedAspirationDelta = 18;     // v1.2.21: 19, SPSA: 18
     public const int TunedConthistReward = 2611;    // default: 2598
     public const int TunedConthistPenalty = 3805;   // default: 3839
     public const int TunedHistoryThreshold = 2139;  // default: 2101, SPSA-tuned: 2139
-    public const int TunedRfpImprovingMultiplier = 111; // default: 115
+    public const int TunedRfpImprovingMultiplier = 109; // v1.2.21: 111, SPSA: 109
     public const int TunedSingularMargin = 6;           // default: 6
-    public const int TunedQsDeltaMargin = 188;          // default: 188
+    public const int TunedQsDeltaMargin = 190;          // v1.2.21: 188, SPSA: 190
     public const int TunedHistoryBonusScale = 16;       // default: 16 (1.0x factor: (depth * depth * scale) / 16)
     public const int TunedHistoryMaxBonus = 2000;       // default: 2000
     public const int TunedHistoryMaxMalus = 2000;       // default: 2000
     public const int TunedCorrHistDivisor = 2031;       // v1.1.x: 2028, v1.2.0 SPSA: 2031
     public const int TunedCorrHistMax = 126;           // v1.1.x: 110, v1.2.0 SPSA: 126
-    public const int TunedFutilityMarginD1D2 = 150;    // default: 150, SPSA-tuned: 150
-    public const int TunedFutilityMarginD3 = 124;      // default: 120, SPSA-tuned: 124
+    public const int TunedFutilityMarginD1D2 = 149;    // v1.2.21: 150, SPSA: 149
+    public const int TunedFutilityMarginD3 = 125;      // v1.2.21: 124, SPSA: 125
     public const int TunedLmpBase = 4;                 // default: 3, SPSA-tuned: 4
-    public const int TunedLmpMultiplier = 2;           // default: 2, SPSA-tuned: 2
-    public const int TunedSeeCaptureMargin = 61;       // default: 60, SPSA-tuned: 61
-    public const int TunedSeeQuietMargin = 34;         // default: 35, SPSA-tuned: 34
+    public const int TunedLmpMultiplier = 3;           // v1.2.21: 2, SPSA: 3
+    public const int TunedSeeCaptureMargin = 63;       // v1.2.21: 61, SPSA: 63
+    public const int TunedSeeQuietMargin = 35;         // v1.2.21: 34, SPSA: 35
+    public const int TunedRazorMargin = 301;           // v1.2.21: 300, SPSA: 301
 
     /// <summary>
     /// Pre-computed LMR reduction table: [depth, moveIndex].

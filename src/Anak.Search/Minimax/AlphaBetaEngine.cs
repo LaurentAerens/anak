@@ -62,6 +62,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     private int _lmpMultiplier = SearchHeuristics.TunedLmpMultiplier;
     private int _seeCaptureMargin = SearchHeuristics.TunedSeeCaptureMargin;
     private int _seeQuietMargin = SearchHeuristics.TunedSeeQuietMargin;
+    private int _razorMargin = SearchHeuristics.TunedRazorMargin;
     private readonly int[] _lmrTable = new int[MaxSearchDepth * 128];
     private readonly Move[] _rootAllowedMoves = new Move[MoveList.MaxMoves];
     private int _rootAllowedCount;
@@ -149,6 +150,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     {
         get => _rfpMargin;
         set => _rfpMargin = value;
+    }
+
+    public int RazorMargin
+    {
+        get => _razorMargin;
+        set => _razorMargin = value;
     }
 
     public int NmpBase
@@ -1764,7 +1771,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             // 6b. Razoring: at shallow depth, if static eval is far below alpha, verify via QuiescenceSearch
             if (!isPv && !inCheck && depth <= 2 && _stack[ply].ExcludedMove.IsNull &&
                 Math.Abs(alpha) < TTEntry.MateBound &&
-                eval + 300 * depth < alpha)
+                eval + _engine.RazorMargin * depth < alpha)
             {
                 int razorScore = _qsearch.Search(ref board, alpha, alpha + 1, ply, qsDepth: 0, knownInCheck: 0, prev1Piece, prev1To);
                 if (razorScore <= alpha)

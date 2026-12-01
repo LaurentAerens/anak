@@ -298,6 +298,7 @@ public sealed class UciOptionRegistry
     public SpinOption LmpMultiplier { get; }
     public SpinOption SeeCaptureMargin { get; }
     public SpinOption SeeQuietMargin { get; }
+    public SpinOption RazorMargin { get; }
     public SpinOption MoveOverhead { get; }
     public SpinOption TimeMovesToGo { get; }
     public SpinOption TimeIncFactor { get; }
@@ -325,18 +326,18 @@ public sealed class UciOptionRegistry
         SyzygyProbeDepth = new SpinOption("SyzygyProbeDepth", defaultValue: 1, min: 1, max: 100);
         UseNnue = new CheckOption("UseNnue", defaultValue: true);
         NnuePath = new StringOption("NnuePath", defaultValue: "./networks");
-        LmrBase = new SpinOption("LmrBase", defaultValue: 83, min: 0, max: 250);
-        LmrDivision = new SpinOption("LmrDivision", defaultValue: 228, min: 50, max: 500);
-        RfpMargin = new SpinOption("RfpMargin", defaultValue: 74, min: 10, max: 300);
-        NmpBase = new SpinOption("NmpBase", defaultValue: 3, min: 1, max: 10);
-        AspirationDelta = new SpinOption("AspirationDelta", defaultValue: 19, min: 5, max: 100);
-        ConthistReward = new SpinOption("ConthistReward", defaultValue: 2611, min: 500, max: 6000);
-        ConthistPenalty = new SpinOption("ConthistPenalty", defaultValue: 3805, min: 1000, max: 8000);
-        HistoryThreshold = new SpinOption("HistoryThreshold", defaultValue: 2139, min: 500, max: 5000);
+        LmrBase = new SpinOption("LmrBase", defaultValue: SearchHeuristics.TunedLmrBase, min: 0, max: 250);
+        LmrDivision = new SpinOption("LmrDivision", defaultValue: SearchHeuristics.TunedLmrDivision, min: 50, max: 500);
+        RfpMargin = new SpinOption("RfpMargin", defaultValue: SearchHeuristics.TunedRfpMargin, min: 10, max: 300);
+        NmpBase = new SpinOption("NmpBase", defaultValue: SearchHeuristics.TunedNmpBase, min: 1, max: 10);
+        AspirationDelta = new SpinOption("AspirationDelta", defaultValue: SearchHeuristics.TunedAspirationDelta, min: 5, max: 100);
+        ConthistReward = new SpinOption("ConthistReward", defaultValue: SearchHeuristics.TunedConthistReward, min: 500, max: 6000);
+        ConthistPenalty = new SpinOption("ConthistPenalty", defaultValue: SearchHeuristics.TunedConthistPenalty, min: 1000, max: 8000);
+        HistoryThreshold = new SpinOption("HistoryThreshold", defaultValue: SearchHeuristics.TunedHistoryThreshold, min: 500, max: 5000);
         ScoreDropThreshold = new SpinOption("ScoreDropThreshold", defaultValue: 45, min: 10, max: 150);
-        RfpImprovingMultiplier = new SpinOption("RfpImprovingMultiplier", defaultValue: 111, min: 100, max: 250);
-        SingularMargin = new SpinOption("SingularMargin", defaultValue: 6, min: 1, max: 8);
-        QsDeltaMargin = new SpinOption("QsDeltaMargin", defaultValue: 188, min: 50, max: 500);
+        RfpImprovingMultiplier = new SpinOption("RfpImprovingMultiplier", defaultValue: SearchHeuristics.TunedRfpImprovingMultiplier, min: 100, max: 250);
+        SingularMargin = new SpinOption("SingularMargin", defaultValue: SearchHeuristics.TunedSingularMargin, min: 1, max: 8);
+        QsDeltaMargin = new SpinOption("QsDeltaMargin", defaultValue: SearchHeuristics.TunedQsDeltaMargin, min: 50, max: 500);
         HistoryBonusScale = new SpinOption("HistoryBonusScale", defaultValue: 16, min: 1, max: 64);
         HistoryMaxBonus = new SpinOption("HistoryMaxBonus", defaultValue: 2000, min: 200, max: 5000);
         HistoryMaxMalus = new SpinOption("HistoryMaxMalus", defaultValue: 2000, min: 200, max: 5000);
@@ -348,6 +349,7 @@ public sealed class UciOptionRegistry
         LmpMultiplier = new SpinOption("LmpMultiplier", defaultValue: SearchHeuristics.TunedLmpMultiplier, min: 1, max: 6);
         SeeCaptureMargin = new SpinOption("SeeCaptureMargin", defaultValue: SearchHeuristics.TunedSeeCaptureMargin, min: 10, max: 200);
         SeeQuietMargin = new SpinOption("SeeQuietMargin", defaultValue: SearchHeuristics.TunedSeeQuietMargin, min: 10, max: 150);
+        RazorMargin = new SpinOption("RazorMargin", defaultValue: SearchHeuristics.TunedRazorMargin, min: 100, max: 600);
         MoveOverhead = new SpinOption("Move Overhead", defaultValue: TimeManager.SafetyLagMs, min: 0, max: 5000);
         TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 38, min: 15, max: 65);
         TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 73, min: 20, max: 100);
@@ -378,6 +380,7 @@ public sealed class UciOptionRegistry
         Register(LmrBase);
         Register(LmrDivision);
         Register(RfpMargin);
+        Register(RazorMargin);
         Register(NmpBase);
         Register(AspirationDelta);
         Register(ConthistReward);

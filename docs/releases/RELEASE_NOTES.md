@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.21` (Estimated Rating: **3328 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.22` (Estimated Rating: **3331 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.22` (2026-12-01) — SPSA 15-Parameter Search Retune & UCI `RazorMargin`
+- **Category:** Search / SPSA Tuning (Patch Release; Full Notes: [`RELEASE_v1.2.22.md`](RELEASE_v1.2.22.md))
+- **Estimated Elo:** **3331 &plusmn; 5** (**`+3.30 ± 5.62` logistic Elo** / **`+4.47 ± 7.61` fastchess nElo** vs `v1.2.21` in 8,000 games, **`87.53%` LOS**)
+- **Validation (`v1.2.22` vs `v1.2.21`, 8,000 games at `1+0.01`):** `4038.0 / 8000` (`50.48%`, `2490W / 2414L / 3096D`, `Ptnml(0-2): [288, 943, 1507, 929, 333]`).
+- **Highlights:**
+  - **UCI `RazorMargin` Exposure & SPSA Retune (`SearchHeuristics.cs`, `AlphaBetaEngine.cs`, `UciOption.cs`):** Exposed `RazorMargin` as a tunable UCI option and ran a 15-parameter SPSA retune (`v1221_search`, 137 steps / `8,768` games) calibrated to the converged `v1.2.21` NNUE and `v1.2.9–v1.2.16` search heuristics (`NmpBase: 3→4`, `LmpMultiplier: 2→3`, `LmrBase: 83→81`, `LmrDivision: 228→226`, `RazorMargin: 300→301`, etc.).
 
 ### `v1.2.21` (2026-12-01) — GPU Hard-Example Mining on Converged `v1.2.20` Base
 - **Category:** NNUE / Hard-Example Mining (Patch Release; Full Notes: [`RELEASE_v1.2.21.md`](RELEASE_v1.2.21.md))

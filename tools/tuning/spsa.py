@@ -382,6 +382,25 @@ TIME_PARAMETERS: List[SpsaParam] = [
     ),
 ]
 
+# v1.2.21 Unified Search & Pruning Retune Suite (exact v1.2.21 defaults + RazorMargin)
+V1221_SEARCH_PARAMETERS: List[SpsaParam] = [
+    SpsaParam("LmrBase", default=83.0, min_val=40.0, max_val=150.0, c=4.0, a=80.0),
+    SpsaParam("LmrDivision", default=228.0, min_val=140.0, max_val=360.0, c=8.0, a=160.0),
+    SpsaParam("RfpMargin", default=74.0, min_val=35.0, max_val=140.0, c=4.0, a=80.0),
+    SpsaParam("RfpImprovingMultiplier", default=111.0, min_val=100.0, max_val=180.0, c=5.0, a=100.0),
+    SpsaParam("RazorMargin", default=300.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
+    SpsaParam("NmpBase", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam("AspirationDelta", default=19.0, min_val=8.0, max_val=45.0, c=2.0, a=35.0),
+    SpsaParam("SingularMargin", default=6.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam("QsDeltaMargin", default=188.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
+    SpsaParam("FutilityMarginD1D2", default=150.0, min_val=60.0, max_val=300.0, c=10.0, a=220.0),
+    SpsaParam("FutilityMarginD3", default=124.0, min_val=40.0, max_val=250.0, c=8.0, a=180.0),
+    SpsaParam("LmpBase", default=4.0, min_val=1.0, max_val=10.0, c=0.5, a=5.0),
+    SpsaParam("LmpMultiplier", default=2.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam("SeeCaptureMargin", default=61.0, min_val=15.0, max_val=150.0, c=5.0, a=100.0),
+    SpsaParam("SeeQuietMargin", default=34.0, min_val=10.0, max_val=100.0, c=4.0, a=75.0),
+]
+
 # Tier A Pruning Suite (Shallow Futility, LMP, Capture & Quiet SEE)
 PRUNING_PARAMETERS: List[SpsaParam] = [
     SpsaParam(
@@ -1166,8 +1185,8 @@ def parse_args():
     parser.add_argument("--engine", type=str, choices=["anak", "zanak"], default="anak",
                         help="Engine to tune: 'anak' (default) or 'zanak'")
     parser.add_argument("--zanak", type=str, default=None, help="Path to Zanak binary")
-    parser.add_argument("--batch", type=str, choices=["core", "pruning", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_all"], default="core",
-                        help="Parameter batch to tune ('core', 'pruning', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_time', 'zanak_curve', 'zanak_search', 'zanak_all')")
+    parser.add_argument("--batch", type=str, choices=["core", "pruning", "v1221_search", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_all"], default="core",
+                        help="Parameter batch to tune ('core', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_time', 'zanak_curve', 'zanak_search', 'zanak_all')")
     parser.add_argument("--param", type=str, default=None, help="Tune a single parameter by name (e.g. --param HistoryPruningThreshold)")
     parser.add_argument("--openings", type=str, default=None, help="Path to openings.epd suite")
     parser.add_argument("--early-stop", action="store_true", default=False, help="Enable early stopping when parameters converge/plateau")
@@ -1211,6 +1230,8 @@ def main():
         param_set = CORE_PARAMETERS
     elif args.batch == "pruning":
         param_set = PRUNING_PARAMETERS
+    elif args.batch == "v1221_search":
+        param_set = V1221_SEARCH_PARAMETERS
     elif args.batch == "b":
         param_set = BATCH_B_PARAMETERS
     elif args.batch == "corr":
