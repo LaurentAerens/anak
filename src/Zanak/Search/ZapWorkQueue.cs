@@ -29,6 +29,7 @@ public sealed class ZapWorkQueue
     private readonly object _lock = new();
     private readonly ZapParams _params;
     private int _unpicked;
+    private int _entryCount;
     public event Action<ZapPickupTrace>? Picked;
 
     public ZapWorkQueue(ZapParams? parameters = null)
@@ -133,15 +134,9 @@ public sealed class ZapWorkQueue
         return offered;
     }
 
-    private bool AtCapacity
-    {
-        get { lock (_lock) return _entries.Count >= _params.MaxQueueEntries; }
-    }
+    private bool AtCapacity => Volatile.Read(ref _entryCount) >= _params.MaxQueueEntries;
 
-    private bool AtOffLineSoftCap
-    {
-        get { lock (_lock) return _entries.Count >= _params.MaxQueueEntries / 2; }
-    }
+    private bool AtOffLineSoftCap => Volatile.Read(ref _entryCount) >= _params.MaxQueueEntries / 2;
 
     /// <summary>
     /// Attributes each eval swing to the decisions responsible for it rather than to the move that
@@ -344,6 +339,7 @@ public sealed class ZapWorkQueue
     {
         int idx = _entries.Count;
         _entries.Add(crosspoint);
+        Volatile.Write(ref _entryCount, _entries.Count);
         _versions.Add(0);
         _indexByKey[positionId] = idx;
         if (!crosspoint.Picked)
@@ -612,6 +608,7 @@ public sealed class ZapWorkQueue
         lock (_lock)
         {
             _entries.Clear();
+            Volatile.Write(ref _entryCount, 0);
             _versions.Clear();
             _indexByKey.Clear();
             foreach (var heap in _heaps) heap.Clear();
@@ -626,10 +623,7 @@ public sealed class ZapWorkQueue
         }
     }
 
-    public int TotalEntries
-    {
-        get { lock (_lock) return _entries.Count; }
-    }
+    public int TotalEntries => Volatile.Read(ref _entryCount);
 
     public int NewEntryCount { get; private set; }
     public int MergedEntryCount { get; private set; }

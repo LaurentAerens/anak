@@ -180,11 +180,8 @@ public static class ZapProbe
 
             if (tt != null)
             {
-                // Store greedy spine step in TT if not already verified by an agent
-                if (!tt.TryGet(zobrist, out var existing) || existing.Flags < 2)
-                {
-                    tt.Store(zobrist, move, (byte)Math.Clamp(targetDepth - pliesTraced, 1, 255), (short)Math.Clamp(currentEngineEval, short.MinValue + 1, short.MaxValue - 1), flags: 1);
-                }
+                // Store greedy spine step in TT (Store internally protects agent-verified Flags >= 2 entries)
+                tt.Store(zobrist, move, (byte)Math.Clamp(targetDepth - pliesTraced, 1, 255), (short)Math.Clamp(currentEngineEval, short.MinValue + 1, short.MaxValue - 1), flags: 1);
             }
 
             prevEngineEval = currentEngineEval;
