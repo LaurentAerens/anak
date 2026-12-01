@@ -351,14 +351,14 @@ public sealed class UciOptionRegistry
         SeeQuietMargin = new SpinOption("SeeQuietMargin", defaultValue: SearchHeuristics.TunedSeeQuietMargin, min: 10, max: 150);
         RazorMargin = new SpinOption("RazorMargin", defaultValue: SearchHeuristics.TunedRazorMargin, min: 100, max: 600);
         MoveOverhead = new SpinOption("Move Overhead", defaultValue: TimeManager.SafetyLagMs, min: 0, max: 5000);
-        TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 38, min: 15, max: 65);
-        TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 73, min: 20, max: 100);
-        TimeHardMultiplier = new SpinOption("TimeHardMultiplier", defaultValue: 181, min: 110, max: 260);
+        TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 36, min: 15, max: 65);
+        TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 78, min: 20, max: 100);
+        TimeHardMultiplier = new SpinOption("TimeHardMultiplier", defaultValue: 183, min: 110, max: 260);
         TimeSoftHardRatio = new SpinOption("TimeSoftHardRatio", defaultValue: 60, min: 40, max: 80);
-        TimeFlipScale = new SpinOption("TimeFlipScale", defaultValue: 150, min: 105, max: 250);
-        TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 75, min: 40, max: 100);
-        TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 131, min: 105, max: 220);
-        TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 140, min: 105, max: 230);
+        TimeFlipScale = new SpinOption("TimeFlipScale", defaultValue: 149, min: 105, max: 250);
+        TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 76, min: 40, max: 100);
+        TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 134, min: 105, max: 220);
+        TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 142, min: 105, max: 230);
 
         // NNUE expert routing (tunable; defaults set to SPSA tuned parameters)
         ExpertRouteOrder = new StringOption("ExpertRouteOrder", defaultValue: "EQIA");

@@ -1467,6 +1467,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.21_20261201_183659.pgn",
       "notes": "SPSA 15-parameter search retune (v1221_search, 137 steps / 8,768 games) and UCI RazorMargin exposure calibrated to converged v1.2.21 NNUE (+3.30 logistic / +4.47 fastchess nElo over 8,000 games vs v1.2.21, 87.53% LOS)"
+    },
+    "v1.2.23": {
+      "version": "v1.2.23",
+      "date": "2026-12-02",
+      "estimated_elo": 3334,
+      "elo_margin": 5,
+      "baseline_opponent": "Anak v1.2.22 (+3.30 logistic / +4.83 nElo in 8,000 games, 89.34% LOS)",
+      "score": "4038.0 / 8000",
+      "wins": 2430,
+      "losses": 2354,
+      "draws": 3216,
+      "perf_percent": 50.48,
+      "tc": "1+0.01",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.22_20261201_230558.pgn",
+      "notes": "Multi-TC SPSA dynamic time management retune (1+0.01, 3+0.03, 6+0.06, 3+0.0; 200 steps / 9,600 games) (+3.30 logistic / +4.83 fastchess nElo over 8,000 games vs v1.2.22, 89.34% LOS)"
     }
   }
 }

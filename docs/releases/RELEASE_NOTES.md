@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.22` (Estimated Rating: **3331 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.2.23` (Estimated Rating: **3334 Elo (1T) — Ordo CCRL-Anchored**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.2.23` (2026-12-02) — Multi-TC SPSA Dynamic Time Management Retune
+- **Category:** Time Management / Multi-TC SPSA (Patch Release; Full Notes: [`RELEASE_v1.2.23.md`](RELEASE_v1.2.23.md))
+- **Estimated Elo:** **3334 &plusmn; 5** (**`+3.30 ± 5.20` logistic Elo** / **`+4.83 ± 7.61` fastchess nElo** vs `v1.2.22` in 8,000 games, **`89.34%` LOS**)
+- **Validation (`v1.2.23` vs `v1.2.22`, 8,000 games at `1+0.01`):** `4038.0 / 8000` (`50.48%`, `2430W / 2354L / 3216D`, `Ptnml(0-2): [253, 829, 1746, 933, 239]`, `0` timeouts).
+- **Highlights:**
+  - **Multi-TC SPSA Time Management Retune (`TimeManager.cs`, `UciOption.cs`):** Tuned 9 time-management parameters across 200 steps (`9,600` games) cycling `1+0.01`, `3+0.03`, `6+0.06`, and sudden-death `3+0.0` (`TimeMovesToGo: 38→36`, `TimeIncFactor: 73→78`, `TimeHardMultiplier: 181→183`, `TimeScoreDropScale: 131→134`, `TimeFailLowScale: 140→142`).
 
 ### `v1.2.22` (2026-12-01) — SPSA 15-Parameter Search Retune & UCI `RazorMargin`
 - **Category:** Search / SPSA Tuning (Patch Release; Full Notes: [`RELEASE_v1.2.22.md`](RELEASE_v1.2.22.md))

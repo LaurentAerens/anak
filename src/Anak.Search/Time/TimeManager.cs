@@ -34,15 +34,15 @@ public sealed class TimeManager
     public int StableMoveDepths => _stableMoveDepths;
     public int ScoreDropThreshold { get; set; } = 45;
 
-    // SPSA-tuned Dynamic Time Management parameters (converged across 52,352 games)
-    public int TimeMovesToGo { get; set; } = 38;
-    public int TimeIncFactor { get; set; } = 73;
-    public int TimeHardMultiplier { get; set; } = 181;
+    // SPSA-tuned Dynamic Time Management parameters (multi-TC SPSA on v1.2.22: 1+0.01, 3+0.03, 6+0.06, 3+0.0)
+    public int TimeMovesToGo { get; set; } = 36;
+    public int TimeIncFactor { get; set; } = 78;
+    public int TimeHardMultiplier { get; set; } = 183;
     public int TimeSoftHardRatio { get; set; } = 60;
-    public int TimeFlipScale { get; set; } = 150;
-    public int TimeStableScale { get; set; } = 75;
-    public int TimeScoreDropScale { get; set; } = 131;
-    public int TimeFailLowScale { get; set; } = 140;
+    public int TimeFlipScale { get; set; } = 149;
+    public int TimeStableScale { get; set; } = 76;
+    public int TimeScoreDropScale { get; set; } = 134;
+    public int TimeFailLowScale { get; set; } = 142;
 
     /// <summary>
     /// Gets the estimated target depth achievable within the soft time limit.
