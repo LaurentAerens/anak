@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.2.23` (Estimated Rating: **3334 Elo (1T) — Ordo CCRL-Anchored**)  
+> **Current Active Version:** `v1.3.0` (Estimated Rating: **3449 ± 17 Elo (1T) — CCRL-Anchored 5-Engine Gauntlet**)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.0` (2026-12-02) — Milestone Release (`v1.2.0` → `v1.2.23` Consolidation & CCRL Re-Anchor)
+- **Category:** Minor Milestone Release (Full Notes: [`RELEASE_v1.3.0.md`](RELEASE_v1.3.0.md))
+- **Estimated Elo:** **3449 &plusmn; 17** (CCRL-anchored 5-engine gauntlet at `5+0.05`; **+70 Elo** cumulative chained 1T self-play gain since `v1.2.0` + **+6.69 Elo** at `Threads=4`)
+- **Validation (1,000-Game 5-Engine CCRL Gauntlet at `5+0.05`, 1T, `64 MB`, `OwnBook=false`):** `614.0 / 1000` (`61.40%`, `439W / 211L / 350D`, `0` timeouts) — `Laser-1.7` (`74.5%`), `Weiss-2.0` (`73.5%`), `Stormphrax-1.0.0` (`63.5%`), `Clover-3.1` (`52.75%`), `Seer-2.4.0` (`42.75%`).
+- **Highlights:**
+  - **Consolidates 23 Patch Releases (`v1.2.1` → `v1.2.23`):** Converged 300M `ArchV2` NNUE + GPU hard-example mining (`+30 Elo`), search/TT/pruning/extension overhaul led by TT `UpperBound` `Move.Null` (`+12.32`), IIR `d>=3` (`+4.39`), `ttCapture` LMR (`+3.43`), GHI repetition TT guard (`+3.21`), Singular NegExt, Shallow Razoring, Check Cap, and 4-table QS `CorrHist` (`+31 Elo`), 15-param search SPSA + `RazorMargin` UCI (`+3.30`), multi-TC time management SPSA (`+3.30`), lockless XOR-checksummed TT & persistent SMP workers (`+6.69` @ 4T), and `+11.85%` zero-search-impact NPS.
 
 ### `v1.2.23` (2026-12-02) — Multi-TC SPSA Dynamic Time Management Retune
 - **Category:** Time Management / Multi-TC SPSA (Patch Release; Full Notes: [`RELEASE_v1.2.23.md`](RELEASE_v1.2.23.md))

@@ -1482,6 +1482,21 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.22_20261201_230558.pgn",
       "notes": "Multi-TC SPSA dynamic time management retune (1+0.01, 3+0.03, 6+0.06, 3+0.0; 200 steps / 9,600 games) (+3.30 logistic / +4.83 fastchess nElo over 8,000 games vs v1.2.22, 89.34% LOS)"
+    },
+    "v1.3.0": {
+      "version": "v1.3.0",
+      "date": "2026-12-02",
+      "estimated_elo": 3449,
+      "elo_margin": 17,
+      "baseline_opponent": "5-Engine CCRL Gauntlet (Laser-1.7, Weiss-2.0, Stormphrax-1.0.0, Clover-3.1, Seer-2.4.0)",
+      "score": "614.0 / 1000",
+      "wins": 439,
+      "losses": 211,
+      "draws": 350,
+      "perf_percent": 61.4,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/ccrl_gauntlet_v1.2.23_20261202.pgn",
+      "notes": "Milestone Consolidation (v1.2.0 -> v1.2.23; +70 Elo chained 1T self-play + +6.69 Elo @ 4T): converged 300M ArchV2 NNUE + GPU hard-example mining, TT UpperBound Move.Null, IIR d>=3, ttCapture LMR, GHI TT guard, Singular NegExt, Shallow Razoring, 15-param search SPSA, multi-TC time SPSA, lockless SMP, +11.85% NPS; re-anchored at 3449 +/- 17 CCRL (52.75% vs Clover-3.1, 42.75% vs Seer-2.4.0)"
     }
   }
 }
