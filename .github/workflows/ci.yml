@@ -13,10 +13,15 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-test:
     name: Build & Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +37,16 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: dotnet restore
-        run: dotnet restore
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if dotnet restore; then
+              exit 0
+            fi
+            echo "dotnet restore failed (attempt $attempt/3), retrying in 5s..."
+            sleep 5
+          done
+          exit 1
 
       - name: dotnet format --verify-no-changes
         if: matrix.os == 'ubuntu-latest'

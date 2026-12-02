@@ -485,8 +485,7 @@ public sealed class UciHandler : IDisposable
                 {
                     SendLine($"info string Exception: {ex}");
                 }
-            }, string.IsNullOrEmpty(_search.SearchTraceFile) || _search.SearchTraceFile == "<empty>"
-                ? token : CancellationToken.None);
+            });
         }
     }
 
