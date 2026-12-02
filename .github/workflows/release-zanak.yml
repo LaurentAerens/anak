@@ -18,6 +18,7 @@ jobs:
   test-and-verify:
     name: Test & Verify Zanak
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -30,7 +31,16 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore tests/Anak.Tests/Anak.Tests.csproj
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if dotnet restore tests/Anak.Tests/Anak.Tests.csproj; then
+              exit 0
+            fi
+            echo "dotnet restore failed (attempt $attempt/3), retrying in 5s..."
+            sleep 5
+          done
+          exit 1
 
       - name: Build solution in Release mode
         run: dotnet build tests/Anak.Tests/Anak.Tests.csproj -c Release --no-restore
@@ -41,6 +51,7 @@ jobs:
   build:
     name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -87,19 +98,37 @@ jobs:
 
       - name: Install Linux NativeAOT prerequisites
         if: runner.os == 'Linux'
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang zlib1g-dev
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y clang zlib1g-dev; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "apt-get failed after 3 attempts"
+              exit 1
+            fi
+            echo "apt-get failed (attempt $attempt/3), cleaning lists and retrying in 10s..."
+            sudo rm -rf /var/lib/apt/lists/*
+            sleep 10
+          done
 
       - name: Publish Zanak NativeAOT executable
         shell: bash
         run: |
-          dotnet publish src/Zanak/Zanak.csproj \
-            -c Release \
-            -r ${{ matrix.rid }} \
-            --self-contained \
-            -p:PublishAot=true \
-            -o publish/
+          for attempt in 1 2 3; do
+            if dotnet publish src/Zanak/Zanak.csproj \
+              -c Release \
+              -r ${{ matrix.rid }} \
+              --self-contained \
+              -p:PublishAot=true \
+              -o publish/; then
+              exit 0
+            fi
+            echo "dotnet publish failed (attempt $attempt/3), retrying in 10s..."
+            sleep 10
+          done
+          exit 1
 
       - name: Package binary, bundle networks, and compute SHA-256
         shell: bash
