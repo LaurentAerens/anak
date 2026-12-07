@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.0` (Estimated Rating: **3449 ± 17 Elo (1T) — CCRL-Anchored 5-Engine Gauntlet**)  
+> **Current Active Version:** `v1.3.1` (Estimated Rating: **3454 ± 6 Elo (1T)** — `+4.95` logistic Elo over CCRL-anchored `v1.3.0` at `5+0.05`)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.1` (2026-12-07) — Cut-Node Tracking & Extra Cut-Node LMR
+- **Category:** Search / Selectivity (Patch Release; Full Notes: [`RELEASE_v1.3.1.md`](RELEASE_v1.3.1.md))
+- **Estimated Elo:** **3454 &plusmn; 6** (**`+4.95 ± 6.31` logistic Elo** / **`+8.46 ± 10.77` fastchess nElo** vs `v1.3.0` in 4,000 games at `5+0.05`, **`93.81%` LOS**)
+- **Validation (`v1.3.1` vs `v1.3.0`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2028.5 / 4000` (`50.71%`, `963W / 906L / 2131D`, `Ptnml(0-2): [17, 254, 463, 243, 23]`).
+- **Highlights:**
+  - **`cutNode` Propagation & Extra LMR (`AlphaBetaEngine.cs`):** Tracks expected `cutNode` status across `SearchRoot` and `AlphaBeta` (PV first child `cutNode: false`, non-PV/null-window probes `cutNode: true`, recursive children `!cutNode`) and applies `+1` ply extra LMR reduction on quiet moves at expected cut-nodes.
 
 ### `v1.3.0` (2026-12-02) — Milestone Release (`v1.2.0` → `v1.2.23` Consolidation & CCRL Re-Anchor)
 - **Category:** Minor Milestone Release (Full Notes: [`RELEASE_v1.3.0.md`](RELEASE_v1.3.0.md))

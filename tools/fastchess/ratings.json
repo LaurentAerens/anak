@@ -1497,6 +1497,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/ccrl_gauntlet_v1.2.23_20261202.pgn",
       "notes": "Milestone Consolidation (v1.2.0 -> v1.2.23; +70 Elo chained 1T self-play + +6.69 Elo @ 4T): converged 300M ArchV2 NNUE + GPU hard-example mining, TT UpperBound Move.Null, IIR d>=3, ttCapture LMR, GHI TT guard, Singular NegExt, Shallow Razoring, 15-param search SPSA, multi-TC time SPSA, lockless SMP, +11.85% NPS; re-anchored at 3449 +/- 17 CCRL (52.75% vs Clover-3.1, 42.75% vs Seer-2.4.0)"
+    },
+    "v1.3.1": {
+      "version": "v1.3.1",
+      "date": "2026-12-07",
+      "estimated_elo": 3454,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.0 (+4.95 logistic / +8.46 nElo in 4,000 games, 93.81% LOS)",
+      "score": "2028.5 / 4000",
+      "wins": 963,
+      "losses": 906,
+      "draws": 2131,
+      "perf_percent": 50.71,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.0_20261207_200904.pgn",
+      "notes": "Cut-Node Tracking & Extra Cut-Node LMR (+1 ply reduction on expected cut-nodes in AlphaBeta) (+4.95 logistic / +8.46 nElo over 4,000 games at 5+0.05 vs v1.3.0, 93.81% LOS)"
     }
   }
 }

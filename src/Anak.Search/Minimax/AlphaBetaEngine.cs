@@ -1416,7 +1416,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (movesSearched == 0)
                 {
                     // PV move searched with full window
-                    score = -AlphaBeta(ref board, depth - 1, -beta, -alpha, ply: 1, isPv: true, cancellationToken);
+                    score = -AlphaBeta(ref board, depth - 1, -beta, -alpha, ply: 1, isPv: true, cutNode: false, cancellationToken);
                 }
                 else
                 {
@@ -1435,17 +1435,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                     int nextDepth = depth - 1;
                     int searchDepth = Math.Max(0, nextDepth - r);
-                    score = -AlphaBeta(ref board, searchDepth, -alpha - 1, -alpha, ply: 1, isPv: false, cancellationToken);
+                    score = -AlphaBeta(ref board, searchDepth, -alpha - 1, -alpha, ply: 1, isPv: false, cutNode: true, cancellationToken);
 
                     if (!_engine._stopped && score > alpha && searchDepth < nextDepth)
                     {
-                        score = -AlphaBeta(ref board, nextDepth, -alpha - 1, -alpha, ply: 1, isPv: false, cancellationToken);
+                        score = -AlphaBeta(ref board, nextDepth, -alpha - 1, -alpha, ply: 1, isPv: false, cutNode: true, cancellationToken);
                     }
 
                     if (!_engine._stopped && score > alpha)
                     {
                         // Full window re-search on PVS fail-high
-                        score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply: 1, isPv: true, cancellationToken);
+                        score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply: 1, isPv: true, cutNode: false, cancellationToken);
                     }
                 }
 
@@ -1551,6 +1551,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             int beta,
             int ply,
             bool isPv,
+            bool cutNode,
             CancellationToken cancellationToken,
             int knownInCheck = -1)
         {
@@ -1799,7 +1800,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _stack[ply].CurrentMove = Move.Null;
                 _stack[ply].MovedPiece = Piece.None;
 
-                int nullScore = -AlphaBeta(ref board, nullDepth, -beta, -beta + 1, ply + 1, isPv: false, cancellationToken, knownInCheck: 0);
+                int nullScore = -AlphaBeta(ref board, nullDepth, -beta, -beta + 1, ply + 1, isPv: false, cutNode: !cutNode, cancellationToken, knownInCheck: 0);
                 _incEval?.RollbackTo(ply);
                 board.UnmakeNullMove(in nullState);
 
@@ -1849,7 +1850,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     int pcScore = -_qsearch.Search(ref board, -probCutBeta, -probCutBeta + 1, ply + 1);
                     if (pcScore >= probCutBeta && probCutDepth > 0 && !_engine._stopped && !cancellationToken.IsCancellationRequested)
                     {
-                        pcScore = -AlphaBeta(ref board, probCutDepth, -probCutBeta, -probCutBeta + 1, ply + 1, isPv: false, cancellationToken);
+                        pcScore = -AlphaBeta(ref board, probCutDepth, -probCutBeta, -probCutBeta + 1, ply + 1, isPv: false, cutNode: !cutNode, cancellationToken);
                     }
 
                     board.UnmakeMove(pcMove, in pcState, pcMovedPiece);
@@ -1880,7 +1881,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _stack[ply].ExcludedMove = entry.BestMove;
                 int sDepth = (depth - 1) / 2;
 
-                int sScore = AlphaBeta(ref board, sDepth, singularBeta - 1, singularBeta, ply, isPv: false, cancellationToken);
+                int sScore = AlphaBeta(ref board, sDepth, singularBeta - 1, singularBeta, ply, isPv: false, cutNode: cutNode, cancellationToken);
                 _stack[ply].ExcludedMove = Move.Null;
 
                 if (_engine._stopped || cancellationToken.IsCancellationRequested)
@@ -2024,7 +2025,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (movesSearched == 0)
                 {
                     // PV move searched with full window
-                    score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply + 1, isPv, cancellationToken, givesCheckState);
+                    score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply + 1, isPv, cutNode: isPv ? false : !cutNode, cancellationToken, givesCheckState);
                 }
                 else
                 {
@@ -2039,6 +2040,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             r = SearchHeuristics.AdjustLmrForTopology(r, openness, isPv, isTactical: false, inCheck: false);
 
                             if (!improving)
+                            {
+                                r++;
+                            }
+
+                            if (cutNode)
                             {
                                 r++;
                             }
@@ -2072,7 +2078,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     }
 
                     int searchDepth = Math.Max(0, nextDepth - r);
-                    score = -AlphaBeta(ref board, searchDepth, -alpha - 1, -alpha, ply + 1, isPv: false, cancellationToken, givesCheckState);
+                    score = -AlphaBeta(ref board, searchDepth, -alpha - 1, -alpha, ply + 1, isPv: false, cutNode: true, cancellationToken, givesCheckState);
 
                     if (!_engine._stopped && score > alpha && searchDepth < nextDepth)
                     {
@@ -2081,14 +2087,14 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         int reSearchDepth = Math.Max(0, nextDepth + (doDeeperSearch ? 1 : 0) - (doShallowerSearch ? 1 : 0));
                         if (reSearchDepth > searchDepth)
                         {
-                            score = -AlphaBeta(ref board, reSearchDepth, -alpha - 1, -alpha, ply + 1, isPv: false, cancellationToken, givesCheckState);
+                            score = -AlphaBeta(ref board, reSearchDepth, -alpha - 1, -alpha, ply + 1, isPv: false, cutNode: !cutNode, cancellationToken, givesCheckState);
                         }
                     }
 
                     if (!_engine._stopped && isPv && score > alpha)
                     {
                         // PVS re-search with full window on fail-high
-                        score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply + 1, isPv: true, cancellationToken, givesCheckState);
+                        score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply + 1, isPv: true, cutNode: false, cancellationToken, givesCheckState);
                     }
                 }
 
