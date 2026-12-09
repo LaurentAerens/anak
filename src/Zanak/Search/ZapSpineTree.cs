@@ -173,7 +173,7 @@ internal sealed class ZapSpineTree
     /// </summary>
     public static bool TryRebuildBoard(Edge edge, int step, out Board board)
     {
-        board = default;
+        Unsafe.SkipInit(out board);
         var chain = new List<(Edge Edge, int Step)>(8) { (edge, step) };
         Node? node = edge.Owner;
         for (int guard = 0; node != null && node.BoardBox == null; guard++)
@@ -184,7 +184,7 @@ internal sealed class ZapSpineTree
         }
         if (node?.BoardBox == null) return false;
 
-        board = node.BoardBox.Value;
+        Board.CopyShallow(in node.BoardBox.Value, out board);
         for (int c = chain.Count - 1; c >= 0; c--)
         {
             (Edge e, int s) = chain[c];

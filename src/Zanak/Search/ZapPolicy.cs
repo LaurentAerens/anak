@@ -38,6 +38,22 @@ public sealed class ZapPolicy
         return TryGetQuickMove(in board, ply, Move.Null, out move);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryGetQuickMoveInPlace(ref Board board, int ply, out Move move)
+    {
+        return TryGetQuickMoveInPlace(ref board, ply, Move.Null, out move);
+    }
+
+    /// <summary>
+    /// Selects a single greedy move using the 25-step stateless bitboard spine without mutating the caller's board.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGetQuickMove(in Board board, int ply, Move lastMove, out Move move)
+    {
+        Board.CopyShallow(in board, out Board work);
+        return TryGetQuickMoveInPlace(ref work, ply, lastMove, out move);
+    }
+
     /// <summary>
     /// Selects a single greedy move using the 25-step stateless bitboard spine:
     ///  1) Check evasion
@@ -65,16 +81,17 @@ public sealed class ZapPolicy
     /// 23) NxB (not free)
     /// 24) Safe pawn push (closest to promotion rank first)
     /// 25) Safe legal fallback (else legal[0])
+    /// Mutates <paramref name="board"/> temporarily via MakeMove/UnmakeMove and always restores it before returning.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public bool TryGetQuickMove(in Board board, int ply, Move lastMove, out Move move)
+    internal bool TryGetQuickMoveInPlace(ref Board board, int ply, Move lastMove, out Move move)
     {
         _ = ply;
 
         // 1) Check evasion
         if (board.IsInCheck())
         {
-            return TryGetCheckEvasion(in board, lastMove, out move);
+            return TryGetCheckEvasion(ref board, lastMove, out move);
         }
 
         Color us = board.SideToMove;
@@ -89,87 +106,87 @@ public sealed class ZapPolicy
         ulong enemyPawns = board.Pawns & theirPieces;
 
         // 2) Take free queen
-        if (TryGetFreeCapture(in board, enemyQueens, 900, lastMove, out move)) return true;
+        if (TryGetFreeCapture(ref board, enemyQueens, 900, lastMove, out move)) return true;
 
         // 3) Queen evasion
-        if (TryEvadeThreatenedPieces(in board, board.Queens & ourPieces, PieceType.Queen, 900, out move)) return true;
+        if (TryEvadeThreatenedPieces(ref board, board.Queens & ourPieces, PieceType.Queen, 900, out move)) return true;
 
         // 4) Safe queen promotion
-        if (TryGetSafeQueenPromotion(in board, out move)) return true;
+        if (TryGetSafeQueenPromotion(ref board, out move)) return true;
 
         // Immediate LVA recapture when the opponent just captured on lastMove.To (SEE >= 0)
         if (lastMove.IsCapture && TryGetLvaRecapture(in board, lastMove, out move)) return true;
 
         // 5) Take queen (not free) with pawn
-        if (TryGetWinningCaptureByAttacker(in board, enemyQueens, PieceType.Pawn, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Pawn, lastMove, out move)) return true;
 
         // 6) Take queen (not free) with knight
-        if (TryGetWinningCaptureByAttacker(in board, enemyQueens, PieceType.Knight, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Knight, lastMove, out move)) return true;
 
         // 7) Take queen (not free) with bishop
-        if (TryGetWinningCaptureByAttacker(in board, enemyQueens, PieceType.Bishop, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Bishop, lastMove, out move)) return true;
 
         // 8) Take free rook
-        if (TryGetFreeCapture(in board, enemyRooks, 500, lastMove, out move)) return true;
+        if (TryGetFreeCapture(ref board, enemyRooks, 500, lastMove, out move)) return true;
 
         // 9) Rook evasion
-        if (TryEvadeThreatenedPieces(in board, board.Rooks & ourPieces, PieceType.Rook, 500, out move)) return true;
+        if (TryEvadeThreatenedPieces(ref board, board.Rooks & ourPieces, PieceType.Rook, 500, out move)) return true;
 
         // 10) Take queen (not free) with rook
-        if (TryGetWinningCaptureByAttacker(in board, enemyQueens, PieceType.Rook, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Rook, lastMove, out move)) return true;
 
         // 11) Take rook (not free) with pawn
-        if (TryGetWinningCaptureByAttacker(in board, enemyRooks, PieceType.Pawn, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyRooks, PieceType.Pawn, lastMove, out move)) return true;
 
         // 12) Take free bishop
-        if (TryGetFreeCapture(in board, enemyBishops, 330, lastMove, out move)) return true;
+        if (TryGetFreeCapture(ref board, enemyBishops, 330, lastMove, out move)) return true;
 
         // 13) Bishop evasion
-        if (TryEvadeThreatenedPieces(in board, board.Bishops & ourPieces, PieceType.Bishop, 330, out move)) return true;
+        if (TryEvadeThreatenedPieces(ref board, board.Bishops & ourPieces, PieceType.Bishop, 330, out move)) return true;
 
         // 14) Take free knight
-        if (TryGetFreeCapture(in board, enemyKnights, 320, lastMove, out move)) return true;
+        if (TryGetFreeCapture(ref board, enemyKnights, 320, lastMove, out move)) return true;
 
         // 15) Knight evasion
-        if (TryEvadeThreatenedPieces(in board, board.Knights & ourPieces, PieceType.Knight, 320, out move)) return true;
+        if (TryEvadeThreatenedPieces(ref board, board.Knights & ourPieces, PieceType.Knight, 320, out move)) return true;
 
         // 16) Take bishop (not free) with pawn
-        if (TryGetWinningCaptureByAttacker(in board, enemyBishops, PieceType.Pawn, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyBishops, PieceType.Pawn, lastMove, out move)) return true;
 
         // 17) Take knight (not free) with pawn
-        if (TryGetWinningCaptureByAttacker(in board, enemyKnights, PieceType.Pawn, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyKnights, PieceType.Pawn, lastMove, out move)) return true;
 
         // 18) Take rook (not free) with knight
-        if (TryGetWinningCaptureByAttacker(in board, enemyRooks, PieceType.Knight, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyRooks, PieceType.Knight, lastMove, out move)) return true;
 
         // 19) Take rook (not free) with bishop
-        if (TryGetWinningCaptureByAttacker(in board, enemyRooks, PieceType.Bishop, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyRooks, PieceType.Bishop, lastMove, out move)) return true;
 
         // 20) Take free pawn
-        if (TryGetFreePawnCapture(in board, enemyPawns, lastMove, out move)) return true;
+        if (TryGetFreePawnCapture(ref board, enemyPawns, lastMove, out move)) return true;
 
         // 21) Pawn evasion
-        if (TryEvadeThreatenedPawns(in board, board.Pawns & ourPieces, out move)) return true;
+        if (TryEvadeThreatenedPawns(ref board, board.Pawns & ourPieces, out move)) return true;
 
         // 22) Safe check
-        if (TryGetSafeCheck(in board, out move)) return true;
+        if (TryGetSafeCheck(ref board, out move)) return true;
 
         // 23) Take bishop (not free) with knight
-        if (TryGetWinningCaptureByAttacker(in board, enemyBishops, PieceType.Knight, lastMove, out move)) return true;
+        if (TryGetWinningCaptureByAttacker(ref board, enemyBishops, PieceType.Knight, lastMove, out move)) return true;
 
         // 23.5) Simplifying equal trade (Queen/Rook/Minor) when materially ahead (>= +200 cp)
         if (TryGetSimplifyingTrade(in board, out move)) return true;
 
         // 24) Safe pawn push (ranks 6-7 first, then safe passed pawns)
         bool isEndgame = board.Queens == 0;
-        if (TryGetSafePawnPush(in board, isEndgame, out move)) return true;
+        if (TryGetSafePawnPush(ref board, isEndgame, out move)) return true;
 
         // 24.5) Phase-aware bitboard quiet rules (zero move-gen)
         if (!isEndgame)
         {
             if (TryGetSafeCastling(in board, out move)) return true;
-            if (TryGetSafeMinorDevelopment(in board, out move)) return true;
-            if (TryGetSafeCentralPawnPush(in board, out move)) return true;
+            if (TryGetSafeMinorDevelopment(ref board, out move)) return true;
+            if (TryGetSafeCentralPawnPush(ref board, out move)) return true;
         }
         else
         {
@@ -177,7 +194,7 @@ public sealed class ZapPolicy
         }
 
         // 25) Fallback
-        return TryGetFallbackMove(in board, out move);
+        return TryGetFallbackMove(ref board, out move);
     }
 
     #region 25-Step Spine Helpers
@@ -187,7 +204,7 @@ public sealed class ZapPolicy
     /// (avoiding suicidal blunders and equal-trade captures whenever a sound evasion exists).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryGetCheckEvasion(in Board board, Move lastMove, out Move move)
+    private static bool TryGetCheckEvasion(ref Board board, Move lastMove, out Move move)
     {
         MoveList evasions = default;
         MoveGenerator.GenerateLegalMoves(in board, ref evasions);
@@ -202,6 +219,8 @@ public sealed class ZapPolicy
             return true;
         }
 
+        Color us = board.SideToMove;
+        Color them = us.Opponent();
         Move bestMove = evasions[0];
         int bestTier = int.MaxValue;
         int bestScore = int.MinValue;
@@ -209,24 +228,50 @@ public sealed class ZapPolicy
         for (int i = 0; i < evasions.Count; i++)
         {
             Move ev = evasions[i];
-            Board.CopyShallow(in board, out Board after);
-            if (!after.MakeMove(ev, out _)) continue;
+            Piece movedPiece = board.GetPieceAt(ev.From);
+            PieceType movedType = movedPiece.Type();
+            int moveGain = GetMoveMaterialGain(in board, ev);
+            int see = ev.IsCapture ? StaticExchangeEvaluator.Evaluate(in board, ev) : 0;
 
-            bool safeDest = HasNonLosingDestinationAfter(in board, in after, ev);
-            bool allowsMate = AllowsMateIn1After(in after);
+            if (!board.MakeMove(ev, out BoardState state, movedPiece)) continue;
+
+            bool safeDest = IsDestinationSafeAfter(in board, ev, moveGain);
+            bool allowsMate = AllowsMateIn1After(ref board);
+
+            int higherGainThreshold = -1;
+            bool nonTradingSquare = false;
+            if (ev.IsCapture && see > 0)
+            {
+                higherGainThreshold = see;
+            }
+            else if (!ev.IsCapture && ev.IsPromotion && safeDest)
+            {
+                higherGainThreshold = 800;
+            }
+            else if (!ev.IsCapture && safeDest)
+            {
+                higherGainThreshold = 0;
+                nonTradingSquare = IsDestinationSafeAfter(in board, ev, maxAllowedEnemySee: -1);
+            }
+
+            ulong threatenedAfterMask = higherGainThreshold >= 0
+                ? CollectThreatenedAfterMask(in board, us, them, ev.To, higherGainThreshold)
+                : 0UL;
+
+            board.UnmakeMove(ev, in state, movedPiece);
+
+            bool exposesHigher = threatenedAfterMask != 0 && HasAnyNotThreatenedBefore(in board, threatenedAfterMask, us, them);
 
             int tier;
             int score;
 
             if (ev.IsCapture)
             {
-                int see = StaticExchangeEvaluator.Evaluate(in board, ev);
-                int attackerVal = StaticExchangeEvaluator.GetPieceValue(board.GetPieceAt(ev.From).Type());
+                int attackerVal = StaticExchangeEvaluator.GetPieceValue(movedType);
                 int recaptureBonus = !lastMove.IsNull && ev.To == lastMove.To ? 50 : 0;
 
                 if (see > 0)
                 {
-                    bool exposesHigher = IntroducesHigherPieceLossAfter(in board, in after, ev, see);
                     tier = exposesHigher ? 2 : 0;
                     score = (see * 20) - attackerVal + recaptureBonus;
                 }
@@ -243,22 +288,18 @@ public sealed class ZapPolicy
             }
             else if (ev.IsPromotion && safeDest)
             {
-                bool exposesHigher = IntroducesHigherPieceLossAfter(in board, in after, ev, 800);
                 tier = exposesHigher ? 2 : 0;
                 score = 16000 + StaticExchangeEvaluator.GetPieceValue(ev.PromotionPieceType);
             }
             else if (safeDest)
             {
-                bool exposesHigher = IntroducesHigherPieceLossAfter(in board, in after, ev, 0);
-                bool nonTradingSquare = IsDestinationSafeAfter(in after, ev, maxAllowedEnemySee: -1);
-                bool isKing = board.GetPieceAt(ev.From).Type() == PieceType.King;
-
+                bool isKing = movedType == PieceType.King;
                 tier = exposesHigher ? 2 : 1;
                 score = (nonTradingSquare ? 100 : 0) + (isKing ? 10 : 20);
             }
             else
             {
-                int pieceVal = StaticExchangeEvaluator.GetPieceValue(board.GetPieceAt(ev.From).Type());
+                int pieceVal = StaticExchangeEvaluator.GetPieceValue(movedType);
                 tier = 4;
                 score = -5000 - pieceVal;
             }
@@ -285,7 +326,7 @@ public sealed class ZapPolicy
     /// using the least valuable friendly attacker (LVA), avoiding mate-in-1 and higher-piece exposure.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetFreeCapture(in Board board, ulong targets, int victimValue, Move lastMove, out Move move)
+    private static bool TryGetFreeCapture(ref Board board, ulong targets, int victimValue, Move lastMove, out Move move)
     {
         if (targets == 0)
         {
@@ -298,7 +339,7 @@ public sealed class ZapPolicy
             ulong lastBit = 1UL << (byte)lastMove.To;
             if ((targets & lastBit) != 0)
             {
-                if (TryGetLvaCaptureWithMode(in board, lastMove.To, LvaCaptureMode.FreeCapture, victimValue, out move))
+                if (TryGetLvaCaptureWithMode(ref board, lastMove.To, LvaCaptureMode.FreeCapture, victimValue, out move))
                 {
                     return true;
                 }
@@ -309,7 +350,7 @@ public sealed class ZapPolicy
         while (targets != 0)
         {
             Square targetSq = Bitboard.PopLsb(ref targets);
-            if (TryGetLvaCaptureWithMode(in board, targetSq, LvaCaptureMode.FreeCapture, victimValue, out move))
+            if (TryGetLvaCaptureWithMode(ref board, targetSq, LvaCaptureMode.FreeCapture, victimValue, out move))
             {
                 return true;
             }
@@ -323,9 +364,9 @@ public sealed class ZapPolicy
     /// Step 20: Captures a free enemy pawn (including en passant when free) using LVA order.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetFreePawnCapture(in Board board, ulong enemyPawns, Move lastMove, out Move move)
+    private static bool TryGetFreePawnCapture(ref Board board, ulong enemyPawns, Move lastMove, out Move move)
     {
-        if (TryGetFreeCapture(in board, enemyPawns, 100, lastMove, out move))
+        if (TryGetFreeCapture(ref board, enemyPawns, 100, lastMove, out move))
         {
             return true;
         }
@@ -342,7 +383,7 @@ public sealed class ZapPolicy
             {
                 Square from = Bitboard.PopLsb(ref epAttackers);
                 Move epMove = new Move(from, board.EpSquare, MoveType.EnPassant);
-                if (IsLvaCandidateValid(in board, epMove, LvaCaptureMode.FreeCapture, 100))
+                if (IsLvaCandidateValid(ref board, epMove, LvaCaptureMode.FreeCapture, 100))
                 {
                     move = epMove;
                     return true;
@@ -360,7 +401,7 @@ public sealed class ZapPolicy
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryGetLvaCaptureWithMode(
-        in Board board,
+        ref Board board,
         Square targetSq,
         LvaCaptureMode mode,
         int victimValue,
@@ -380,7 +421,7 @@ public sealed class ZapPolicy
         {
             Square from = Bitboard.PopLsb(ref pawnAttackers);
             Move m = new Move(from, targetSq, (rank == 7 || rank == 0) ? MoveType.QueenPromotionCapture : MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, mode, victimValue)) { move = m; return true; }
+            if (IsLvaCandidateValid(ref board, m, mode, victimValue)) { move = m; return true; }
         }
 
         // 2. Knight
@@ -388,7 +429,7 @@ public sealed class ZapPolicy
         while (knightAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref knightAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, mode, victimValue)) { move = m; return true; }
+            if (IsLvaCandidateValid(ref board, m, mode, victimValue)) { move = m; return true; }
         }
 
         // 3. Bishop
@@ -397,7 +438,7 @@ public sealed class ZapPolicy
         while (bishopAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref bishopAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, mode, victimValue)) { move = m; return true; }
+            if (IsLvaCandidateValid(ref board, m, mode, victimValue)) { move = m; return true; }
         }
 
         // 4. Rook
@@ -406,7 +447,7 @@ public sealed class ZapPolicy
         while (rookAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref rookAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, mode, victimValue)) { move = m; return true; }
+            if (IsLvaCandidateValid(ref board, m, mode, victimValue)) { move = m; return true; }
         }
 
         // 5. Queen
@@ -414,7 +455,7 @@ public sealed class ZapPolicy
         while (queenAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref queenAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, mode, victimValue)) { move = m; return true; }
+            if (IsLvaCandidateValid(ref board, m, mode, victimValue)) { move = m; return true; }
         }
 
         // 6. King
@@ -422,7 +463,7 @@ public sealed class ZapPolicy
         if (kingAttackers != 0)
         {
             Move m = new Move(Bitboard.Lsb(kingAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, mode, victimValue)) { move = m; return true; }
+            if (IsLvaCandidateValid(ref board, m, mode, victimValue)) { move = m; return true; }
         }
 
         move = Move.Null;
@@ -430,7 +471,7 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool IsLvaCandidateValid(in Board board, Move m, LvaCaptureMode mode, int victimValue)
+    private static bool IsLvaCandidateValid(ref Board board, Move m, LvaCaptureMode mode, int victimValue)
     {
         if (!board.IsLegal(in m)) return false;
 
@@ -443,20 +484,29 @@ public sealed class ZapPolicy
             case LvaCaptureMode.WinningForEvasion:
             {
                 if (see <= 0) return false;
-                Board.CopyShallow(in board, out Board after);
-                if (!after.MakeMove(m, out _)) return false;
-                return HasNonLosingDestinationAfter(in board, in after, m) &&
-                    !IntroducesHigherPieceLossAfter(in board, in after, m, see);
+                Color us = board.SideToMove;
+                Color them = us.Opponent();
+                int moveGain = GetMoveMaterialGain(in board, m);
+                Piece movedPiece = board.GetPieceAt(m.From);
+                if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+                bool ok = IsDestinationSafeAfter(in board, m, moveGain);
+                ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, see) : 0UL;
+                board.UnmakeMove(m, in st, movedPiece);
+                return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
             }
 
             case LvaCaptureMode.FreeCapture:
             {
                 if (see < victimValue) return false;
-                Board.CopyShallow(in board, out Board after);
-                if (!after.MakeMove(m, out _)) return false;
-                return IsDestinationSafeAfter(in after, m, maxAllowedEnemySee: 0) &&
-                    !AllowsMateIn1After(in after) &&
-                    !IntroducesHigherPieceLossAfter(in board, in after, m, victimValue);
+                Color us = board.SideToMove;
+                Color them = us.Opponent();
+                Piece movedPiece = board.GetPieceAt(m.From);
+                if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+                bool ok = IsDestinationSafeAfter(in board, m, maxAllowedEnemySee: 0) &&
+                    !AllowsMateIn1After(ref board);
+                ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, victimValue) : 0UL;
+                board.UnmakeMove(m, in st, movedPiece);
+                return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
             }
 
             default:
@@ -470,7 +520,7 @@ public sealed class ZapPolicy
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryGetWinningCaptureByAttacker(
-        in Board board,
+        ref Board board,
         ulong targets,
         PieceType attackerType,
         Move lastMove,
@@ -504,7 +554,7 @@ public sealed class ZapPolicy
             ulong lastBit = 1UL << (byte)lastMove.To;
             if ((targets & lastBit) != 0)
             {
-                if (TryFindAttackerCaptureOnSquare(in board, lastMove.To, attackerType, ourAttackersOfType, out move))
+                if (TryFindAttackerCaptureOnSquare(ref board, lastMove.To, attackerType, ourAttackersOfType, out move))
                 {
                     return true;
                 }
@@ -515,7 +565,7 @@ public sealed class ZapPolicy
         while (targets != 0)
         {
             Square targetSq = Bitboard.PopLsb(ref targets);
-            if (TryFindAttackerCaptureOnSquare(in board, targetSq, attackerType, ourAttackersOfType, out move))
+            if (TryFindAttackerCaptureOnSquare(ref board, targetSq, attackerType, ourAttackersOfType, out move))
             {
                 return true;
             }
@@ -527,7 +577,7 @@ public sealed class ZapPolicy
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryFindAttackerCaptureOnSquare(
-        in Board board,
+        ref Board board,
         Square targetSq,
         PieceType attackerType,
         ulong ourAttackersOfType,
@@ -560,8 +610,8 @@ public sealed class ZapPolicy
 
             int see = StaticExchangeEvaluator.Evaluate(in board, m);
             if (see <= 0) continue;
-            if (AllowsMateIn1(in board, m)) continue;
-            if (IntroducesHigherPieceLoss(in board, m, see)) continue;
+            if (AllowsMateIn1InPlace(ref board, m)) continue;
+            if (IntroducesHigherPieceLoss(ref board, m, see)) continue;
 
             move = m;
             return true;
@@ -577,7 +627,7 @@ public sealed class ZapPolicy
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryEvadeThreatenedPieces(
-        in Board board,
+        ref Board board,
         ulong piecesBb,
         PieceType pt,
         int pieceValue,
@@ -597,7 +647,7 @@ public sealed class ZapPolicy
             Square sq = Bitboard.PopLsb(ref piecesBb);
             if (IsThreatenedByCheaper(in board, sq, pieceValue, them, us))
             {
-                if (TryEvadePiece(in board, sq, pt, pieceValue, out move))
+                if (TryEvadePiece(ref board, sq, pt, pieceValue, out move))
                 {
                     return true;
                 }
@@ -616,7 +666,7 @@ public sealed class ZapPolicy
     /// 4) Safely interposing or pawn-defending when no capture or flight square exists.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryEvadePiece(in Board board, Square fromSq, PieceType pt, int pieceValue, out Move move)
+    private static bool TryEvadePiece(ref Board board, Square fromSq, PieceType pt, int pieceValue, out Move move)
     {
         Color us = board.SideToMove;
         Color them = us.Opponent();
@@ -630,15 +680,19 @@ public sealed class ZapPolicy
         while (attackersCopy != 0)
         {
             Square attackerSq = Bitboard.PopLsb(ref attackersCopy);
-            if (TryGetLvaCaptureWithMode(in board, attackerSq, LvaCaptureMode.WinningForEvasion, 0, out Move capture))
+            if (TryGetLvaCaptureWithMode(ref board, attackerSq, LvaCaptureMode.WinningForEvasion, 0, out Move capture))
             {
-                Board after = board;
-                if (after.MakeMove(capture, out _) &&
-                    (capture.From == fromSq || !IsThreatenedByCheaper(in after, fromSq, pieceValue, them, us)) &&
-                    !AllowsMateIn1(in board, capture))
+                Piece movedPiece = board.GetPieceAt(capture.From);
+                if (board.MakeMove(capture, out BoardState st, movedPiece))
                 {
-                    move = capture;
-                    return true;
+                    bool ok = (capture.From == fromSq || !IsThreatenedByCheaper(in board, fromSq, pieceValue, them, us)) &&
+                        !AllowsMateIn1After(ref board);
+                    board.UnmakeMove(capture, in st, movedPiece);
+                    if (ok)
+                    {
+                        move = capture;
+                        return true;
+                    }
                 }
             }
         }
@@ -661,9 +715,9 @@ public sealed class ZapPolicy
             if (!board.IsLegal(in m)) continue;
             int see = StaticExchangeEvaluator.Evaluate(in board, m);
             if (see > 0 &&
-                HasNonLosingDestination(in board, m) &&
-                !AllowsMateIn1(in board, m) &&
-                !IntroducesHigherPieceLoss(in board, m, Math.Max(see, pieceValue)))
+                HasNonLosingDestination(ref board, m) &&
+                !AllowsMateIn1InPlace(ref board, m) &&
+                !IntroducesHigherPieceLoss(ref board, m, Math.Max(see, pieceValue)))
             {
                 move = m;
                 return true;
@@ -673,20 +727,23 @@ public sealed class ZapPolicy
         // 3a. Quiet flight squares completely unattacked on post-move board (respecting uncovered rays)
         ulong quietDests = rawAttacks & ~occ;
         ulong quietCopy = quietDests;
+        Piece evadingPiece = board.GetPieceAt(fromSq);
         while (quietCopy != 0)
         {
             Square to = Bitboard.PopLsb(ref quietCopy);
             Move m = new Move(fromSq, to, MoveType.Quiet);
             if (!board.IsLegal(in m)) continue;
 
-            Board after = board;
-            if (after.MakeMove(m, out _) &&
-                !after.IsSquareAttacked(to, them) &&
-                !AllowsMateIn1(in board, m) &&
-                !IntroducesHigherPieceLoss(in board, m, pieceValue))
+            if (board.MakeMove(m, out BoardState st, evadingPiece))
             {
-                move = m;
-                return true;
+                bool ok = !board.IsSquareAttacked(to, them) && !AllowsMateIn1After(ref board);
+                ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, pieceValue) : 0UL;
+                board.UnmakeMove(m, in st, evadingPiece);
+                if (ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them)))
+                {
+                    move = m;
+                    return true;
+                }
             }
         }
 
@@ -698,10 +755,10 @@ public sealed class ZapPolicy
             Square to = Bitboard.PopLsb(ref quietCopy);
             Move m = new Move(fromSq, to, MoveType.Quiet);
             if (!board.IsLegal(in m)) continue;
-            if (!HasNonLosingDestination(in board, m) || AllowsMateIn1(in board, m)) continue;
-            if (IntroducesHigherPieceLoss(in board, m, pieceValue)) continue;
+            if (!HasNonLosingDestination(ref board, m) || AllowsMateIn1InPlace(ref board, m)) continue;
+            if (IntroducesHigherPieceLoss(ref board, m, pieceValue)) continue;
 
-            if (IsDestinationSafe(in board, m, maxAllowedEnemySee: -1))
+            if (IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1))
             {
                 move = m;
                 return true;
@@ -729,7 +786,7 @@ public sealed class ZapPolicy
                 while (between != 0)
                 {
                     Square blockSq = Bitboard.PopLsb(ref between);
-                    if (TryGetSafeQuietMoveToSquare(in board, blockSq, fromSq, pieceValue, out move))
+                    if (TryGetSafeQuietMoveToSquare(ref board, blockSq, fromSq, pieceValue, out move))
                     {
                         return true;
                     }
@@ -761,13 +818,13 @@ public sealed class ZapPolicy
                 {
                     Square defSq = Bitboard.PopLsb(ref pawnDefendSquares);
                     if ((occ & (1UL << (byte)defSq)) == 0 &&
-                        TryGetSafePawnMoveToSquare(in board, defSq, fromSq, pieceValue, out move))
+                        TryGetSafePawnMoveToSquare(ref board, defSq, fromSq, pieceValue, out move))
                     {
                         return true;
                     }
                 }
 
-                if (TryGetSafePieceDefense(in board, fromSq, pieceValue, out move))
+                if (TryGetSafePieceDefense(ref board, fromSq, pieceValue, out move))
                 {
                     return true;
                 }
@@ -784,7 +841,7 @@ public sealed class ZapPolicy
     /// Pure bitboard lookup; zero move-list generation.
     /// </summary>
     private static bool TryGetSafePieceDefense(
-        in Board board,
+        ref Board board,
         Square protectedSq,
         int protectedVal,
         out Move move)
@@ -808,7 +865,7 @@ public sealed class ZapPolicy
                 while (candidates != 0)
                 {
                     Move m = new Move(Bitboard.PopLsb(ref candidates), defSq, MoveType.Quiet);
-                    if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+                    if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
                     {
                         move = m;
                         return true;
@@ -829,7 +886,7 @@ public sealed class ZapPolicy
                 while (candidates != 0)
                 {
                     Move m = new Move(Bitboard.PopLsb(ref candidates), defSq, MoveType.Quiet);
-                    if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+                    if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
                     {
                         move = m;
                         return true;
@@ -850,7 +907,7 @@ public sealed class ZapPolicy
                 while (candidates != 0)
                 {
                     Move m = new Move(Bitboard.PopLsb(ref candidates), defSq, MoveType.Quiet);
-                    if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+                    if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
                     {
                         move = m;
                         return true;
@@ -869,7 +926,7 @@ public sealed class ZapPolicy
             {
                 Square defSq = Bitboard.PopLsb(ref kingDefSquares);
                 Move m = new Move(kingSq, defSq, MoveType.Quiet);
-                if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+                if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
                 {
                     move = m;
                     return true;
@@ -882,13 +939,13 @@ public sealed class ZapPolicy
     }
 
     private static bool TryGetSafeQuietMoveToSquare(
-        in Board board,
+        ref Board board,
         Square targetSq,
         Square protectedSq,
         int protectedVal,
         out Move move)
     {
-        if (TryGetSafePawnMoveToSquare(in board, targetSq, protectedSq, protectedVal, out move))
+        if (TryGetSafePawnMoveToSquare(ref board, targetSq, protectedSq, protectedVal, out move))
         {
             return true;
         }
@@ -904,7 +961,7 @@ public sealed class ZapPolicy
         while (knights != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref knights), targetSq, MoveType.Quiet);
-            if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+            if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
             {
                 move = m;
                 return true;
@@ -916,7 +973,7 @@ public sealed class ZapPolicy
         while (bishops != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref bishops), targetSq, MoveType.Quiet);
-            if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+            if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
             {
                 move = m;
                 return true;
@@ -928,7 +985,7 @@ public sealed class ZapPolicy
         while (rooks != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref rooks), targetSq, MoveType.Quiet);
-            if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+            if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
             {
                 move = m;
                 return true;
@@ -940,7 +997,7 @@ public sealed class ZapPolicy
     }
 
     private static bool TryGetSafePawnMoveToSquare(
-        in Board board,
+        ref Board board,
         Square targetSq,
         Square protectedSq,
         int protectedVal,
@@ -959,7 +1016,7 @@ public sealed class ZapPolicy
         {
             MoveType mt = (toRank == 7 || toRank == 0) ? MoveType.QueenPromotion : MoveType.Quiet;
             Move m = new Move((Square)singleFromIdx, targetSq, mt);
-            if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+            if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
             {
                 move = m;
                 return true;
@@ -973,7 +1030,7 @@ public sealed class ZapPolicy
             if ((uint)doubleFromIdx < 64 && (ourPawns & (1UL << doubleFromIdx)) != 0)
             {
                 Move m = new Move((Square)doubleFromIdx, targetSq, MoveType.DoublePawnPush);
-                if (IsSafeDefenseOrInterposition(in board, m, protectedSq, protectedVal, them, us))
+                if (IsSafeDefenseOrInterposition(ref board, m, protectedSq, protectedVal, them, us))
                 {
                     move = m;
                     return true;
@@ -987,7 +1044,7 @@ public sealed class ZapPolicy
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsSafeDefenseOrInterposition(
-        in Board board,
+        ref Board board,
         Move m,
         Square protectedSq,
         int protectedVal,
@@ -995,17 +1052,21 @@ public sealed class ZapPolicy
         Color us)
     {
         if (!board.IsLegal(in m)) return false;
-        if (!HasNonLosingDestination(in board, m)) return false;
 
-        Board after = board;
-        return after.MakeMove(m, out _) && !IsThreatenedByCheaper(in after, protectedSq, protectedVal, them, us);
+        int moveGain = GetMoveMaterialGain(in board, m);
+        Piece movedPiece = board.GetPieceAt(m.From);
+        if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+        bool ok = IsDestinationSafeAfter(in board, m, moveGain) &&
+            !IsThreatenedByCheaper(in board, protectedSq, protectedVal, them, us);
+        board.UnmakeMove(m, in st, movedPiece);
+        return ok;
     }
 
     /// <summary>
     /// Step 4: Safe Queen promotion (captures first, then quiet pushes) passing HasNonLosingDestination.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSafeQueenPromotion(in Board board, out Move move)
+    private static bool TryGetSafeQueenPromotion(ref Board board, out Move move)
     {
         Color us = board.SideToMove;
         ulong friendly = us == Color.White ? board.White : board.Black;
@@ -1022,8 +1083,8 @@ public sealed class ZapPolicy
             {
                 Move capture = new(from, Bitboard.PopLsb(ref captures), MoveType.QueenPromotionCapture);
                 if (board.IsLegal(in capture) &&
-                    HasNonLosingDestination(in board, capture) &&
-                    !AllowsMateIn1(in board, capture))
+                    HasNonLosingDestination(ref board, capture) &&
+                    !AllowsMateIn1InPlace(ref board, capture))
                 {
                     move = capture;
                     return true;
@@ -1034,8 +1095,8 @@ public sealed class ZapPolicy
             Move push = new(from, to, MoveType.QueenPromotion);
             if ((board.Occupied & (1UL << (byte)to)) == 0 &&
                 board.IsLegal(in push) &&
-                HasNonLosingDestination(in board, push) &&
-                !AllowsMateIn1(in board, push))
+                HasNonLosingDestination(ref board, push) &&
+                !AllowsMateIn1InPlace(ref board, push))
             {
                 move = push;
                 return true;
@@ -1050,7 +1111,7 @@ public sealed class ZapPolicy
     /// Step 21: Evades, captures with, or safely defends a threatened undefended friendly pawn.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryEvadeThreatenedPawns(in Board board, ulong ourPawns, out Move move)
+    private static bool TryEvadeThreatenedPawns(ref Board board, ulong ourPawns, out Move move)
     {
         Color us = board.SideToMove;
         Color them = us.Opponent();
@@ -1060,7 +1121,7 @@ public sealed class ZapPolicy
             Square myPawnSq = Bitboard.PopLsb(ref ourPawns);
             if (board.IsSquareAttacked(myPawnSq, them) && !board.IsSquareAttacked(myPawnSq, us))
             {
-                if (TryEvadePawn(in board, myPawnSq, out move))
+                if (TryEvadePawn(ref board, myPawnSq, out move))
                 {
                     return true;
                 }
@@ -1072,7 +1133,7 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryEvadePawn(in Board board, Square pawnSq, out Move move)
+    private static bool TryEvadePawn(ref Board board, Square pawnSq, out Move move)
     {
         Color us = board.SideToMove;
         Color them = us.Opponent();
@@ -1083,11 +1144,11 @@ public sealed class ZapPolicy
         int pushDelta = us == Color.White ? 8 : -8;
 
         // Capture left / right (respecting promotion rank and post-move destination safety)
-        if (file > 0 && TrySafePawnCapture(in board, pawnSq, (Square)(from + pushDelta - 1), theirPieces, out move))
+        if (file > 0 && TrySafePawnCapture(ref board, pawnSq, (Square)(from + pushDelta - 1), theirPieces, out move))
         {
             return true;
         }
-        if (file < 7 && TrySafePawnCapture(in board, pawnSq, (Square)(from + pushDelta + 1), theirPieces, out move))
+        if (file < 7 && TrySafePawnCapture(ref board, pawnSq, (Square)(from + pushDelta + 1), theirPieces, out move))
         {
             return true;
         }
@@ -1101,7 +1162,7 @@ public sealed class ZapPolicy
             if ((pawnAtt & (1UL << (byte)board.EpSquare)) != 0)
             {
                 Move ep = new Move(pawnSq, board.EpSquare, MoveType.EnPassant);
-                if (IsSafePawnEvasionMove(in board, ep, 100))
+                if (IsSafePawnEvasionMove(ref board, ep, 100))
                 {
                     move = ep;
                     return true;
@@ -1115,7 +1176,7 @@ public sealed class ZapPolicy
         {
             int toRank = (int)toPush / 8;
             Move m = new Move(pawnSq, toPush, (toRank == 7 || toRank == 0) ? MoveType.QueenPromotion : MoveType.Quiet);
-            if (IsSafePawnEvasionMove(in board, m, 100))
+            if (IsSafePawnEvasionMove(ref board, m, 100))
             {
                 move = m;
                 return true;
@@ -1130,7 +1191,7 @@ public sealed class ZapPolicy
                 if ((occ & (1UL << (byte)toDouble)) == 0)
                 {
                     Move dbl = new Move(pawnSq, toDouble, MoveType.DoublePawnPush);
-                    if (IsSafePawnEvasionMove(in board, dbl, 100))
+                    if (IsSafePawnEvasionMove(ref board, dbl, 100))
                     {
                         move = dbl;
                         return true;
@@ -1147,7 +1208,7 @@ public sealed class ZapPolicy
         {
             Square defSq = Bitboard.PopLsb(ref defendSquares);
             if ((occ & (1UL << (byte)defSq)) == 0 &&
-                TryGetSafePawnMoveToSquare(in board, defSq, pawnSq, 100, out move))
+                TryGetSafePawnMoveToSquare(ref board, defSq, pawnSq, 100, out move))
             {
                 return true;
             }
@@ -1158,13 +1219,13 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TrySafePawnCapture(in Board board, Square fromSq, Square toSq, ulong theirPieces, out Move move)
+    private static bool TrySafePawnCapture(ref Board board, Square fromSq, Square toSq, ulong theirPieces, out Move move)
     {
         if ((theirPieces & (1UL << (byte)toSq)) != 0)
         {
             int toRank = (int)toSq / 8;
             Move m = new Move(fromSq, toSq, (toRank == 7 || toRank == 0) ? MoveType.QueenPromotionCapture : MoveType.Capture);
-            if (IsSafePawnEvasionMove(in board, m, 100))
+            if (IsSafePawnEvasionMove(ref board, m, 100))
             {
                 move = m;
                 return true;
@@ -1175,12 +1236,19 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsSafePawnEvasionMove(in Board board, Move m, int gainThreshold)
+    private static bool IsSafePawnEvasionMove(ref Board board, Move m, int gainThreshold)
     {
-        return board.IsLegal(in m) &&
-            HasNonLosingDestination(in board, m) &&
-            !AllowsMateIn1(in board, m) &&
-            !IntroducesHigherPieceLoss(in board, m, gainThreshold);
+        if (!board.IsLegal(in m)) return false;
+
+        Color us = board.SideToMove;
+        Color them = us.Opponent();
+        int moveGain = GetMoveMaterialGain(in board, m);
+        Piece movedPiece = board.GetPieceAt(m.From);
+        if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+        bool ok = IsDestinationSafeAfter(in board, m, moveGain) && !AllowsMateIn1After(ref board);
+        ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, gainThreshold) : 0UL;
+        board.UnmakeMove(m, in st, movedPiece);
+        return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
     }
 
     /// <summary>
@@ -1188,7 +1256,7 @@ public sealed class ZapPolicy
     /// excluding suicidal checks and equal capture/destination trades.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryGetSafeCheck(in Board board, out Move move)
+    private static bool TryGetSafeCheck(ref Board board, out Move move)
     {
         Color us = board.SideToMove;
         Color them = us.Opponent();
@@ -1223,7 +1291,7 @@ public sealed class ZapPolicy
                 {
                     Square from = Bitboard.PopLsb(ref pawnCaps);
                     Move m = new Move(from, to, (toRank == 7 || toRank == 0) ? MoveType.QueenPromotionCapture : MoveType.Capture);
-                    if (IsSafeCheckMove(in board, m, isCap: true))
+                    if (IsSafeCheckMove(ref board, m, isCap: true))
                     {
                         move = m;
                         return true;
@@ -1236,7 +1304,7 @@ public sealed class ZapPolicy
                 if ((uint)fromSingle < 64 && ((board.Pawns & ourPieces) & (1UL << fromSingle)) != 0)
                 {
                     Move m = new Move((Square)fromSingle, to, (toRank == 7 || toRank == 0) ? MoveType.QueenPromotion : MoveType.Quiet);
-                    if (IsSafeCheckMove(in board, m, isCap: false))
+                    if (IsSafeCheckMove(ref board, m, isCap: false))
                     {
                         move = m;
                         return true;
@@ -1250,7 +1318,7 @@ public sealed class ZapPolicy
                     if ((uint)fromDouble < 64 && ((board.Pawns & ourPieces) & (1UL << fromDouble)) != 0)
                     {
                         Move m = new Move((Square)fromDouble, to, MoveType.DoublePawnPush);
-                        if (IsSafeCheckMove(in board, m, isCap: false))
+                        if (IsSafeCheckMove(ref board, m, isCap: false))
                         {
                             move = m;
                             return true;
@@ -1262,28 +1330,28 @@ public sealed class ZapPolicy
 
         // 2. Knight checks
         ulong knightCheckSqs = Bitboard.KnightAttacks[(byte)kSq] & ~ourPieces;
-        if (TryFindCheckMoveFromMask(in board, knightCheckSqs, board.Knights & ourPieces, theirPieces, occ, PieceType.Knight, out move))
+        if (TryFindCheckMoveFromMask(ref board, knightCheckSqs, board.Knights & ourPieces, theirPieces, occ, PieceType.Knight, out move))
         {
             return true;
         }
 
         // 3. Bishop checks
         ulong bishopCheckSqs = MagicBitboards.GetBishopAttacks(kSq, occ) & ~ourPieces;
-        if (TryFindCheckMoveFromMask(in board, bishopCheckSqs, board.Bishops & ourPieces, theirPieces, occ, PieceType.Bishop, out move))
+        if (TryFindCheckMoveFromMask(ref board, bishopCheckSqs, board.Bishops & ourPieces, theirPieces, occ, PieceType.Bishop, out move))
         {
             return true;
         }
 
         // 4. Rook checks
         ulong rookCheckSqs = MagicBitboards.GetRookAttacks(kSq, occ) & ~ourPieces;
-        if (TryFindCheckMoveFromMask(in board, rookCheckSqs, board.Rooks & ourPieces, theirPieces, occ, PieceType.Rook, out move))
+        if (TryFindCheckMoveFromMask(ref board, rookCheckSqs, board.Rooks & ourPieces, theirPieces, occ, PieceType.Rook, out move))
         {
             return true;
         }
 
         // 5. Queen checks (diagonal & orthogonal)
         return TryFindCheckMoveFromMask(
-            in board,
+            ref board,
             bishopCheckSqs | rookCheckSqs,
             board.Queens & ourPieces,
             theirPieces,
@@ -1294,7 +1362,7 @@ public sealed class ZapPolicy
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryFindCheckMoveFromMask(
-        in Board board,
+        ref Board board,
         ulong checkSqs,
         ulong ourPieceBb,
         ulong theirPieces,
@@ -1324,7 +1392,7 @@ public sealed class ZapPolicy
             while (attackers != 0)
             {
                 Move m = new Move(Bitboard.PopLsb(ref attackers), to, isCap ? MoveType.Capture : MoveType.Quiet);
-                if (IsSafeCheckMove(in board, m, isCap))
+                if (IsSafeCheckMove(ref board, m, isCap))
                 {
                     move = m;
                     return true;
@@ -1337,43 +1405,46 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsSafeCheckMove(in Board board, Move m, bool isCap)
+    private static bool IsSafeCheckMove(ref Board board, Move m, bool isCap)
     {
         if (!board.IsLegal(in m)) return false;
 
+        int see = isCap ? StaticExchangeEvaluator.Evaluate(in board, m) : 0;
+        int moveGain = isCap ? GetMoveMaterialGain(in board, m) : -1;
+        Piece movedPiece = board.GetPieceAt(m.From);
+        if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+
+        bool result;
         if (isCap)
         {
-            int see = StaticExchangeEvaluator.Evaluate(in board, m);
-            if (see <= 0 || !HasNonLosingDestination(in board, m))
+            if (see <= 0 || !IsDestinationSafeAfter(in board, m, moveGain))
             {
-                return IsCheckmateMove(in board, m);
+                result = !MoveGenerator.HasAnyLegalMove(in board);
+            }
+            else
+            {
+                result = !AllowsMateIn1After(ref board);
             }
         }
-        else if (!IsDestinationSafe(in board, m, maxAllowedEnemySee: -1))
+        else if (!IsDestinationSafeAfter(in board, m, maxAllowedEnemySee: -1))
         {
-            return IsCheckmateMove(in board, m);
+            result = !MoveGenerator.HasAnyLegalMove(in board);
+        }
+        else
+        {
+            result = !AllowsMateIn1After(ref board);
         }
 
-        return !AllowsMateIn1(in board, m);
+        board.UnmakeMove(m, in st, movedPiece);
+        return result;
     }
-
-    private static bool IsCheckmateMove(in Board board, Move m)
-    {
-        Board after = board;
-        if (!after.MakeMove(m, out _)) return false;
-        MoveList evasions = default;
-        MoveGenerator.GenerateLegalMoves(in after, ref evasions);
-        return evasions.Count == 0;
-    }
-
-    private const ulong CenterDevelopmentMask = 0x00003C3C3C3C0000UL; // c3..f6
 
     /// <summary>
     /// Step 24: Safe pawn push scanning advanced friendly pawns on ranks 6–7 first,
     /// then safe passed pawns (ranks 4–5 in middlegame, ranks 2–5 in endgame).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSafePawnPush(in Board board, bool isEndgame, out Move move)
+    private static bool TryGetSafePawnPush(ref Board board, bool isEndgame, out Move move)
     {
         Color us = board.SideToMove;
         Color them = us.Opponent();
@@ -1402,9 +1473,9 @@ public sealed class ZapPolicy
                 MoveType mt = (toRank == 7 || toRank == 0) ? MoveType.QueenPromotion : MoveType.Quiet;
                 Move m = new Move(from, to, mt);
                 if (board.IsLegal(in m) &&
-                    HasNonLosingDestination(in board, m) &&
-                    !AllowsMateIn1(in board, m) &&
-                    !IntroducesHigherPieceLoss(in board, m, 0))
+                    HasNonLosingDestination(ref board, m) &&
+                    !AllowsMateIn1InPlace(ref board, m) &&
+                    !IntroducesHigherPieceLoss(ref board, m, 0))
                 {
                     move = m;
                     return true;
@@ -1433,7 +1504,7 @@ public sealed class ZapPolicy
                     {
                         Move dbl = new Move(from, toDouble, MoveType.DoublePawnPush);
                         if (board.IsLegal(in dbl) &&
-                            HasNonLosingDestination(in board, dbl))
+                            HasNonLosingDestination(ref board, dbl))
                         {
                             move = dbl;
                             return true;
@@ -1443,7 +1514,7 @@ public sealed class ZapPolicy
 
                 Move m = new Move(from, to, MoveType.Quiet);
                 if (board.IsLegal(in m) &&
-                    HasNonLosingDestination(in board, m))
+                    HasNonLosingDestination(ref board, m))
                 {
                     move = m;
                     return true;
@@ -1510,12 +1581,14 @@ public sealed class ZapPolicy
         return false;
     }
 
+    private const ulong CenterDevelopmentMask = 0x00003C3C3C3C0000UL; // c3..f6
+
     /// <summary>
     /// Step 24.5b (Opening/Middlegame): Develop an undeveloped Knight or Bishop off the home rank
     /// onto a safe central/active square (c3..f6). Pure bitboard lookup; zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSafeMinorDevelopment(in Board board, out Move move)
+    private static bool TryGetSafeMinorDevelopment(ref Board board, out Move move)
     {
         Color us = board.SideToMove;
         ulong ourPieces = us == Color.White ? board.White : board.Black;
@@ -1533,7 +1606,7 @@ public sealed class ZapPolicy
                 Square to = Bitboard.PopLsb(ref targets);
                 Move m = new Move(from, to, MoveType.Quiet);
                 if (board.IsLegal(in m) &&
-                    IsDestinationSafe(in board, m, maxAllowedEnemySee: -1))
+                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1))
                 {
                     move = m;
                     return true;
@@ -1551,7 +1624,7 @@ public sealed class ZapPolicy
                 Square to = Bitboard.PopLsb(ref targets);
                 Move m = new Move(from, to, MoveType.Quiet);
                 if (board.IsLegal(in m) &&
-                    IsDestinationSafe(in board, m, maxAllowedEnemySee: -1))
+                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1))
                 {
                     move = m;
                     return true;
@@ -1568,7 +1641,7 @@ public sealed class ZapPolicy
     /// Pure bitboard lookup; zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSafeCentralPawnPush(in Board board, out Move move)
+    private static bool TryGetSafeCentralPawnPush(ref Board board, out Move move)
     {
         Color us = board.SideToMove;
         ulong ourPieces = us == Color.White ? board.White : board.Black;
@@ -1588,7 +1661,7 @@ public sealed class ZapPolicy
             {
                 Move dbl = new Move(from, dblTo, MoveType.DoublePawnPush);
                 if (board.IsLegal(in dbl) &&
-                    IsDestinationSafe(in board, dbl, maxAllowedEnemySee: -1))
+                    IsDestinationSafe(ref board, dbl, maxAllowedEnemySee: -1))
                 {
                     move = dbl;
                     return true;
@@ -1597,7 +1670,7 @@ public sealed class ZapPolicy
 
             Move single = new Move(from, mid, MoveType.Quiet);
             if (board.IsLegal(in single) &&
-                IsDestinationSafe(in board, single, maxAllowedEnemySee: -1))
+                IsDestinationSafe(ref board, single, maxAllowedEnemySee: -1))
             {
                 move = single;
                 return true;
@@ -1613,7 +1686,7 @@ public sealed class ZapPolicy
 
             Move single = new Move(from, to, MoveType.Quiet);
             if (board.IsLegal(in single) &&
-                IsDestinationSafe(in board, single, maxAllowedEnemySee: -1))
+                IsDestinationSafe(ref board, single, maxAllowedEnemySee: -1))
             {
                 move = single;
                 return true;
@@ -1707,7 +1780,7 @@ public sealed class ZapPolicy
     /// Step 25: Legal fallback in MoveGenerator order, preferring HasNonLosingDestination without mate/decisive loss.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryGetFallbackMove(in Board board, out Move move)
+    private static bool TryGetFallbackMove(ref Board board, out Move move)
     {
         MoveList legal = default;
         MoveGenerator.GenerateLegalMoves(in board, ref legal);
@@ -1726,8 +1799,8 @@ public sealed class ZapPolicy
         {
             Move candidate = legal[i];
             bool isNonCastlingKing = !candidate.IsCastling && board.GetPieceAt(candidate.From).Type() == PieceType.King;
-            bool nonLosing = HasNonLosingDestination(in board, candidate);
-            CheckOpponentThreats(in board, candidate, out bool allowsMate, out bool allowsDecisiveLoss);
+            bool nonLosing = HasNonLosingDestination(ref board, candidate);
+            CheckOpponentThreats(ref board, candidate, out bool allowsMate, out bool allowsDecisiveLoss);
 
             if (nonLosing && !allowsMate)
             {
@@ -1792,11 +1865,13 @@ public sealed class ZapPolicy
     /// Returns true if playing <paramref name="move"/> leaves no legal enemy capture on its destination
     /// (or en passant square for double pawn pushes) whose SEE exceeds <paramref name="maxAllowedEnemySee"/>.
     /// </summary>
-    private static bool IsDestinationSafe(in Board board, Move move, int maxAllowedEnemySee)
+    private static bool IsDestinationSafe(ref Board board, Move move, int maxAllowedEnemySee)
     {
-        Board.CopyShallow(in board, out Board after);
-        if (!after.MakeMove(move, out _)) return false;
-        return IsDestinationSafeAfter(in after, move, maxAllowedEnemySee);
+        Piece movedPiece = board.GetPieceAt(move.From);
+        if (!board.MakeMove(move, out BoardState st, movedPiece)) return false;
+        bool safe = IsDestinationSafeAfter(in board, move, maxAllowedEnemySee);
+        board.UnmakeMove(move, in st, movedPiece);
+        return safe;
     }
 
     private static bool IsDestinationSafeAfter(in Board after, Move move, int maxAllowedEnemySee)
@@ -1836,15 +1911,9 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool HasNonLosingDestination(in Board board, Move move)
+    private static bool HasNonLosingDestination(ref Board board, Move move)
     {
-        return IsDestinationSafe(in board, move, GetMoveMaterialGain(in board, move));
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool HasNonLosingDestinationAfter(in Board board, in Board after, Move move)
-    {
-        return IsDestinationSafeAfter(in after, move, GetMoveMaterialGain(in board, move));
+        return IsDestinationSafe(ref board, move, GetMoveMaterialGain(in board, move));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1868,48 +1937,61 @@ public sealed class ZapPolicy
     /// a non-destination friendly piece worth strictly more than <paramref name="netGainCp"/> newly threatened.
     /// Skips checking moves because the opponent must answer the check first.
     /// </summary>
-    private static bool IntroducesHigherPieceLoss(in Board board, Move move, int netGainCp)
+    private static bool IntroducesHigherPieceLoss(ref Board board, Move move, int netGainCp)
     {
         if (netGainCp >= 900) return false;
-
-        Board.CopyShallow(in board, out Board after);
-        if (!after.MakeMove(move, out _)) return true;
-        return IntroducesHigherPieceLossAfter(in board, in after, move, netGainCp);
-    }
-
-    private static bool IntroducesHigherPieceLossAfter(in Board board, in Board after, Move move, int netGainCp)
-    {
-        if (netGainCp >= 900) return false;
-        if (after.IsInCheck()) return false;
 
         Color us = board.SideToMove;
         Color them = us.Opponent();
-        ulong ourAfter = us == Color.White ? after.White : after.Black;
-        ulong excludeTo = ~(1UL << (byte)move.To);
+        Piece movedPiece = board.GetPieceAt(move.From);
+        if (!board.MakeMove(move, out BoardState st, movedPiece)) return true;
+        ulong threatenedAfter = CollectThreatenedAfterMask(in board, us, them, move.To, netGainCp);
+        board.UnmakeMove(move, in st, movedPiece);
+        return threatenedAfter != 0 && HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them);
+    }
 
-        if (HasNewlyThreatenedPiece(in board, in after, after.Queens & ourAfter & excludeTo, 900, them, us)) return true;
-        if (netGainCp >= 500) return false;
-        if (HasNewlyThreatenedPiece(in board, in after, after.Rooks & ourAfter & excludeTo, 500, them, us)) return true;
-        if (netGainCp >= 330) return false;
-        if (HasNewlyThreatenedPiece(in board, in after, after.Bishops & ourAfter & excludeTo, 330, them, us)) return true;
-        if (netGainCp >= 320) return false;
-        return HasNewlyThreatenedPiece(in board, in after, after.Knights & ourAfter & excludeTo, 320, them, us);
+    private static ulong CollectThreatenedAfterMask(in Board after, Color us, Color them, Square excludeSq, int netGainCp)
+    {
+        if (netGainCp >= 900) return 0UL;
+        if (after.IsInCheck()) return 0UL;
+
+        ulong ourAfter = us == Color.White ? after.White : after.Black;
+        ulong excludeTo = ~(1UL << (byte)excludeSq);
+        ulong mask = CollectThreatenedOfType(in after, after.Queens & ourAfter & excludeTo, 900, them, us);
+        if (netGainCp >= 500) return mask;
+        mask |= CollectThreatenedOfType(in after, after.Rooks & ourAfter & excludeTo, 500, them, us);
+        if (netGainCp >= 330) return mask;
+        mask |= CollectThreatenedOfType(in after, after.Bishops & ourAfter & excludeTo, 330, them, us);
+        if (netGainCp >= 320) return mask;
+        mask |= CollectThreatenedOfType(in after, after.Knights & ourAfter & excludeTo, 320, them, us);
+        return mask;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool HasNewlyThreatenedPiece(
-        in Board before,
-        in Board after,
-        ulong piecesBb,
-        int value,
-        Color them,
-        Color us)
+    private static ulong CollectThreatenedOfType(in Board after, ulong piecesBb, int value, Color them, Color us)
     {
+        ulong mask = 0UL;
         while (piecesBb != 0)
         {
             Square sq = Bitboard.PopLsb(ref piecesBb);
-            if (!IsThreatenedByCheaper(in before, sq, value, them, us) &&
-                IsThreatenedByCheaper(in after, sq, value, them, us))
+            if (IsThreatenedByCheaper(in after, sq, value, them, us))
+            {
+                mask |= 1UL << (byte)sq;
+            }
+        }
+        return mask;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HasAnyNotThreatenedBefore(in Board before, ulong threatenedAfterMask, Color us, Color them)
+    {
+        while (threatenedAfterMask != 0)
+        {
+            Square sq = Bitboard.PopLsb(ref threatenedAfterMask);
+            PieceType pt = before.GetPieceAt(sq).Type();
+            // If sq was empty before the move, it can only be the castled rook's destination square (value 500).
+            int value = pt != PieceType.None ? StaticExchangeEvaluator.GetPieceValue(pt) : 500;
+            if (!IsThreatenedByCheaper(in before, sq, value, them, us))
             {
                 return true;
             }
@@ -1944,30 +2026,69 @@ public sealed class ZapPolicy
     /// (e.g. checking fork winning Rook/Queen, double attack on heavy pieces, or free Queen/Rook win) on reply 1.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static void CheckOpponentThreats(in Board board, Move move, out bool allowsMateIn1, out bool allowsDecisiveLoss)
+    private static void CheckOpponentThreats(ref Board board, Move move, out bool allowsMateIn1, out bool allowsDecisiveLoss)
     {
         allowsMateIn1 = false;
         allowsDecisiveLoss = false;
-        Board.CopyShallow(in board, out Board after);
-        if (!after.MakeMove(move, out _)) return;
+
+        Color us = board.SideToMove;
+        Color enemy = us.Opponent();
+        int ourVictimVal = 0;
+        if (move.IsCapture)
+        {
+            Piece ourVictim = move.Type == MoveType.EnPassant
+                ? PieceExtensions.Create(enemy, PieceType.Pawn)
+                : board.GetPieceAt(move.To);
+            if (ourVictim != Piece.None)
+            {
+                ourVictimVal = StaticExchangeEvaluator.GetPieceValue(ourVictim.Type());
+            }
+        }
+
+        Piece movedPiece = board.GetPieceAt(move.From);
+        if (!board.MakeMove(move, out BoardState moveState, movedPiece)) return;
 
         MoveList replies = default;
-        MoveGenerator.GenerateLegalMoves(in after, ref replies);
+        MoveGenerator.GenerateLegalMoves(in board, ref replies);
         for (int i = 0; i < replies.Count; i++)
         {
             Move reply = replies[i];
-            bool givesCheck = after.GivesCheck(reply);
-            Piece replyPiece = after.GetPieceAt(reply.From);
+            bool givesCheck = board.GivesCheck(reply);
+            Piece replyPiece = board.GetPieceAt(reply.From);
             if (givesCheck || reply.IsCapture || replyPiece.Type() == PieceType.Pawn)
             {
-                Board.CopyShallow(in after, out Board replyBoard);
-                if (replyBoard.MakeMove(reply, out _))
+                int see = 0;
+                if (!allowsDecisiveLoss && reply.IsCapture)
                 {
-                    Piece replyPieceInBoard = replyBoard.GetPieceAt(reply.To);
+                    see = StaticExchangeEvaluator.Evaluate(in board, reply);
+                    if (move.IsCapture && reply.To == move.To)
+                    {
+                        see -= ourVictimVal;
+                    }
+
+                    if (see >= 250)
+                    {
+                        bool isPreExistingHangingPiece = false;
+                        if (move.To != reply.To)
+                        {
+                            board.UnmakeMove(move, in moveState, movedPiece);
+                            isPreExistingHangingPiece = board.IsSquareAttacked(reply.To, enemy) && !board.IsSquareAttacked(reply.To, us);
+                            board.MakeMove(move, out moveState, movedPiece);
+                        }
+                        if (!isPreExistingHangingPiece)
+                        {
+                            allowsDecisiveLoss = true;
+                        }
+                    }
+                }
+
+                if (board.MakeMove(reply, out BoardState replyState, replyPiece))
+                {
+                    Piece replyPieceInBoard = board.GetPieceAt(reply.To);
                     PieceType replyPt = replyPieceInBoard.Type();
-                    Color mover = after.SideToMove;
-                    Color victimColor = mover.Opponent();
-                    ulong victimPieces = victimColor == Color.White ? replyBoard.White : replyBoard.Black;
+                    Color mover = enemy;
+                    Color victimColor = us;
+                    ulong victimPieces = victimColor == Color.White ? board.White : board.Black;
 
                     if (!allowsDecisiveLoss && replyPt == PieceType.Pawn)
                     {
@@ -1976,7 +2097,7 @@ public sealed class ZapPolicy
                             ? Bitboard.WhitePawnAttacks[toByte]
                             : Bitboard.BlackPawnAttacks[toByte];
 
-                        ulong victimNonPawns = victimPieces & ~replyBoard.Pawns;
+                        ulong victimNonPawns = victimPieces & ~board.Pawns;
                         ulong forkedTargets = pAttacks & victimNonPawns;
                         if (BitOperations.PopCount(forkedTargets) >= 2)
                         {
@@ -1987,11 +2108,13 @@ public sealed class ZapPolicy
                     if (givesCheck)
                     {
                         MoveList evasions = default;
-                        MoveGenerator.GenerateLegalMoves(in replyBoard, ref evasions);
+                        MoveGenerator.GenerateLegalMoves(in board, ref evasions);
                         if (evasions.Count == 0)
                         {
                             allowsMateIn1 = true;
                             allowsDecisiveLoss = true;
+                            board.UnmakeMove(reply, in replyState, replyPiece);
+                            board.UnmakeMove(move, in moveState, movedPiece);
                             return;
                         }
 
@@ -2011,9 +2134,9 @@ public sealed class ZapPolicy
                             {
                                 ulong attacksFromReply = replyPt switch
                                 {
-                                    PieceType.Queen => MagicBitboards.GetQueenAttacks(reply.To, replyBoard.Occupied),
-                                    PieceType.Rook => MagicBitboards.GetRookAttacks(reply.To, replyBoard.Occupied),
-                                    PieceType.Bishop => MagicBitboards.GetBishopAttacks(reply.To, replyBoard.Occupied),
+                                    PieceType.Queen => MagicBitboards.GetQueenAttacks(reply.To, board.Occupied),
+                                    PieceType.Rook => MagicBitboards.GetRookAttacks(reply.To, board.Occupied),
+                                    PieceType.Bishop => MagicBitboards.GetBishopAttacks(reply.To, board.Occupied),
                                     PieceType.Knight => Bitboard.KnightAttacks[(byte)reply.To],
                                     PieceType.Pawn => mover == Color.White ? Bitboard.WhitePawnAttacks[(byte)reply.To] : Bitboard.BlackPawnAttacks[(byte)reply.To],
                                     _ => 0
@@ -2023,10 +2146,10 @@ public sealed class ZapPolicy
                                 while (attackedTargets != 0)
                                 {
                                     Square tSq = Bitboard.PopLsb(ref attackedTargets);
-                                    PieceType tPt = replyBoard.GetPieceAt(tSq).Type();
+                                    PieceType tPt = board.GetPieceAt(tSq).Type();
                                     if (tPt != PieceType.King && tPt != PieceType.Pawn)
                                     {
-                                        if (!replyBoard.IsSquareAttacked(tSq, victimColor))
+                                        if (!board.IsSquareAttacked(tSq, victimColor))
                                         {
                                             allowsDecisiveLoss = true;
                                             break;
@@ -2041,11 +2164,11 @@ public sealed class ZapPolicy
                                     if (replyPt == PieceType.Queen && isDeepInCamp)
                                     {
                                         MoveList repliesAfterCheck = default;
-                                        MoveGenerator.GenerateLegalCaptures(in replyBoard, ref repliesAfterCheck);
+                                        MoveGenerator.GenerateLegalCaptures(in board, ref repliesAfterCheck);
                                         for (int r = 0; r < repliesAfterCheck.Count; r++)
                                         {
                                             if (repliesAfterCheck[r].From == reply.To &&
-                                                StaticExchangeEvaluator.Evaluate(in replyBoard, repliesAfterCheck[r]) >= 0)
+                                                StaticExchangeEvaluator.Evaluate(in board, repliesAfterCheck[r]) >= 0)
                                             {
                                                 allowsDecisiveLoss = true;
                                                 break;
@@ -2057,69 +2180,43 @@ public sealed class ZapPolicy
                         }
                     }
 
-                    if (!allowsDecisiveLoss && reply.IsCapture)
+                    if (!allowsDecisiveLoss && reply.IsCapture && see >= 0)
                     {
-                        int see = StaticExchangeEvaluator.Evaluate(in after, reply);
-
-                        if (move.IsCapture && reply.To == move.To)
+                        ulong heavyPieces = (board.Queens | board.Rooks) & victimPieces;
+                        ulong attacksFromReply = replyPt switch
                         {
-                            Piece ourVictim = move.Type == MoveType.EnPassant
-                                ? PieceExtensions.Create(board.SideToMove.Opponent(), PieceType.Pawn)
-                                : board.GetPieceAt(move.To);
-                            if (ourVictim != Piece.None)
+                            PieceType.Queen => MagicBitboards.GetQueenAttacks(reply.To, board.Occupied),
+                            PieceType.Rook => MagicBitboards.GetRookAttacks(reply.To, board.Occupied),
+                            PieceType.Bishop => MagicBitboards.GetBishopAttacks(reply.To, board.Occupied),
+                            PieceType.Knight => Bitboard.KnightAttacks[(byte)reply.To],
+                            PieceType.Pawn => mover == Color.White ? Bitboard.WhitePawnAttacks[(byte)reply.To] : Bitboard.BlackPawnAttacks[(byte)reply.To],
+                            _ => 0
+                        };
+
+                        ulong forkedHeavy = attacksFromReply & heavyPieces;
+                        int totalForkCount = BitOperations.PopCount(forkedHeavy);
+                        int undefendedForkCount = 0;
+                        while (forkedHeavy != 0)
+                        {
+                            Square hSq = Bitboard.PopLsb(ref forkedHeavy);
+                            if (!board.IsSquareAttacked(hSq, victimColor))
                             {
-                                see -= StaticExchangeEvaluator.GetPieceValue(ourVictim.Type());
+                                undefendedForkCount++;
                             }
                         }
 
-                        if (see >= 250)
+                        if ((totalForkCount >= 2 && undefendedForkCount >= 1) || (givesCheck && undefendedForkCount >= 1))
                         {
-                            Color us = board.SideToMove;
-                            Color enemy = us.Opponent();
-                            bool isPreExistingHangingPiece =
-                                move.To != reply.To &&
-                                board.IsSquareAttacked(reply.To, enemy) &&
-                                !board.IsSquareAttacked(reply.To, us);
-                            if (!isPreExistingHangingPiece)
-                            {
-                                allowsDecisiveLoss = true;
-                            }
-                        }
-
-                        if (!allowsDecisiveLoss && see >= 0)
-                        {
-                            ulong heavyPieces = (replyBoard.Queens | replyBoard.Rooks) & victimPieces;
-                            ulong attacksFromReply = replyPt switch
-                            {
-                                PieceType.Queen => MagicBitboards.GetQueenAttacks(reply.To, replyBoard.Occupied),
-                                PieceType.Rook => MagicBitboards.GetRookAttacks(reply.To, replyBoard.Occupied),
-                                PieceType.Bishop => MagicBitboards.GetBishopAttacks(reply.To, replyBoard.Occupied),
-                                PieceType.Knight => Bitboard.KnightAttacks[(byte)reply.To],
-                                PieceType.Pawn => mover == Color.White ? Bitboard.WhitePawnAttacks[(byte)reply.To] : Bitboard.BlackPawnAttacks[(byte)reply.To],
-                                _ => 0
-                            };
-
-                            ulong forkedHeavy = attacksFromReply & heavyPieces;
-                            int totalForkCount = BitOperations.PopCount(forkedHeavy);
-                            int undefendedForkCount = 0;
-                            while (forkedHeavy != 0)
-                            {
-                                Square hSq = Bitboard.PopLsb(ref forkedHeavy);
-                                if (!replyBoard.IsSquareAttacked(hSq, victimColor))
-                                {
-                                    undefendedForkCount++;
-                                }
-                            }
-
-                            if ((totalForkCount >= 2 && undefendedForkCount >= 1) || (givesCheck && undefendedForkCount >= 1))
-                            {
-                                allowsDecisiveLoss = true;
-                            }
+                            allowsDecisiveLoss = true;
                         }
                     }
+
+                    board.UnmakeMove(reply, in replyState, replyPiece);
                 }
             }
         }
+
+        board.UnmakeMove(move, in moveState, movedPiece);
     }
 
     /// <summary>
@@ -2128,15 +2225,23 @@ public sealed class ZapPolicy
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static bool AllowsMateIn1(in Board board, Move move)
     {
-        Board.CopyShallow(in board, out Board after);
-        if (!after.MakeMove(move, out _)) return false;
-        return AllowsMateIn1After(in after);
+        Board.CopyShallow(in board, out Board work);
+        return AllowsMateIn1InPlace(ref work, move);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool AllowsMateIn1After(in Board after)
+    internal static bool AllowsMateIn1InPlace(ref Board board, Move move)
     {
+        Piece movedPiece = board.GetPieceAt(move.From);
+        if (!board.MakeMove(move, out BoardState st, movedPiece)) return false;
+        bool mate = AllowsMateIn1After(ref board);
+        board.UnmakeMove(move, in st, movedPiece);
+        return mate;
+    }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal static bool AllowsMateIn1After(ref Board after)
+    {
         MoveList replies = default;
         MoveGenerator.GenerateLegalMoves(in after, ref replies);
         for (int i = 0; i < replies.Count; i++)
@@ -2144,10 +2249,12 @@ public sealed class ZapPolicy
             Move reply = replies[i];
             if (after.GivesCheck(reply))
             {
-                Board.CopyShallow(in after, out Board mateCheck);
-                if (mateCheck.MakeMove(reply, out _) && !MoveGenerator.HasAnyLegalMove(in mateCheck))
+                Piece replyPiece = after.GetPieceAt(reply.From);
+                if (after.MakeMove(reply, out BoardState st, replyPiece))
                 {
-                    return true;
+                    bool isMate = !MoveGenerator.HasAnyLegalMove(in after);
+                    after.UnmakeMove(reply, in st, replyPiece);
+                    if (isMate) return true;
                 }
             }
         }
@@ -2160,6 +2267,13 @@ public sealed class ZapPolicy
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static bool TryGetImmediateMateIn1(in Board board, out Move mateMove)
     {
+        Board.CopyShallow(in board, out Board work);
+        return TryGetImmediateMateIn1InPlace(ref work, out mateMove);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal static bool TryGetImmediateMateIn1InPlace(ref Board board, out Move mateMove)
+    {
         MoveList moves = default;
         MoveGenerator.GenerateLegalMoves(in board, ref moves);
 
@@ -2168,11 +2282,16 @@ public sealed class ZapPolicy
             Move m = moves[i];
             if (board.GivesCheck(m))
             {
-                Board.CopyShallow(in board, out Board checkBoard);
-                if (checkBoard.MakeMove(m, out _) && !MoveGenerator.HasAnyLegalMove(in checkBoard))
+                Piece movedPiece = board.GetPieceAt(m.From);
+                if (board.MakeMove(m, out BoardState st, movedPiece))
                 {
-                    mateMove = m;
-                    return true;
+                    bool isMate = !MoveGenerator.HasAnyLegalMove(in board);
+                    board.UnmakeMove(m, in st, movedPiece);
+                    if (isMate)
+                    {
+                        mateMove = m;
+                        return true;
+                    }
                 }
             }
         }
@@ -2260,6 +2379,10 @@ public sealed class ZapPolicy
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsNonNegativeSeeCapture(in Board board, Move m) =>
+        board.IsLegal(in m) && StaticExchangeEvaluator.Evaluate(in board, m) >= 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryGetMinorCapture(in Board board, Square targetSq, out Move move)
     {
         byte toByte = (byte)targetSq;
@@ -2270,14 +2393,14 @@ public sealed class ZapPolicy
         while (knightAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref knightAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, LvaCaptureMode.NonNegativeSee, 0)) { move = m; return true; }
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
         }
 
         ulong bishopAttackers = MagicBitboards.GetBishopAttacks(targetSq, board.Occupied) & board.Bishops & friendly;
         while (bishopAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref bishopAttackers), targetSq, MoveType.Capture);
-            if (IsLvaCandidateValid(in board, m, LvaCaptureMode.NonNegativeSee, 0)) { move = m; return true; }
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
         }
 
         move = Move.Null;
@@ -2291,15 +2414,76 @@ public sealed class ZapPolicy
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryGetLvaCapture(in Board board, Square targetSq, out Move move)
     {
-        return TryGetLvaCaptureWithMode(in board, targetSq, LvaCaptureMode.NonNegativeSee, 0, out move);
+        byte toByte = (byte)targetSq;
+        Color us = board.SideToMove;
+        ulong friendly = us == Color.White ? board.White : board.Black;
+        ulong occ = board.Occupied;
+        int rank = (int)targetSq / 8;
+
+        ulong pawnAttackers = (us == Color.White
+            ? Bitboard.BlackPawnAttacks[toByte]
+            : Bitboard.WhitePawnAttacks[toByte]) & board.Pawns & friendly;
+        while (pawnAttackers != 0)
+        {
+            Square from = Bitboard.PopLsb(ref pawnAttackers);
+            Move m = new Move(from, targetSq, (rank == 7 || rank == 0) ? MoveType.QueenPromotionCapture : MoveType.Capture);
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
+        }
+
+        ulong knightAttackers = Bitboard.KnightAttacks[toByte] & board.Knights & friendly;
+        while (knightAttackers != 0)
+        {
+            Move m = new Move(Bitboard.PopLsb(ref knightAttackers), targetSq, MoveType.Capture);
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
+        }
+
+        ulong bishopMask = MagicBitboards.GetBishopAttacks(targetSq, occ);
+        ulong bishopAttackers = bishopMask & board.Bishops & friendly;
+        while (bishopAttackers != 0)
+        {
+            Move m = new Move(Bitboard.PopLsb(ref bishopAttackers), targetSq, MoveType.Capture);
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
+        }
+
+        ulong rookMask = MagicBitboards.GetRookAttacks(targetSq, occ);
+        ulong rookAttackers = rookMask & board.Rooks & friendly;
+        while (rookAttackers != 0)
+        {
+            Move m = new Move(Bitboard.PopLsb(ref rookAttackers), targetSq, MoveType.Capture);
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
+        }
+
+        ulong queenAttackers = (bishopMask | rookMask) & board.Queens & friendly;
+        while (queenAttackers != 0)
+        {
+            Move m = new Move(Bitboard.PopLsb(ref queenAttackers), targetSq, MoveType.Capture);
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
+        }
+
+        ulong kingAttackers = Bitboard.KingAttacks[toByte] & board.Kings & friendly;
+        if (kingAttackers != 0)
+        {
+            Move m = new Move(Bitboard.Lsb(kingAttackers), targetSq, MoveType.Capture);
+            if (IsNonNegativeSeeCapture(in board, m)) { move = m; return true; }
+        }
+
+        move = Move.Null;
+        return false;
     }
 
     /// <summary>
     /// Scans legal captures and returns the best capture with SEE >= threshold,
     /// ordered strictly by victim piece value (Queen > Rook > Minor > Pawn + Recapture bonus).
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetWinningCapture(in Board board, Move lastMove, int threatenedValue, Square threatenedSquare, out Move move)
+    {
+        Board.CopyShallow(in board, out Board work);
+        return TryGetWinningCaptureInPlace(ref work, lastMove, threatenedValue, threatenedSquare, out move);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal bool TryGetWinningCaptureInPlace(ref Board board, Move lastMove, int threatenedValue, Square threatenedSquare, out Move move)
     {
         MoveList captures = default;
         MoveGenerator.GenerateLegalCaptures(in board, ref captures);
@@ -2308,6 +2492,7 @@ public sealed class ZapPolicy
         {
             Move bestCapture = Move.Null;
             int bestScore = int.MinValue;
+            Color enemyColor = board.SideToMove.Opponent();
 
             for (int i = 0; i < captures.Count; i++)
             {
@@ -2315,7 +2500,7 @@ public sealed class ZapPolicy
                 if (StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, cap, _params.WinningSeeThresholdCp))
                 {
                     Piece victim = cap.Type == MoveType.EnPassant
-                        ? PieceExtensions.Create(board.SideToMove.Opponent(), PieceType.Pawn)
+                        ? PieceExtensions.Create(enemyColor, PieceType.Pawn)
                         : board.GetPieceAt(cap.To);
                     Piece attacker = board.GetPieceAt(cap.From);
 
@@ -2323,28 +2508,13 @@ public sealed class ZapPolicy
                     int attackerVal = StaticExchangeEvaluator.GetPieceValue(attacker.Type());
                     int see = StaticExchangeEvaluator.Evaluate(in board, cap);
 
-                    if (threatenedValue > 0)
+                    bool checkThreat = threatenedValue > 0 && cap.From != threatenedSquare && victimVal < threatenedValue;
+                    if (board.MakeMove(cap, out BoardState capState, attacker))
                     {
-                        bool isThreatenedPieceMoving = cap.From == threatenedSquare;
-                        bool capturesHigherOrEqualValue = victimVal >= threatenedValue;
-
-                        if (!isThreatenedPieceMoving && !capturesHigherOrEqualValue)
-                        {
-                            Board afterCap = board;
-                            if (afterCap.MakeMove(cap, out _))
-                            {
-                                Color enemyColor = board.SideToMove.Opponent();
-                                if (afterCap.IsSquareAttacked(threatenedSquare, enemyColor))
-                                {
-                                    continue;
-                                }
-                            }
-                        }
-                    }
-
-                    if (AllowsMateIn1(in board, cap))
-                    {
-                        continue;
+                        bool reject = (checkThreat && board.IsSquareAttacked(threatenedSquare, enemyColor)) ||
+                            AllowsMateIn1After(ref board);
+                        board.UnmakeMove(cap, in capState, attacker);
+                        if (reject) continue;
                     }
 
                     int score = (victimVal * 20) - attackerVal + see;
@@ -2380,6 +2550,12 @@ public sealed class ZapPolicy
     public bool TryGetWinningCapture(in Board board, Move lastMove, out Move move)
     {
         return TryGetWinningCapture(in board, lastMove, 0, Square.None, out move);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryGetWinningCaptureInPlace(ref Board board, Move lastMove, out Move move)
+    {
+        return TryGetWinningCaptureInPlace(ref board, lastMove, 0, Square.None, out move);
     }
 
     /// <summary>

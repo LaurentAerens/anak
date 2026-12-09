@@ -53,6 +53,7 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
     public readonly bool HasBoard => _board != null;
     internal readonly StrongBox<Board>? BoardBox => _board;
     internal void ShareBoard(StrongBox<Board>? box) => _board = box;
+    internal readonly void CopyBoardTo(out Board dst) => Board.CopyShallow(in _board!.Value, out dst);
     internal ZapSpineTree.Edge? TreeEdge;
     internal int TreeStep;
     public short SpineGap;
@@ -183,7 +184,8 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         bool prevWasCapture = false,
         ZapParams? parameters = null)
     {
-        Board = board;
+        Board.CopyShallow(in board, out Board boxedBoard);
+        _board = new StrongBox<Board>(boxedBoard);
         ZobristKey = board.ZobristKey;
         LinkedSpinesMask = linkedSpinesMask;
         Generation = generation;
@@ -268,6 +270,207 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         OriginalMove = originalMove;
         PriorityScore = shockMagnitude + TacticalPriority;
         Picked = false;
+    }
+
+    /// <summary>
+    /// Root trajectory crosspoint constructed after advancing the board in-place (zero extra Board copies).
+    /// </summary>
+    internal ZapCrosspoint(
+        StrongBox<Board> boardBox,
+        ulong zobristKey,
+        int tacticalPriority,
+        int rootCandidateIndex,
+        int ply,
+        short baselineScore,
+        short shockMagnitude,
+        CrosspointKind kind,
+        int remainingHorizon,
+        Move originalMove,
+        int rootBiasWeight,
+        uint generation,
+        ZapAgentRole role,
+        short parentEval)
+    {
+        _board = boardBox;
+        ZobristKey = zobristKey;
+        LinkedSpinesMask = (rootCandidateIndex >= 0 && rootCandidateIndex < 64) ? (1UL << rootCandidateIndex) : 1UL;
+        Generation = generation;
+        Role = role;
+        Ply = ply;
+        BaselineScore = baselineScore;
+        ParentEval = parentEval;
+        ShockMagnitude = shockMagnitude;
+        TacticalPriority = tacticalPriority;
+        Kind = kind;
+        RemainingHorizon = remainingHorizon;
+        OriginalMove = originalMove;
+        PriorityScore = shockMagnitude + TacticalPriority + (Math.Max(0, 32 - ply) * rootBiasWeight);
+        Picked = false;
+    }
+
+    /// <summary>
+    /// Subspine crosspoint constructed after advancing the board in-place (zero Board copies or boxing).
+    /// </summary>
+    internal ZapCrosspoint(
+        ulong zobristKey,
+        int tacticalPriority,
+        ZapSpineTree.Edge edge,
+        int step,
+        ulong linkedSpinesMask,
+        int ply,
+        short baselineScore,
+        short parentEval,
+        short shockMagnitude,
+        short spineGap,
+        int remainingHorizon,
+        Move originalMove,
+        uint generation,
+        ZapAgentRole role)
+    {
+        _board = null;
+        TreeEdge = edge;
+        TreeStep = step;
+        SpineGap = spineGap;
+        ZobristKey = zobristKey;
+        LinkedSpinesMask = linkedSpinesMask;
+        Generation = generation;
+        Role = role;
+        Ply = ply;
+        BaselineScore = baselineScore;
+        ParentEval = parentEval;
+        ShockMagnitude = shockMagnitude;
+        TacticalPriority = tacticalPriority;
+        Kind = role == ZapAgentRole.Refutation ? CrosspointKind.AdversarialRefutation : CrosspointKind.Opportunity;
+        RemainingHorizon = remainingHorizon;
+        OriginalMove = originalMove;
+        PriorityScore = shockMagnitude + TacticalPriority;
+        Picked = false;
+    }
+
+    internal readonly struct BeforeTacticalFeatures
+    {
+        public readonly int BaseRiskPriority;
+        public readonly bool CheckDestAttackedAfter;
+        public readonly int Exposure;
+        public readonly int MissedCaptureGain;
+        public readonly int TakenValue;
+
+        public BeforeTacticalFeatures(int baseRiskPriority, bool checkDestAttackedAfter, int exposure, int missedCaptureGain, int takenValue)
+        {
+            BaseRiskPriority = baseRiskPriority;
+            CheckDestAttackedAfter = checkDestAttackedAfter;
+            Exposure = exposure;
+            MissedCaptureGain = missedCaptureGain;
+            TakenValue = takenValue;
+        }
+    }
+
+    internal static BeforeTacticalFeatures ComputeBeforeTacticalFeatures(
+        in Board board,
+        Move move,
+        int ply,
+        bool prevWasCapture,
+        ZapParams resolvedParams,
+        int precomputedBeforeCaptureGain)
+    {
+        int baseRisk = 0;
+        bool checkDestAttackedAfter = false;
+        if (!move.IsNull && !move.IsPromotion && !board.IsInCheck())
+        {
+            if (move.IsCapture)
+            {
+                baseRisk = StaticExchangeEvaluator.Evaluate(in board, move) <= 0
+                    ? resolvedParams.CrosspointNonWinningCaptureBonus
+                    : 0;
+            }
+            else
+            {
+                baseRisk = resolvedParams.CrosspointQuietBonus;
+                if (board.GetPieceAt(move.From).Type() == PieceType.Pawn && !board.GivesCheck(move))
+                {
+                    baseRisk += resolvedParams.CrosspointQuietPawnPushBonus;
+                }
+                if (prevWasCapture) baseRisk += resolvedParams.CrosspointCaptureToQuietBonus;
+                if (ply >= 6) baseRisk += resolvedParams.CrosspointDeepQuietBonus;
+                checkDestAttackedAfter = true;
+            }
+        }
+
+        int exposure = 0;
+        ulong pieces = board.Occupied & ~(board.Pawns | board.Kings);
+        while (pieces != 0)
+        {
+            Square square = (Square)BitOperations.TrailingZeroCount(pieces);
+            pieces &= pieces - 1;
+            Piece victim = board.GetPieceAt(square);
+            ulong enemies = victim.Color() == Color.White ? board.Black : board.White;
+            ulong attackers = StaticExchangeEvaluator.GetAllAttackers(in board, square, board.Occupied) & enemies;
+            if (attackers == 0) continue;
+
+            int value = StaticExchangeEvaluator.GetPieceValue(victim.Type());
+            if (!board.IsSquareAttacked(square, victim.Color()))
+            {
+                exposure = Math.Max(exposure, value);
+                continue;
+            }
+
+            while (attackers != 0)
+            {
+                Square attacker = (Square)BitOperations.TrailingZeroCount(attackers);
+                attackers &= attackers - 1;
+                exposure = Math.Max(exposure, value - StaticExchangeEvaluator.GetPieceValue(board.GetPieceAt(attacker).Type()));
+            }
+        }
+
+        int missed = 0;
+        int taken = 0;
+        if (!move.IsNull)
+        {
+            int moveGain = move.IsCapture ? StaticExchangeEvaluator.Evaluate(in board, move) : 0;
+            int beforeGain = precomputedBeforeCaptureGain >= 0 ? precomputedBeforeCaptureGain : BestCaptureGain(in board);
+            missed = Math.Max(0, beforeGain - Math.Max(0, moveGain));
+            taken = !move.IsCapture ? 0 : move.Type == MoveType.EnPassant
+                ? StaticExchangeEvaluator.GetPieceValue(PieceType.Pawn)
+                : StaticExchangeEvaluator.GetPieceValue(board.GetPieceAt(move.To).Type());
+        }
+
+        return new BeforeTacticalFeatures(baseRisk, checkDestAttackedAfter, exposure, missed, taken);
+    }
+
+    internal static int FinalizeTacticalPriority(
+        in BeforeTacticalFeatures before,
+        in Board afterBoard,
+        bool hasAfter,
+        Move move,
+        int ply,
+        ZapParams resolvedParams,
+        out int afterCaptureGain)
+    {
+        int priority = before.BaseRiskPriority;
+        if (before.CheckDestAttackedAfter && hasAfter && afterBoard.IsSquareAttacked(move.To, afterBoard.SideToMove))
+        {
+            priority += resolvedParams.CrosspointAttackedDestBonus;
+        }
+
+        int materialSignal;
+        if (move.IsNull || !hasAfter)
+        {
+            afterCaptureGain = -1;
+            materialSignal = before.MissedCaptureGain;
+        }
+        else
+        {
+            afterCaptureGain = BestCaptureGain(in afterBoard);
+            int leftHanging = Math.Max(0, afterCaptureGain - before.TakenValue);
+            materialSignal = Math.Max(before.MissedCaptureGain, leftHanging);
+        }
+
+        if (ply == 1 && (before.Exposure > 0 || materialSignal > 0))
+        {
+            priority += resolvedParams.CrosspointPly1CaptureThreatWeight;
+        }
+
+        return priority + Math.Max(Math.Min(900, before.Exposure) / 2, Math.Min(900, materialSignal));
     }
 
     /// <summary>

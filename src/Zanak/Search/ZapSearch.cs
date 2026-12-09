@@ -469,6 +469,7 @@ public sealed class ZapSearch : IDisposable
         if (_evaluator is ZanakNnueEvaluator seedNnue) seedNnue.ResetAccumulatorStack(in rootBoard);
         else if (_evaluator is IIncrementalEvaluator seedInc) seedInc.InitSearch(in rootBoard);
         IIncrementalEvaluator? rootIncEval = _evaluator as IIncrementalEvaluator;
+        Unsafe.SkipInit(out Board callerBoard);
 
         for (int i = 0; i < movesArray.Length; i++)
         {
@@ -615,7 +616,7 @@ public sealed class ZapSearch : IDisposable
             if (_params.InterleaveRootSeeding &&
                 _workQueue.TryDequeue(out ZapCrosspoint seedCrosspoint, _sharedState, generation))
             {
-                _workerPool.ProcessCrosspoint(in seedCrosspoint, rootPolicy, _evaluator);
+                _workerPool.ProcessCrosspoint(in seedCrosspoint, rootPolicy, _evaluator, ref callerBoard);
             }
         }
         SeedingMs = _timeManager.ElapsedMilliseconds;
@@ -808,7 +809,7 @@ public sealed class ZapSearch : IDisposable
                         {
                             break;
                         }
-                        _workerPool.ProcessCrosspoint(in qcp, rootPolicy, _evaluator);
+                        _workerPool.ProcessCrosspoint(in qcp, rootPolicy, _evaluator, ref callerBoard);
 
                         ZapRootCandidate afterLeader = _sharedState.GetBestCandidate(out int afterLeaderIdx);
                         ZapRootCandidate afterContender = _sharedState.GetSecondBestCandidate();
@@ -858,13 +859,13 @@ public sealed class ZapSearch : IDisposable
                 if (!_sharedState.IsRootMoveRefutedOrDead(leaderIdx) &&
                     !TryExtendPrincipalLeaf(in rootBoard, currentLeader.Move, leaderIdx, currentIterDepth, rootPolicy, engineColor, generation, ZapAgentRole.Refutation, "LeaderEmptyQueueDeepen"))
                 {
-                    Board leaderBoard = rootBoard;
+                    Board.CopyShallow(in rootBoard, out Board leaderBoard);
                     if (MakeSearchMove(ref leaderBoard, currentLeader.Move) &&
                         // Leader that is an immediate terminal draw keeps score 0 and is not deepened
                         !((leaderBoard.HalfmoveClock >= 4 && (leaderBoard.IsFiftyMoveRule() || leaderBoard.IsThreefoldRepetition() || leaderBoard.IsRepetition(1))) ||
                           leaderBoard.HasInsufficientMaterial()))
                     {
-                        Board leaderStart = leaderBoard;
+                        Board.CopyShallow(in leaderBoard, out Board leaderStart);
                         ZapTrajectory deeperTraj = default;
                         int newScore = ZapProbe.Trace(
                             ref leaderBoard,
@@ -933,7 +934,7 @@ public sealed class ZapSearch : IDisposable
                         continue;
                     }
 
-                    Board candBoard = rootBoard;
+                    Board.CopyShallow(in rootBoard, out Board candBoard);
                     if (!MakeSearchMove(ref candBoard, cand.Move)) continue;
 
                     ZapTrajectory deeperTraj = default;
@@ -979,7 +980,7 @@ public sealed class ZapSearch : IDisposable
             int processed = 0;
             while (processed < 8 && _workQueue.TryDequeue(out ZapCrosspoint cp, _sharedState, generation))
             {
-                _workerPool.ProcessCrosspoint(in cp, rootPolicy, _evaluator);
+                _workerPool.ProcessCrosspoint(in cp, rootPolicy, _evaluator, ref callerBoard);
                 processed++;
                 if (_sharedState.IsStopped || _timeManager.ElapsedMilliseconds >= budget.HardLimitMs - 15)
                 {
@@ -1003,7 +1004,7 @@ public sealed class ZapSearch : IDisposable
         {
             if (_workQueue.TryDequeue(out ZapCrosspoint cp, _sharedState, generation))
             {
-                _workerPool.ProcessCrosspoint(in cp, rootPolicy, _evaluator);
+                _workerPool.ProcessCrosspoint(in cp, rootPolicy, _evaluator, ref callerBoard);
             }
             else
             {
@@ -1042,14 +1043,18 @@ public sealed class ZapSearch : IDisposable
 
     private static bool AllowsOpponentImmediateDraw(in Board positionAfterMove, in MoveList opponentReplies)
     {
+        if (opponentReplies.Count == 0) return false;
+        Board.CopyShallow(in positionAfterMove, out Board replyBoard);
         for (int r = 0; r < opponentReplies.Count; r++)
         {
-            Board replyBoard = positionAfterMove;
-            if (replyBoard.MakeMove(opponentReplies[r], out _) &&
-                ((replyBoard.HalfmoveClock >= 4 && (replyBoard.IsThreefoldRepetition() || replyBoard.IsFiftyMoveRule())) ||
-                 replyBoard.HasInsufficientMaterial()))
+            Move reply = opponentReplies[r];
+            Piece movedPiece = replyBoard.GetPieceAt(reply.From);
+            if (replyBoard.MakeMove(reply, out BoardState st, movedPiece))
             {
-                return true;
+                bool isDraw = (replyBoard.HalfmoveClock >= 4 && (replyBoard.IsThreefoldRepetition() || replyBoard.IsFiftyMoveRule())) ||
+                    replyBoard.HasInsufficientMaterial();
+                replyBoard.UnmakeMove(reply, in st, movedPiece);
+                if (isDraw) return true;
             }
         }
         return false;
@@ -1084,7 +1089,7 @@ public sealed class ZapSearch : IDisposable
             return true;
         }
 
-        Board leafBoard = rootBoard;
+        Board.CopyShallow(in rootBoard, out Board leafBoard);
         if (!leafBoard.MakeMove(rootMove, out _)) return false;
         if ((leafBoard.HalfmoveClock >= 4 && (leafBoard.IsFiftyMoveRule() || leafBoard.IsThreefoldRepetition() || leafBoard.IsRepetition(1))) ||
             leafBoard.HasInsufficientMaterial())
@@ -1107,7 +1112,7 @@ public sealed class ZapSearch : IDisposable
             return true;
         }
 
-        Board preExtBoard = leafBoard;
+        Board.CopyShallow(in leafBoard, out Board preExtBoard);
         Move lastMove = fullLine[^1].Move;
         ZapTrajectory extTraj = default;
         int extScore = ZapProbe.Trace(
@@ -1157,7 +1162,7 @@ public sealed class ZapSearch : IDisposable
         uint generation,
         ZapAgentRole role)
     {
-        Board spineBoard = rootBoard;
+        Board.CopyShallow(in rootBoard, out Board spineBoard);
         if (!spineBoard.MakeMove(rootMove, out _)) return;
 
         _workQueue.EnqueueTrajectory(in spineBoard, candidateIndex, steps, engineColor, generation,

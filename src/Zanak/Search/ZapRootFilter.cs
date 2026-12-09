@@ -24,13 +24,20 @@ public static class ZapRootFilter
         return Filter(in root, moves, keep, marginCp, loss, out _);
     }
 
+    public static int Filter(in Board root, ReadOnlySpan<Move> moves, Span<bool> keep, int marginCp, Span<int> lossOut, out int nullLossOut, Span<int> captureSeeOut = default)
+    {
+        Board.CopyShallow(in root, out Board work);
+        return FilterInPlace(ref work, moves, keep, marginCp, lossOut, out nullLossOut, captureSeeOut);
+    }
+
     /// <summary>
     /// Fills <paramref name="keep"/> and <paramref name="lossOut"/> (same indexing as <paramref name="moves"/>),
     /// and outputs <paramref name="nullLossOut"/> (the opponent's best single-capture gain on a null move).
     /// Never rejects every move; never rejects checks or promotions.
+    /// Mutates <paramref name="root"/> temporarily via MakeMove/UnmakeMove and always restores it before returning.
     /// </summary>
     /// <returns>Number of moves rejected.</returns>
-    public static int Filter(in Board root, ReadOnlySpan<Move> moves, Span<bool> keep, int marginCp, Span<int> lossOut, out int nullLossOut, Span<int> captureSeeOut = default)
+    internal static int FilterInPlace(ref Board root, ReadOnlySpan<Move> moves, Span<bool> keep, int marginCp, Span<int> lossOut, out int nullLossOut, Span<int> captureSeeOut = default)
     {
         for (int i = 0; i < moves.Length; i++) keep[i] = true;
         lossOut.Clear();
@@ -43,7 +50,7 @@ public static class ZapRootFilter
             int inCheckRejected = 0;
             for (int i = 0; i < moves.Length; i++)
             {
-                if (ZapPolicy.AllowsMateIn1(in root, moves[i]))
+                if (ZapPolicy.AllowsMateIn1InPlace(ref root, moves[i]))
                 {
                     keep[i] = false;
                     inCheckRejected++;
@@ -61,11 +68,11 @@ public static class ZapRootFilter
         // Null-move baseline: what can the opponent win if we simply pass?
         int nullLoss = 0;
         bool nullAllowsMate = false;
-        Board.CopyShallow(in root, out Board nullBoard);
-        if (nullBoard.MakeNullMove(out _))
+        if (root.MakeNullMove(out BoardState nullState))
         {
-            nullLoss = MaxCaptureLoss(in nullBoard, Move.Null, in root);
-            nullAllowsMate = ZapPolicy.TryGetImmediateMateIn1(in nullBoard, out _);
+            nullLoss = MaxCaptureLoss(in root, Move.Null, 0);
+            nullAllowsMate = ZapPolicy.TryGetImmediateMateIn1InPlace(ref root, out _);
+            root.UnmakeNullMove(in nullState);
         }
         nullLossOut = nullLoss;
 
@@ -84,14 +91,14 @@ public static class ZapRootFilter
         bool mustAddressFreeCapture = !nullAllowsMate && bestRootCaptureSee >= HangingPieceThresholdCp && nullLoss < bestRootCaptureSee;
 
         int rejected = 0;
-        Board.CopyShallow(in root, out Board after);
+        Color enemyColor = root.SideToMove.Opponent();
 
         for (int i = 0; i < moves.Length; i++)
         {
             Move m = moves[i];
             if (m.IsPromotion)
             {
-                if (nullAllowsMate && ZapPolicy.AllowsMateIn1(in root, m))
+                if (nullAllowsMate && ZapPolicy.AllowsMateIn1InPlace(ref root, m))
                 {
                     keep[i] = false;
                     rejected++;
@@ -99,35 +106,50 @@ public static class ZapRootFilter
                 continue; // promotions: otherwise never filtered here, agents judge them
             }
 
-            if (mustAddressFreeCapture && !m.IsCapture && !root.GivesCheck(m))
+            bool givesCheck = root.GivesCheck(m);
+            if (mustAddressFreeCapture && !m.IsCapture && !givesCheck)
             {
                 keep[i] = false;
                 rejected++;
                 continue;
             }
 
-            Piece movedPiece = after.GetPieceAt(m.From);
-            if (!after.MakeMove(m, out BoardState state, movedPiece)) continue;
+            // Precompute before-move values before mutating root
+            int preSee = m.IsCapture && !captureSeeOut.IsEmpty && captureSeeOut[i] != int.MinValue
+                ? captureSeeOut[i]
+                : StaticExchangeEvaluator.Evaluate(in root, m);
 
-            if (root.GivesCheck(m))
+            int ourVictimVal = 0;
+            if (m.IsCapture)
+            {
+                Piece ourVictim = m.Type == MoveType.EnPassant
+                    ? PieceExtensions.Create(enemyColor, PieceType.Pawn)
+                    : root.GetPieceAt(m.To);
+                if (ourVictim != Piece.None)
+                {
+                    ourVictimVal = StaticExchangeEvaluator.GetPieceValue(ourVictim.Type());
+                }
+            }
+
+            Piece movedPiece = root.GetPieceAt(m.From);
+            if (!root.MakeMove(m, out BoardState state, movedPiece)) continue;
+
+            if (givesCheck)
             {
                 // Never filter checkmate or reasonable tactical sacrifices (e.g. Bxh7+);
                 // only reject blatant material-dump checks (e.g. Qxf2+ onto defended squares).
-                if (!MoveGenerator.HasAnyLegalMove(in after))
+                if (!MoveGenerator.HasAnyLegalMove(in root))
                 {
-                    after.UnmakeMove(m, in state, movedPiece);
+                    root.UnmakeMove(m, in state, movedPiece);
                     continue;
                 }
 
-                int checkSee = m.IsCapture && !captureSeeOut.IsEmpty && captureSeeOut[i] != int.MinValue
-                    ? captureSeeOut[i]
-                    : StaticExchangeEvaluator.Evaluate(in root, m);
-                if (checkSee <= -marginCp * 2)
+                if (preSee <= -marginCp * 2)
                 {
                     keep[i] = false;
                     rejected++;
                 }
-                after.UnmakeMove(m, in state, movedPiece);
+                root.UnmakeMove(m, in state, movedPiece);
                 continue;
             }
 
@@ -136,29 +158,27 @@ public static class ZapRootFilter
             if (m.IsCapture)
             {
                 // For a capture, see if the piece sacrificed on that square loses material net of what it captured
-                int seeOnDestination = !captureSeeOut.IsEmpty && captureSeeOut[i] != int.MinValue
-                    ? captureSeeOut[i]
-                    : StaticExchangeEvaluator.Evaluate(in root, m);
-                if (seeOnDestination < -marginCp / 2)
+                if (preSee < -marginCp / 2)
                 {
-                    directSeeLoss = -seeOnDestination;
+                    directSeeLoss = -preSee;
                 }
             }
             else
             {
                 // For a quiet move, see if the moved piece hangs on its destination square
-                int seeOnDestination = StaticExchangeEvaluator.Evaluate(in root, m);
-                if (seeOnDestination < 0)
+                if (preSee < 0)
                 {
-                    directSeeLoss = -seeOnDestination;
+                    directSeeLoss = -preSee;
                 }
             }
 
-            lossOut[i] = Math.Max(directSeeLoss, MaxCaptureLoss(in after, m, in root));
-            after.UnmakeMove(m, in state, movedPiece);
+            lossOut[i] = Math.Max(directSeeLoss, MaxCaptureLoss(in root, m, ourVictimVal));
 
             bool unansweredThreat = nullLoss >= HangingPieceThresholdCp && !m.IsCapture && lossOut[i] >= nullLoss;
-            if (unansweredThreat || lossOut[i] >= nullLoss + marginCp || directSeeLoss >= marginCp / 2 || ZapPolicy.AllowsMateIn1(in root, m))
+            bool reject = unansweredThreat || lossOut[i] >= nullLoss + marginCp || directSeeLoss >= marginCp / 2 || ZapPolicy.AllowsMateIn1After(ref root);
+            root.UnmakeMove(m, in state, movedPiece);
+
+            if (reject)
             {
                 keep[i] = false;
                 rejected++;
@@ -178,7 +198,7 @@ public static class ZapRootFilter
     /// crediting back what <paramref name="rootMove"/> itself captured on the same square.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static int MaxCaptureLoss(in Board board, Move rootMove, in Board rootBoard)
+    private static int MaxCaptureLoss(in Board board, Move rootMove, int ourVictimVal)
     {
         MoveList captures = default;
         MoveGenerator.GenerateLegalCaptures(in board, ref captures);
@@ -191,13 +211,7 @@ public static class ZapRootFilter
 
             if (!rootMove.IsNull && rootMove.IsCapture && reply.To == rootMove.To)
             {
-                Piece ourVictim = rootMove.Type == MoveType.EnPassant
-                    ? PieceExtensions.Create(rootBoard.SideToMove.Opponent(), PieceType.Pawn)
-                    : rootBoard.GetPieceAt(rootMove.To);
-                if (ourVictim != Piece.None)
-                {
-                    see -= StaticExchangeEvaluator.GetPieceValue(ourVictim.Type());
-                }
+                see -= ourVictimVal;
             }
 
             if (see > best) best = see;

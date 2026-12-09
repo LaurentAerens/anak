@@ -64,22 +64,35 @@ public sealed class ZapWorkQueue
             if (immediateOnly && i > 0) break;
             ZapTrajectoryStep step = steps[i];
             if (step.ZobristKey != board.ZobristKey) break;
-            Board.CopyShallow(in board, out Board nextBoard);
-            bool hasNext = nextBoard.MakeMove(step.Move, out _);
+
             ZapAgentRole positionRole = step.SideToMove == engineColor ? ZapAgentRole.Promotion : ZapAgentRole.Refutation;
-            if (role == null || role == positionRole)
+            bool enqueueThis = role == null || role == positionRole;
+            int ply = startingPly + i;
+            ulong zobrist = board.ZobristKey;
+            System.Runtime.CompilerServices.StrongBox<Board>? boxedBoard = null;
+            ZapCrosspoint.BeforeTacticalFeatures beforeFeatures = default;
+
+            if (enqueueThis)
             {
-                int ply = startingPly + i;
+                bool stepPrevCapture = i == 0 ? prevWasCapture : steps[i - 1].Move.IsCapture;
+                beforeFeatures = ZapCrosspoint.ComputeBeforeTacticalFeatures(in board, step.Move, ply, stepPrevCapture, _params, prevBestCaptureGain);
+                Board.CopyShallow(in board, out Board copy);
+                boxedBoard = new System.Runtime.CompilerServices.StrongBox<Board>(copy);
+            }
+
+            bool hasNext = board.MakeMove(step.Move, out _);
+
+            if (enqueueThis)
+            {
+                int tacticalPriority = ZapCrosspoint.FinalizeTacticalPriority(in beforeFeatures, in board, hasNext, step.Move, ply, _params, out prevBestCaptureGain);
                 bool immediate = ply == 1 && positionRole == ZapAgentRole.Refutation;
                 int boost = (immediate ? 400 : 0) + (Math.Abs((int)step.StaticEval) >= 28000 ? 500 : 0);
                 int malus = i == 0 ? 0 : (int)((long)maxResponsibilityAbove * _params.CrosspointAboveShockMalusWeight / 100);
                 short shock = (short)Math.Clamp((long)responsibility[i] + boost - malus, short.MinValue, short.MaxValue);
-                bool stepPrevCapture = i == 0 ? prevWasCapture : steps[i - 1].Move.IsCapture;
-                Enqueue(new ZapCrosspoint(board, in nextBoard, hasNext, rootIndex, ply, steps[^1].StaticEval, shock,
+                Enqueue(new ZapCrosspoint(boxedBoard!, zobrist, tacticalPriority, rootIndex, ply, steps[^1].StaticEval, shock,
                     positionRole == ZapAgentRole.Refutation ? CrosspointKind.AdversarialRefutation : CrosspointKind.Opportunity,
                     Math.Max(1, steps.Length - i), step.Move, _params.CrosspointRootBiasWeight,
-                    generation, positionRole, step.ParentEval, stepPrevCapture, _params,
-                    prevBestCaptureGain, out prevBestCaptureGain));
+                    generation, positionRole, step.ParentEval));
             }
             else
             {
@@ -87,7 +100,6 @@ public sealed class ZapWorkQueue
             }
             maxResponsibilityAbove = Math.Max(maxResponsibilityAbove, responsibility[i]);
             if (!hasNext) break;
-            Board.CopyShallow(in nextBoard, out board);
         }
     }
 
@@ -99,6 +111,17 @@ public sealed class ZapWorkQueue
     internal int EnqueueSubspine(in Board nodeBoard, ZapSpineTree.Edge edge, ulong linkedSpinesMask, int nodePly,
         int spineGap, Color engineColor, uint generation)
     {
+        Board.CopyShallow(in nodeBoard, out Board work);
+        return EnqueueSubspineInPlace(ref work, edge, linkedSpinesMask, nodePly, spineGap, engineColor, generation);
+    }
+
+    /// <summary>
+    /// Zero-copy overload: advances <paramref name="board"/> in-place through the edge and unwinds it
+    /// via UnmakeMove before returning.
+    /// </summary>
+    internal int EnqueueSubspineInPlace(ref Board board, ZapSpineTree.Edge edge, ulong linkedSpinesMask, int nodePly,
+        int spineGap, Color engineColor, uint generation)
+    {
         ZapTrajectoryStep[] steps = edge.Steps;
         if (steps.Length < 2) return 0;
         if (spineGap > 0 && AtOffLineSoftCap) return 0;
@@ -106,41 +129,62 @@ public sealed class ZapWorkQueue
         ComputeResponsibility(steps, engineColor, nodePly, _params, responsibility);
         short gap = (short)Math.Clamp(spineGap, 0, short.MaxValue);
         short baseline = steps[^1].StaticEval;
-        Board.CopyShallow(in nodeBoard, out Board board);
+
+        Span<BoardState> undoStates = steps.Length <= 128 ? stackalloc BoardState[steps.Length] : new BoardState[steps.Length];
+        int movedCount = 0;
+
         int offered = 0;
         int maxResponsibilityAbove = 0;
         int prevBestCaptureGain = -1;
         int startIdx = Volatile.Read(ref _entryCount);
+
         for (int i = 0; i < steps.Length; i++)
         {
             ZapTrajectoryStep step = steps[i];
             if (step.ZobristKey != board.ZobristKey) break;
-            Board nextBoard = default;
-            bool hasNext = false;
-            if (i > 0 || i + 1 < steps.Length)
+
+            if (i == 0)
             {
-                Board.CopyShallow(in board, out nextBoard);
-                hasNext = nextBoard.MakeMove(step.Move, out _);
+                maxResponsibilityAbove = Math.Max(maxResponsibilityAbove, responsibility[0]);
+                if (!board.MakeMove(step.Move, out undoStates[movedCount])) break;
+                movedCount++;
+                continue;
             }
-            if (i > 0)
+
+            if (AtCapacity || (gap > 0 && AtOffLineSoftCap)) break;
+
+            ulong zobrist = board.ZobristKey;
+            int ply = nodePly + i;
+            ZapCrosspoint.BeforeTacticalFeatures beforeFeatures = ZapCrosspoint.ComputeBeforeTacticalFeatures(
+                in board, step.Move, ply, steps[i - 1].Move.IsCapture, _params, prevBestCaptureGain);
+
+            bool hasNext = board.MakeMove(step.Move, out BoardState moveState);
+            if (hasNext)
             {
-                if (AtCapacity || (gap > 0 && AtOffLineSoftCap)) break;
-                ZapAgentRole role = step.SideToMove == engineColor ? ZapAgentRole.Promotion : ZapAgentRole.Refutation;
-                int boost = Math.Abs((int)step.StaticEval) >= 28000 ? 500 : 0;
-                int malus = (int)((long)maxResponsibilityAbove * _params.CrosspointAboveShockMalusWeight / 100);
-                short shock = (short)Math.Clamp((long)responsibility[i] + boost - malus, short.MinValue, short.MaxValue);
-                Enqueue(new ZapCrosspoint(board, in nextBoard, hasNext, edge, i, linkedSpinesMask, nodePly + i, baseline, step.ParentEval,
-                    shock, gap, Math.Max(1, steps.Length - i), step.Move, generation, role,
-                    steps[i - 1].Move.IsCapture, _params, prevBestCaptureGain, out prevBestCaptureGain));
-                offered++;
+                undoStates[movedCount++] = moveState;
             }
+
+            int tacticalPriority = ZapCrosspoint.FinalizeTacticalPriority(
+                in beforeFeatures, in board, hasNext, step.Move, ply, _params, out prevBestCaptureGain);
+
+            ZapAgentRole role = step.SideToMove == engineColor ? ZapAgentRole.Promotion : ZapAgentRole.Refutation;
+            int boost = Math.Abs((int)step.StaticEval) >= 28000 ? 500 : 0;
+            int malus = (int)((long)maxResponsibilityAbove * _params.CrosspointAboveShockMalusWeight / 100);
+            short shock = (short)Math.Clamp((long)responsibility[i] + boost - malus, short.MinValue, short.MaxValue);
+            Enqueue(new ZapCrosspoint(zobrist, tacticalPriority, edge, i, linkedSpinesMask, ply, baseline, step.ParentEval,
+                shock, gap, Math.Max(1, steps.Length - i), step.Move, generation, role));
+            offered++;
+
             maxResponsibilityAbove = Math.Max(maxResponsibilityAbove, responsibility[i]);
-            if (i + 1 < steps.Length)
-            {
-                if (!hasNext) break;
-                Board.CopyShallow(in nextBoard, out board);
-            }
+            if (!hasNext) break;
         }
+
+        // Unwind board back to nodeBoard
+        for (int j = movedCount - 1; j >= 0; j--)
+        {
+            board.UnmakeMove(steps[j].Move, in undoStates[j]);
+        }
+
         int endIdx = Volatile.Read(ref _entryCount);
         if (offered > 0 && endIdx > startIdx)
         {

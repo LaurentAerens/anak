@@ -99,7 +99,7 @@ public static class ZapProbe
                 move = ttEntry.BestMove;
             }
             // Otherwise, select greedy move using ZapPolicy, passing lastMove for immediate recaptures
-            else if (!policy.TryGetQuickMove(in board, pliesTraced, lastMove, out move) || move.IsNull)
+            else if (!policy.TryGetQuickMoveInPlace(ref board, pliesTraced, lastMove, out move) || move.IsNull)
             {
                 // Terminal position (checkmate or stalemate)
                 if (board.IsInCheck())
@@ -220,11 +220,11 @@ public static class ZapProbe
                 // If the last move was a capture, resolve the immediate recapture first (including equal trades like Queen for Queen)!
                 if (board.IsInCheck())
                 {
-                    if (!policy.TryGetQuickMove(in board, pliesTraced + qPlies, lastMove, out qMove) || qMove.IsNull) break;
+                    if (!policy.TryGetQuickMoveInPlace(ref board, pliesTraced + qPlies, lastMove, out qMove) || qMove.IsNull) break;
                 }
                 else if (!ZapPolicy.TryGetLvaRecapture(in board, lastMove, out qMove) || qMove.IsNull)
                 {
-                    if (!policy.TryGetWinningCapture(in board, lastMove, out qMove) || qMove.IsNull)
+                    if (!policy.TryGetWinningCaptureInPlace(ref board, lastMove, out qMove) || qMove.IsNull)
                     {
                         break;
                     }

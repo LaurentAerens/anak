@@ -196,6 +196,9 @@ public sealed class ZapWorkerPool : IDisposable
             ? incremental.CreateWorkerInstance()
             : _masterEvaluator;
 
+        // One reusable mutable Board per worker thread; mutated in-place via MakeMove/UnmakeMove.
+        Unsafe.SkipInit(out Board workerBoard);
+
         int lastEpoch = 0;
 
         while (!_disposed)
@@ -227,7 +230,7 @@ public sealed class ZapWorkerPool : IDisposable
                     Interlocked.Increment(ref _inFlight.Value);
                     try
                     {
-                        ProcessCrosspoint(in cp, policy, evaluator);
+                        ProcessCrosspoint(in cp, policy, evaluator, ref workerBoard);
                     }
                     finally
                     {
@@ -254,10 +257,17 @@ public sealed class ZapWorkerPool : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void ProcessCrosspoint(in ZapCrosspoint cp, ZapPolicy policy, IEvaluator evaluator)
     {
+        Unsafe.SkipInit(out Board scratchBoard);
+        ProcessCrosspoint(in cp, policy, evaluator, ref scratchBoard);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal void ProcessCrosspoint(in ZapCrosspoint cp, ZapPolicy policy, IEvaluator evaluator, ref Board board)
+    {
         ZapSiblingWork? work = cp.Work;
         try
         {
-            ProcessBatch(in cp, policy, evaluator, ref work);
+            ProcessBatch(in cp, policy, evaluator, ref board, ref work);
         }
         finally
         {
@@ -265,14 +275,13 @@ public sealed class ZapWorkerPool : IDisposable
         }
     }
 
-    private void ProcessBatch(in ZapCrosspoint cp, ZapPolicy policy, IEvaluator evaluator, ref ZapSiblingWork? work)
+    private void ProcessBatch(in ZapCrosspoint cp, ZapPolicy policy, IEvaluator evaluator, ref Board board, ref ZapSiblingWork? work)
     {
         long started = Stopwatch.GetTimestamp();
         ulong linkedMask = cp.LinkedSpinesMask;
         if (linkedMask == 0) return;
 
-        Board board;
-        if (cp.HasBoard) board = cp.Board;
+        if (cp.HasBoard) cp.CopyBoardTo(out board);
         else if (cp.TreeEdge == null || !cp.TreeEdge.Live || !ZapSpineTree.TryRebuildBoard(cp.TreeEdge, cp.TreeStep, out board) ||
             board.ZobristKey != cp.ZobristKey) return;
         ulong zobrist = board.ZobristKey;
@@ -301,7 +310,7 @@ public sealed class ZapWorkerPool : IDisposable
             int filterMargin = cp.Ply >= 4
                 ? Math.Max(80, _params.RootFilterMarginCp * 3 / 4)
                 : _params.RootFilterMarginCp;
-            ZapRootFilter.Filter(in board, legalMoves.AsSpan(), keep, filterMargin, siblingLoss, out int nullLoss, siblingCapSee);
+            ZapRootFilter.FilterInPlace(ref board, legalMoves.AsSpan(), keep, filterMargin, siblingLoss, out int nullLoss, siblingCapSee);
             Span<Move> candMoves = stackalloc Move[legalMoves.Count];
             Span<int> candScores = stackalloc int[legalMoves.Count];
             int candCount = 0;
@@ -343,7 +352,7 @@ public sealed class ZapWorkerPool : IDisposable
             // This orders agent siblings only; the greedy spine policy still selects exactly one move.
             work = new ZapSiblingWork { Moves = candMoves[..candCount].ToArray() };
             ZapTrajectory originalTrajectory = default;
-            work.Baseline = TraceContinuation(in board, parentEval, cp.OriginalMove, remainingHorizon, cp.Ply, policy, evaluator, ref originalTrajectory);
+            work.Baseline = TraceContinuation(ref board, parentEval, cp.OriginalMove, remainingHorizon, cp.Ply, policy, evaluator, ref originalTrajectory);
             work.BestScore = work.Baseline;
             work.BestSteps = originalTrajectory.AsSpan().ToArray();
             children.Add(new ZapSpineTree.Child(work.BestSteps, work.Baseline));
@@ -364,7 +373,7 @@ public sealed class ZapWorkerPool : IDisposable
             Move sibling = work.Moves[work.Next++];
 
             ZapTrajectory traj = default;
-            int terminalScore = TraceContinuation(in board, parentEval, sibling, remainingHorizon, cp.Ply, policy, evaluator, ref traj);
+            int terminalScore = TraceContinuation(ref board, parentEval, sibling, remainingHorizon, cp.Ply, policy, evaluator, ref traj);
             ZapTrajectoryStep[] steps = traj.AsSpan().ToArray();
             children.Add(new ZapSpineTree.Child(steps, terminalScore));
             batchSiblingsTraced++;
@@ -448,7 +457,7 @@ public sealed class ZapWorkerPool : IDisposable
         int offered = 0;
         foreach ((ZapSpineTree.Edge edge, int gap) in expanded)
         {
-            offered += _workQueue.EnqueueSubspine(in board, edge, linkedMask, cp.Ply, cp.SpineGap + gap, _engineColor, cp.Generation);
+            offered += _workQueue.EnqueueSubspineInPlace(ref board, edge, linkedMask, cp.Ply, cp.SpineGap + gap, _engineColor, cp.Generation);
         }
         Interlocked.Add(ref _subspinePositions.Value, offered);
 
@@ -458,7 +467,7 @@ public sealed class ZapWorkerPool : IDisposable
             if (updated.Score != scoresBefore[r])
             {
                 _workQueue.DecaySpinePickCount(r);
-                CreditEarlierDecisions(r, in updated, zobrist, Math.Abs(updated.Score - scoresBefore[r]), cp.Generation);
+                CreditEarlierDecisions(r, in updated, zobrist, Math.Abs(updated.Score - scoresBefore[r]), cp.Generation, ref board);
             }
         }
         if (completed)
@@ -497,33 +506,43 @@ public sealed class ZapWorkerPool : IDisposable
     private bool CanContinue() => _isRunning && !_sharedState.IsStopped &&
         (_timeManager == null || _timeManager.ElapsedMilliseconds < _currentBudget.HardLimitMs);
 
-    private int TraceContinuation(in Board board, int parentEval, Move move, int horizon, int ply,
+    private int TraceContinuation(ref Board board, int parentEval, Move move, int horizon, int ply,
         ZapPolicy policy, IEvaluator evaluator, ref ZapTrajectory trajectory)
     {
-        Board.CopyShallow(in board, out Board scratch);
+        ulong startKey = board.ZobristKey;
+        Color startSide = board.SideToMove;
         IIncrementalEvaluator? incremental = evaluator as IIncrementalEvaluator;
         incremental?.RollbackTo(0);
-        Piece piece = scratch.GetPieceAt(move.From);
-        if (!scratch.MakeMove(move, out BoardState state, piece))
+        Piece piece = board.GetPieceAt(move.From);
+        if (!board.MakeMove(move, out BoardState state, piece))
         {
             throw new InvalidOperationException($"Illegal crosspoint continuation: {move.ToUci()}");
         }
-        SearchTrace?.WriteEdge(board.ZobristKey, scratch.ZobristKey, move);
-        incremental?.PushMove(move, piece, state.CapturedPiece, in scratch);
-        int childRaw = (int)evaluator.Evaluate(in scratch);
-        int childEval = scratch.SideToMove == _engineColor ? childRaw : -childRaw;
+        SearchTrace?.WriteEdge(startKey, board.ZobristKey, move);
+        incremental?.PushMove(move, piece, state.CapturedPiece, in board);
+        int childRaw = (int)evaluator.Evaluate(in board);
+        int childEval = board.SideToMove == _engineColor ? childRaw : -childRaw;
 
         ZapTrajectory tail = default;
-        int score = ZapProbe.Trace(ref scratch, Math.Max(0, horizon - 1), policy, evaluator, _engineColor, ref tail,
+        int score = ZapProbe.Trace(ref board, Math.Max(0, horizon - 1), policy, evaluator, _engineColor, ref tail,
             initialLastMove: move, parameters: _params, tablebase: _tablebase, searchPly: ply + 1, tt: _tt,
             maxPlies: Math.Max(0, horizon - 1), searchTrace: SearchTrace, initAccumulator: false, initialEval: childEval);
 
+        // Unwind the worker's single board back to the crosspoint position (zero Board copies)
+        ReadOnlySpan<ZapTrajectoryStep> tailSpan = tail.AsSpan();
+        for (int i = tailSpan.Length - 1; i >= 0; i--)
+        {
+            ref readonly ZapTrajectoryStep s = ref tailSpan[i];
+            board.UnmakeMove(s.Move, in s.State);
+        }
+        board.UnmakeMove(move, in state, piece);
+
         trajectory.Clear();
-        trajectory.Add(new ZapTrajectoryStep(state, board.ZobristKey, move, board.SideToMove,
+        trajectory.Add(new ZapTrajectoryStep(state, startKey, move, startSide,
             (short)Math.Clamp(parentEval, short.MinValue + 1, short.MaxValue - 1),
             (short)Math.Clamp(childEval, short.MinValue + 1, short.MaxValue - 1),
             (short)Math.Clamp(childEval - parentEval, short.MinValue + 1, short.MaxValue - 1)));
-        foreach (var step in tail.AsSpan()) trajectory.Add(step);
+        foreach (var step in tailSpan) trajectory.Add(step);
         _sharedState.IncrementNodes(trajectory.Count);
         return score;
     }
@@ -534,7 +553,7 @@ public sealed class ZapWorkerPool : IDisposable
     /// moves at junction-1, junction-3, ...) were judged against a stale score. Re-rank them so an
     /// agent looks at them again; the TT now carries the new finding, so the revisit sees it.
     /// </summary>
-    private void CreditEarlierDecisions(int rootIdx, in ZapRootCandidate candidate, ulong junctionKey, int delta, uint generation)
+    private void CreditEarlierDecisions(int rootIdx, in ZapRootCandidate candidate, ulong junctionKey, int delta, uint generation, ref Board board)
     {
         if (delta < _params.BackCreditMinCp || _rootBoard.ZobristKey == 0) return;
         ZapTrajectoryStep[] traj = candidate.Trajectory;
@@ -547,7 +566,7 @@ public sealed class ZapWorkerPool : IDisposable
 
         Span<int> boosts = stackalloc int[junction];
         BackCreditTargets(junction, delta, _params, boosts);
-        Board.CopyShallow(in _rootBoard, out Board board);
+        Board.CopyShallow(in _rootBoard, out board);
         if (!board.IsLegal(candidate.Move) || !board.MakeMove(candidate.Move, out _)) return;
         for (int i = 0; i < junction; i++)
         {
