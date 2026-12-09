@@ -492,7 +492,7 @@ public sealed class ZapWorkQueue
             _ => 0,
         };
         int sharedCount = BitOperations.PopCount(item.LinkedSpinesMask);
-        long sharedBonus = sharedCount > 1 ? Math.Min(3, sharedCount - 1) * 40L : 0;
+        long sharedBonus = sharedCount > 1 ? Math.Min(3, sharedCount - 1) * (long)_params.MultiSpineBonus : 0;
         long priority = (long)item.ShockMagnitude * _params.CrosspointDeltaWeight / 100
             + item.TacticalPriority
             + nearRootBonus
@@ -699,11 +699,11 @@ public sealed class ZapWorkQueue
                 long roleBoost = 0;
                 if (roleBit == (int)ZapAgentRole.Refutation && (r == leaderIdx || spineScore >= leaderScore))
                 {
-                    roleBoost = 40;
+                    roleBoost = _params.LeaderRefutationBoost;
                 }
                 else if (roleBit == (int)ZapAgentRole.Promotion && r != leaderIdx && leaderScore - spineScore <= _params.HardAspirationMarginCp)
                 {
-                    roleBoost = 25;
+                    roleBoost = _params.ContenderPromotionBoost;
                 }
 
                 if (!span[top].HasBoard && span[top].TreeEdge is { Live: true } treeEdge)
@@ -729,7 +729,7 @@ public sealed class ZapWorkQueue
 
                     if (onPrincipalLine)
                     {
-                        roleBoost += 35;
+                        roleBoost += _params.PrincipalLineBoost;
                     }
                     else if (ancestorGap > 0)
                     {

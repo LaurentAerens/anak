@@ -568,7 +568,22 @@ ZANAK_SEARCH_PARAMETERS: List[SpsaParam] = [
     SpsaParam("MaxSiblingExploration", default=4.0, min_val=2.0, max_val=20.0, c=1.5, a=15.0),
 ]
 
-ZANAK_ALL_PARAMETERS: List[SpsaParam] = ZANAK_TIME_PARAMETERS + ZANAK_SEARCH_PARAMETERS
+ZANAK_PICKUP_PARAMETERS: List[SpsaParam] = [
+    SpsaParam("CrosspointDeltaWeight", default=100.0, min_val=20.0, max_val=250.0, c=15.0, a=180.0),
+    SpsaParam("CrosspointSpineEvalWeight", default=50.0, min_val=10.0, max_val=150.0, c=10.0, a=120.0),
+    SpsaParam("CrosspointDiversityPenalty", default=40.0, min_val=5.0, max_val=120.0, c=8.0, a=100.0),
+    SpsaParam("CrosspointSubspineGapWeight", default=100.0, min_val=20.0, max_val=250.0, c=15.0, a=180.0),
+    SpsaParam("CrosspointRootBiasWeight", default=26.0, min_val=5.0, max_val=80.0, c=5.0, a=60.0),
+    SpsaParam("ImmediateRefutationBonus", default=350.0, min_val=50.0, max_val=800.0, c=45.0, a=550.0),
+    SpsaParam("CrosspointAboveShockMalusWeight", default=100.0, min_val=0.0, max_val=200.0, c=15.0, a=180.0),
+    SpsaParam("LeaderRefutationBoost", default=40.0, min_val=0.0, max_val=150.0, c=10.0, a=120.0),
+    SpsaParam("ContenderPromotionBoost", default=25.0, min_val=0.0, max_val=120.0, c=8.0, a=100.0),
+    SpsaParam("PrincipalLineBoost", default=35.0, min_val=0.0, max_val=150.0, c=10.0, a=120.0),
+    SpsaParam("MultiSpineBonus", default=40.0, min_val=0.0, max_val=120.0, c=10.0, a=120.0),
+    SpsaParam("MaxSiblingExploration", default=4.0, min_val=2.0, max_val=10.0, c=1.0, a=10.0),
+]
+
+ZANAK_ALL_PARAMETERS: List[SpsaParam] = ZANAK_TIME_PARAMETERS + ZANAK_SEARCH_PARAMETERS + ZANAK_PICKUP_PARAMETERS
 
 
 def find_default_paths() -> Tuple[Path, Path, Path]:
@@ -705,7 +720,10 @@ def generate_csharp_snippet(params: Dict[str, float]) -> str:
     # Zanak Search & Time Parameters
     zanak_search_keys = ["ShockThreshold", "DeadStemMargin", "HardAspirationMargin", "ContenderPromotionMargin",
                          "WorkerPruneMargin", "AdaptiveShockBase", "AdaptiveShockSlope", "RecaptureBonus",
-                         "EnPriseThreatPenalty", "SpineAbandonThreshold", "CrosspointRootBiasWeight", "MaxSiblingExploration"]
+                         "EnPriseThreatPenalty", "SpineAbandonThreshold", "CrosspointRootBiasWeight", "MaxSiblingExploration",
+                         "CrosspointDeltaWeight", "CrosspointSpineEvalWeight", "CrosspointDiversityPenalty",
+                         "CrosspointSubspineGapWeight", "ImmediateRefutationBonus", "CrosspointAboveShockMalusWeight",
+                         "LeaderRefutationBoost", "ContenderPromotionBoost", "PrincipalLineBoost", "MultiSpineBonus"]
     has_zanak_search = any(k in params for k in zanak_search_keys)
     if has_zanak_search:
         lines.append("")
@@ -1185,8 +1203,8 @@ def parse_args():
     parser.add_argument("--engine", type=str, choices=["anak", "zanak"], default="anak",
                         help="Engine to tune: 'anak' (default) or 'zanak'")
     parser.add_argument("--zanak", type=str, default=None, help="Path to Zanak binary")
-    parser.add_argument("--batch", type=str, choices=["core", "pruning", "v1221_search", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_all"], default="core",
-                        help="Parameter batch to tune ('core', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_time', 'zanak_curve', 'zanak_search', 'zanak_all')")
+    parser.add_argument("--batch", type=str, choices=["core", "pruning", "v1221_search", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
+                        help="Parameter batch to tune ('core', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_time', 'zanak_curve', 'zanak_search', 'zanak_pickup', 'zanak_all')")
     parser.add_argument("--param", type=str, default=None, help="Tune a single parameter by name (e.g. --param HistoryPruningThreshold)")
     parser.add_argument("--openings", type=str, default=None, help="Path to openings.epd suite")
     parser.add_argument("--early-stop", action="store_true", default=False, help="Enable early stopping when parameters converge/plateau")
@@ -1224,6 +1242,8 @@ def main():
         param_set = ZANAK_CURVE_PARAMETERS
     elif args.batch == "zanak_search":
         param_set = ZANAK_SEARCH_PARAMETERS
+    elif args.batch == "zanak_pickup":
+        param_set = ZANAK_PICKUP_PARAMETERS
     elif args.batch == "zanak_all":
         param_set = ZANAK_ALL_PARAMETERS
     elif args.batch == "core":

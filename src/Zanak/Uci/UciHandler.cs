@@ -156,6 +156,16 @@ public sealed class UciHandler : IDisposable
         SendLine($"option name EnPriseThreatPenalty type spin default {_params.EnPriseThreatPenalty} min 0 max 15000");
         SendLine($"option name SpineAbandonThreshold type spin default {_params.SpineAbandonThresholdCp} min 50 max 1000");
         SendLine($"option name CrosspointRootBiasWeight type spin default {_params.CrosspointRootBiasWeight} min 0 max 100");
+        SendLine($"option name CrosspointDeltaWeight type spin default {_params.CrosspointDeltaWeight} min 0 max 300");
+        SendLine($"option name CrosspointSpineEvalWeight type spin default {_params.CrosspointSpineEvalWeight} min 0 max 200");
+        SendLine($"option name CrosspointDiversityPenalty type spin default {_params.CrosspointDiversityPenalty} min 0 max 200");
+        SendLine($"option name CrosspointSubspineGapWeight type spin default {_params.CrosspointSubspineGapWeight} min 0 max 300");
+        SendLine($"option name ImmediateRefutationBonus type spin default {_params.ImmediateRefutationBonus} min 0 max 1000");
+        SendLine($"option name CrosspointAboveShockMalusWeight type spin default {_params.CrosspointAboveShockMalusWeight} min 0 max 250");
+        SendLine($"option name LeaderRefutationBoost type spin default {_params.LeaderRefutationBoost} min 0 max 200");
+        SendLine($"option name ContenderPromotionBoost type spin default {_params.ContenderPromotionBoost} min 0 max 200");
+        SendLine($"option name PrincipalLineBoost type spin default {_params.PrincipalLineBoost} min 0 max 200");
+        SendLine($"option name MultiSpineBonus type spin default {_params.MultiSpineBonus} min 0 max 200");
         SendLine($"option name MaxSiblingExploration type spin default {_params.MaxSiblingExploration} min 1 max 32");
 
         // TimeParams options
@@ -276,6 +286,16 @@ public sealed class UciHandler : IDisposable
             ["EnPriseThreatPenalty"] = IntOpt(x => _params.EnPriseThreatPenalty = x),
             ["SpineAbandonThreshold"] = IntOpt(x => _params.SpineAbandonThresholdCp = x),
             ["CrosspointRootBiasWeight"] = IntOpt(x => _params.CrosspointRootBiasWeight = x),
+            ["CrosspointDeltaWeight"] = ClampedIntOpt(x => _params.CrosspointDeltaWeight = x, 0, 300),
+            ["CrosspointSpineEvalWeight"] = ClampedIntOpt(x => _params.CrosspointSpineEvalWeight = x, 0, 200),
+            ["CrosspointDiversityPenalty"] = ClampedIntOpt(x => _params.CrosspointDiversityPenalty = x, 0, 200),
+            ["CrosspointSubspineGapWeight"] = ClampedIntOpt(x => _params.CrosspointSubspineGapWeight = x, 0, 300),
+            ["ImmediateRefutationBonus"] = ClampedIntOpt(x => _params.ImmediateRefutationBonus = x, 0, 1000),
+            ["CrosspointAboveShockMalusWeight"] = ClampedIntOpt(x => _params.CrosspointAboveShockMalusWeight = x, 0, 250),
+            ["LeaderRefutationBoost"] = ClampedIntOpt(x => _params.LeaderRefutationBoost = x, 0, 200),
+            ["ContenderPromotionBoost"] = ClampedIntOpt(x => _params.ContenderPromotionBoost = x, 0, 200),
+            ["PrincipalLineBoost"] = ClampedIntOpt(x => _params.PrincipalLineBoost = x, 0, 200),
+            ["MultiSpineBonus"] = ClampedIntOpt(x => _params.MultiSpineBonus = x, 0, 200),
             ["MaxSiblingExploration"] = ClampedIntOpt(x => _params.MaxSiblingExploration = x, 1, 32),
             ["HyperBulletBaseDepth"] = IntOpt(x => _timeParams.HyperBulletBaseDepth = x),
             ["HyperBulletMaxHorizon"] = IntOpt(x => _timeParams.HyperBulletMaxHorizon = x),

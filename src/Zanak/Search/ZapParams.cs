@@ -76,13 +76,13 @@ public sealed class ZapParams
     /// Strong enough to bias toward ply-1 checks, while allowing high-value spines' ply-2
     /// or large deeper shock crosspoints to preempt low-value ply-1 work.
     /// </summary>
-    public int ImmediateRefutationBonus { get; set; } = 350;
+    public int ImmediateRefutationBonus { get; set; } = 353;
 
     /// <summary>
     /// Uncapped malus weight (in percent) applied to a crosspoint's shock based on the highest
     /// raw responsibility already present above it on the same spine or subspine.
     /// </summary>
-    public int CrosspointAboveShockMalusWeight { get; set; } = 100;
+    public int CrosspointAboveShockMalusWeight { get; set; } = 103;
 
     /// <summary>
     /// Minimum 3-ply cumulative eval drop (in centipawns) against the side moving at ply j
@@ -98,7 +98,7 @@ public sealed class ZapParams
     /// <summary>
     /// Maximum number of new sibling spines per pickup. Unfinished siblings remain queued.
     /// </summary>
-    public int MaxSiblingExploration { get; set; } = 4;
+    public int MaxSiblingExploration { get; set; } = 2;
 
     public bool InterleaveRootSeeding { get; set; }
 
@@ -170,7 +170,7 @@ public sealed class ZapParams
     /// <summary>
     /// Weight applied to a crosspoint's responsibility (attributed eval-swing debt) in priority sorting.
     /// </summary>
-    public int CrosspointDeltaWeight { get; set; } = 100;
+    public int CrosspointDeltaWeight { get; set; } = 96;
 
     /// <summary>
     /// Percentage of remaining blame carried to each later unpaid reply of a side that owes an eval swing.
@@ -195,12 +195,12 @@ public sealed class ZapParams
     /// <summary>
     /// Weight applied to root spine score in crosspoint priority sorting.
     /// </summary>
-    public int CrosspointSpineEvalWeight { get; set; } = 50;
+    public int CrosspointSpineEvalWeight { get; set; } = 49;
 
     /// <summary>
     /// Diversity penalty multiplied by how many crosspoints have already been picked from a root spine.
     /// </summary>
-    public int CrosspointDiversityPenalty { get; set; } = 40;
+    public int CrosspointDiversityPenalty { get; set; } = 43;
 
     /// <summary>
     /// Centipawn margin below BestSpineLeafEval. Crosspoints with ParentEval below this margin remain dormant.
@@ -211,7 +211,7 @@ public sealed class ZapParams
     /// Pickup penalty (percent of centipawns) for a subspine's distance from the best line at its node,
     /// accumulated down the spine tree. Off-line subspines stay eligible, just later.
     /// </summary>
-    public int CrosspointSubspineGapWeight { get; set; } = 100;
+    public int CrosspointSubspineGapWeight { get; set; } = 102;
 
     /// <summary>
     /// Minimum mover static-eval drop (cp) on a quiet spine move to attribute self-responsibility.
@@ -252,6 +252,26 @@ public sealed class ZapParams
     /// Heavy priority weight for ply-1 crosspoints where the opponent has an immediate capture or hanging-piece threat.
     /// </summary>
     public int CrosspointPly1CaptureThreatWeight { get; set; } = 450;
+
+    /// <summary>
+    /// Live pickup priority boost for Refutation crosspoints on the current leader (or tied co-leader).
+    /// </summary>
+    public int LeaderRefutationBoost { get; set; } = 40;
+
+    /// <summary>
+    /// Live pickup priority boost for Promotion crosspoints on contenders within HardAspirationMarginCp.
+    /// </summary>
+    public int ContenderPromotionBoost { get; set; } = 27;
+
+    /// <summary>
+    /// Live pickup priority boost for subspine crosspoints on the verified multi-level principal line.
+    /// </summary>
+    public int PrincipalLineBoost { get; set; } = 36;
+
+    /// <summary>
+    /// Static priority bonus per additional linked root spine (transposition) up to 3 extra roots.
+    /// </summary>
+    public int MultiSpineBonus { get; set; } = 39;
 
     /// <summary>
     /// Memory bound on crosspoint entries per search. Subspines make the queue practically unbounded,
