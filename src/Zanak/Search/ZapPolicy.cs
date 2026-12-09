@@ -203,7 +203,7 @@ public sealed class ZapPolicy
         }
 
         // 25) Fallback
-        return TryGetFallbackMove(ref board, out move);
+        return TryGetFallbackMove(ref board, isEndgame, out move);
     }
 
     #region 25-Step Spine Helpers
@@ -1810,10 +1810,10 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 25: Legal fallback in MoveGenerator order, preferring HasNonLosingDestination without mate/decisive loss.
+    /// Step 25: Legal fallback ordered by O(1) quiet/tactical heuristic score, preferring HasNonLosingDestination without mate/decisive loss.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryGetFallbackMove(ref Board board, out Move move)
+    private static bool TryGetFallbackMove(ref Board board, bool isEndgame, out Move move)
     {
         MoveList legal = default;
         MoveGenerator.GenerateLegalMoves(in board, ref legal);
@@ -1823,14 +1823,42 @@ public sealed class ZapPolicy
             return false;
         }
 
+        Color us = board.SideToMove;
+        ulong ourPieces = us == Color.White ? board.White : board.Black;
+        ulong ourPawns = board.Pawns & ourPieces;
+        ulong homeRank = ZapTables.GetRelativeRankMask(us, 0);
+        int undevelopedMinors = BitOperations.PopCount((board.Knights | board.Bishops) & ourPieces & homeRank);
+
+        Span<int> scores = stackalloc int[legal.Count];
+        for (int i = 0; i < legal.Count; i++)
+        {
+            scores[i] = ScoreFallbackCandidate(in board, legal[i], us, ourPawns, isEndgame, undevelopedMinors);
+        }
+
         Move safeKingFallback = Move.Null;
         Move nonLosingNoMate = Move.Null;
         Move nonLosingAny = Move.Null;
         Move nonMateAny = Move.Null;
 
-        for (int i = 0; i < legal.Count; i++)
+        for (int pick = 0; pick < legal.Count; pick++)
         {
-            Move candidate = legal[i];
+            int bestIdx = pick;
+            int bestSc = scores[pick];
+            for (int j = pick + 1; j < legal.Count; j++)
+            {
+                if (scores[j] > bestSc)
+                {
+                    bestSc = scores[j];
+                    bestIdx = j;
+                }
+            }
+            if (bestIdx != pick)
+            {
+                (legal[pick], legal[bestIdx]) = (legal[bestIdx], legal[pick]);
+                (scores[pick], scores[bestIdx]) = (scores[bestIdx], scores[pick]);
+            }
+
+            Move candidate = legal[pick];
             bool isNonCastlingKing = !candidate.IsCastling && board.GetPieceAt(candidate.From).Type() == PieceType.King;
             bool nonLosing = HasNonLosingDestination(ref board, candidate);
             CheckOpponentThreats(ref board, candidate, out bool allowsMate, out bool allowsDecisiveLoss);
@@ -1839,7 +1867,7 @@ public sealed class ZapPolicy
             {
                 if (!allowsDecisiveLoss)
                 {
-                    if (!isNonCastlingKing)
+                    if (!isNonCastlingKing || isEndgame)
                     {
                         move = candidate;
                         return true;
@@ -1888,6 +1916,62 @@ public sealed class ZapPolicy
 
         move = legal[0];
         return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int ScoreFallbackCandidate(
+        in Board board,
+        Move candidate,
+        Color us,
+        ulong ourPawns,
+        bool isEndgame,
+        int undevelopedMinors)
+    {
+        int score = ScoreQuietCentrality(candidate);
+        PieceType pt = board.GetPieceAt(candidate.From).Type();
+        int fromRank = (int)candidate.From >> 3;
+        int toRank = (int)candidate.To >> 3;
+        int fromRelRank = us == Color.White ? fromRank : 7 - fromRank;
+        int toRelRank = us == Color.White ? toRank : 7 - toRank;
+
+        switch (pt)
+        {
+            case PieceType.King:
+                if (!candidate.IsCastling)
+                {
+                    score += isEndgame ? 10 : -25;
+                }
+                break;
+
+            case PieceType.Rook:
+            {
+                ulong fileMask = ZapTables.FileMasks[(int)candidate.To & 7];
+                if ((fileMask & board.Pawns) == 0) score += 18;
+                else if ((fileMask & ourPawns) == 0) score += 10;
+                if (toRelRank == 6) score += 15;
+                break;
+            }
+
+            case PieceType.Knight:
+            case PieceType.Bishop:
+                if (fromRelRank == 0) score += 12;
+                break;
+
+            case PieceType.Queen:
+                if (!isEndgame && undevelopedMinors >= 2 && fromRelRank == 0) score -= 8;
+                break;
+
+            case PieceType.Pawn:
+                if (toRelRank >= 4) score += 6;
+                break;
+        }
+
+        if (candidate.IsCapture)
+        {
+            score += StaticExchangeEvaluator.Evaluate(in board, candidate) >= 0 ? 15 : -80;
+        }
+
+        return score;
     }
 
     #endregion
