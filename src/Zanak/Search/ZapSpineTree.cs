@@ -21,7 +21,7 @@ internal sealed class ZapSpineTree
         public int StartIdx;
         public int Leaf;
         public int Value;
-        public bool Live = true;
+        public volatile bool Live = true;
         public volatile bool IsBest;
         public volatile int Gap;
         internal int QueueStartIdx = -1;

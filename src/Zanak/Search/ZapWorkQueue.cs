@@ -21,15 +21,18 @@ public readonly record struct ZapPickupTrace(
 /// </summary>
 public sealed class ZapWorkQueue
 {
+    private const int MaxRoots = 64;
     private readonly List<ZapCrosspoint> _entries = new(256);
     private readonly List<int> _versions = new(256);
     private readonly Dictionary<ulong, int> _indexByKey = new(256);
-    private readonly PriorityQueue<(int Index, int Version), long>[] _heaps = new PriorityQueue<(int, int), long>[64];
-    private readonly int[] _spinePickCount = new int[64];
+    // Two heaps per root spine: (root << 1) | 0 for Refutation, (root << 1) | 1 for Promotion.
+    private readonly PriorityQueue<(int Index, int Version), long>[] _heaps = new PriorityQueue<(int, int), long>[MaxRoots * 2];
+    private readonly int[] _spinePickCount = new int[MaxRoots];
     private readonly object _lock = new();
     private readonly ZapParams _params;
     private int _unpicked;
     private int _entryCount;
+    private int _maxEnqueuedRoot = -1;
     public event Action<ZapPickupTrace>? Picked;
 
     public ZapWorkQueue(ZapParams? parameters = null)
@@ -330,11 +333,36 @@ public sealed class ZapWorkQueue
                     existing.PriorityScore = Math.Max(existing.PriorityScore, crosspoint.PriorityScore);
                     if (!existing.HasBoard && crosspoint.HasBoard)
                     {
+                        bool wasDead = existing.TreeEdge is { Live: false };
                         existing.ShareBoard(crosspoint.BoardBox);
                         existing.TreeEdge = null;
+                        if (wasDead && existing.Picked && !existing.InFlight)
+                        {
+                            ReopenedEntryCount++;
+                            existing.Picked = false;
+                            _unpicked++;
+                        }
+                        changed = true;
+                    }
+                    else if (!existing.HasBoard && existing.TreeEdge is { Live: false } && crosspoint.TreeEdge is { Live: true })
+                    {
+                        existing.TreeEdge = crosspoint.TreeEdge;
+                        existing.TreeStep = crosspoint.TreeStep;
+                        existing.SpineGap = crosspoint.SpineGap;
+                        if (existing.Picked && !existing.InFlight)
+                        {
+                            ReopenedEntryCount++;
+                            existing.Picked = false;
+                            _unpicked++;
+                        }
+                        changed = true;
                     }
                     if (crosspoint.RemainingHorizon > existing.RemainingHorizon)
                     {
+                        if (existing.Work is { BestMove.IsNull: false } prevWork)
+                        {
+                            existing.HintMove = prevWork.BestMove;
+                        }
                         existing.Revision++;
                         existing.Work = null;
                         existing.RemainingHorizon = crosspoint.RemainingHorizon;
@@ -443,12 +471,14 @@ public sealed class ZapWorkQueue
         ZapCrosspoint item = _entries[idx];
         int version = ++CollectionsMarshal.AsSpan(_versions)[idx];
         long key = -StaticPriority(in item);
+        int roleBit = (int)item.Role & 1;
         ulong mask = item.LinkedSpinesMask == 0 ? 1UL : item.LinkedSpinesMask;
         while (mask != 0)
         {
             int r = BitOperations.TrailingZeroCount(mask);
             mask &= mask - 1;
-            _heaps[r].Enqueue((idx, version), key);
+            if (r > _maxEnqueuedRoot) _maxEnqueuedRoot = r;
+            _heaps[(r << 1) | roleBit].Enqueue((idx, version), key);
         }
     }
 
@@ -461,9 +491,12 @@ public sealed class ZapWorkQueue
             2 => 10,
             _ => 0,
         };
+        int sharedCount = BitOperations.PopCount(item.LinkedSpinesMask);
+        long sharedBonus = sharedCount > 1 ? Math.Min(3, sharedCount - 1) * 40L : 0;
         long priority = (long)item.ShockMagnitude * _params.CrosspointDeltaWeight / 100
             + item.TacticalPriority
             + nearRootBonus
+            + sharedBonus
             + Math.Max(0, 32 - item.Ply) * _params.CrosspointRootBiasWeight
             - (long)item.SpineGap * _params.CrosspointSubspineGapWeight / 100
             - EstimatedCost(in item)
@@ -604,64 +637,121 @@ public sealed class ZapWorkQueue
         bestSpineScore = 0;
         Span<ZapCrosspoint> span = CollectionsMarshal.AsSpan(_entries);
         Span<int> versions = CollectionsMarshal.AsSpan(_versions);
-        int candidateCount = sharedState.CandidateCount;
-        int leaderIdx = sharedState.BestCandidateIndex;
-        int leaderScore = (uint)leaderIdx < (uint)candidateCount ? sharedState.GetScore(leaderIdx) : 0;
+        Span<int> rootScores = stackalloc int[MaxRoots];
+        sharedState.SnapshotRootScores(rootScores, out int candidateCount, out int leaderIdx, out int leaderScore, out _);
+
         int bestIdx = -1;
         long bestPriority = long.MinValue;
-        for (int r = 0; r < _heaps.Length; r++)
+        int rootLimit = Math.Min(MaxRoots, _maxEnqueuedRoot + 1);
+        for (int r = 0; r < rootLimit; r++)
         {
             if (r == excludedRoot) continue;
-            PriorityQueue<(int Index, int Version), long> heap = _heaps[r];
-            int top = -1;
-            long negKey = 0;
-            while (heap.TryPeek(out (int Index, int Version) element, out negKey))
-            {
-                ref ZapCrosspoint item = ref span[element.Index];
-                if (item.Picked || versions[element.Index] != element.Version)
-                {
-                    heap.Dequeue();
-                    continue;
-                }
-                if (currentGeneration != 0 && item.Generation != currentGeneration)
-                {
-                    item.Picked = true;
-                    _unpicked--;
-                    EvictedStaleCount++;
-                    heap.Dequeue();
-                    continue;
-                }
-                top = element.Index;
-                break;
-            }
-            if (top < 0) continue;
+            long diversityPenalty = (long)_spinePickCount[r] * _params.CrosspointDiversityPenalty;
 
-            int spineScore = r < candidateCount ? sharedState.GetScore(r) : span[top].BaselineScore;
-            long roleBoost = 0;
-            if (span[top].Role == ZapAgentRole.Refutation && r == leaderIdx)
+            for (int roleBit = 0; roleBit < 2; roleBit++)
             {
-                roleBoost = 25;
-            }
-            else if (span[top].Role == ZapAgentRole.Promotion && r != leaderIdx && leaderScore - spineScore <= _params.HardAspirationMarginCp)
-            {
-                roleBoost = 20;
-            }
-            if (!span[top].HasBoard && span[top].TreeEdge is { Live: true } treeEdge)
-            {
-                roleBoost += treeEdge.IsBest
-                    ? 30
-                    : -Math.Min(150, (long)treeEdge.Gap * _params.CrosspointSubspineGapWeight / 100);
-            }
-            long priority = -negKey
-                + (long)spineScore * _params.CrosspointSpineEvalWeight / 100
-                + roleBoost
-                - (long)_spinePickCount[r] * _params.CrosspointDiversityPenalty;
-            if (bestIdx < 0 || priority > bestPriority)
-            {
-                bestPriority = priority;
-                bestIdx = top;
-                bestRoot = r;
-                bestSpineScore = spineScore;
+                PriorityQueue<(int Index, int Version), long> heap = _heaps[(r << 1) | roleBit];
+                int top = -1;
+                long negKey = 0;
+                while (heap.TryPeek(out (int Index, int Version) element, out negKey))
+                {
+                    ref ZapCrosspoint item = ref span[element.Index];
+                    if (item.Picked || versions[element.Index] != element.Version)
+                    {
+                        heap.Dequeue();
+                        continue;
+                    }
+                    if (currentGeneration != 0 && item.Generation != currentGeneration)
+                    {
+                        item.Picked = true;
+                        _unpicked--;
+                        EvictedStaleCount++;
+                        heap.Dequeue();
+                        continue;
+                    }
+                    if (!item.HasBoard && item.TreeEdge is { Live: false })
+                    {
+                        item.Picked = true;
+                        _unpicked--;
+                        EvictedStaleCount++;
+                        heap.Dequeue();
+                        continue;
+                    }
+                    // Lazy demotion: if this subspine edge lost IsBest since enqueue, repush with its live gap
+                    // so true principal-line crosspoints beneath it can surface.
+                    if (!item.HasBoard && item.TreeEdge is { Live: true } liveEdge)
+                    {
+                        int liveGap = Math.Min((int)short.MaxValue, liveEdge.IsBest ? 0 : liveEdge.Gap);
+                        if (liveGap > item.SpineGap + 15)
+                        {
+                            item.SpineGap = (short)liveGap;
+                            heap.Dequeue();
+                            Push(element.Index);
+                            continue;
+                        }
+                    }
+                    top = element.Index;
+                    break;
+                }
+                if (top < 0) continue;
+
+                int spineScore = r < candidateCount ? rootScores[r] : span[top].BaselineScore;
+                long roleBoost = 0;
+                if (roleBit == (int)ZapAgentRole.Refutation && (r == leaderIdx || spineScore >= leaderScore))
+                {
+                    roleBoost = 40;
+                }
+                else if (roleBit == (int)ZapAgentRole.Promotion && r != leaderIdx && leaderScore - spineScore <= _params.HardAspirationMarginCp)
+                {
+                    roleBoost = 25;
+                }
+
+                if (!span[top].HasBoard && span[top].TreeEdge is { Live: true } treeEdge)
+                {
+                    bool onPrincipalLine = treeEdge.IsBest;
+                    int ancestorGap = 0;
+                    ZapSpineTree.Edge? parentEdge = treeEdge.Owner?.SourceEdge;
+                    for (int hop = 0; hop < 4 && parentEdge != null; hop++)
+                    {
+                        if (!parentEdge.Live)
+                        {
+                            onPrincipalLine = false;
+                            ancestorGap = 1000;
+                            break;
+                        }
+                        if (!parentEdge.IsBest)
+                        {
+                            onPrincipalLine = false;
+                            ancestorGap += parentEdge.Gap;
+                        }
+                        parentEdge = parentEdge.Owner?.SourceEdge;
+                    }
+
+                    if (onPrincipalLine)
+                    {
+                        roleBoost += 35;
+                    }
+                    else if (ancestorGap > 0)
+                    {
+                        roleBoost -= Math.Min(150, (long)ancestorGap * _params.CrosspointSubspineGapWeight / 100);
+                    }
+                    else
+                    {
+                        roleBoost -= Math.Min(150, (long)treeEdge.Gap * _params.CrosspointSubspineGapWeight / 100);
+                    }
+                }
+
+                long priority = -negKey
+                    + (long)spineScore * _params.CrosspointSpineEvalWeight / 100
+                    + roleBoost
+                    - diversityPenalty;
+                if (bestIdx < 0 || priority > bestPriority)
+                {
+                    bestPriority = priority;
+                    bestIdx = top;
+                    bestRoot = r;
+                    bestSpineScore = spineScore;
+                }
             }
         }
         return bestIdx;
@@ -709,6 +799,7 @@ public sealed class ZapWorkQueue
             foreach (var heap in _heaps) heap.Clear();
             Array.Clear(_spinePickCount, 0, _spinePickCount.Length);
             _unpicked = 0;
+            _maxEnqueuedRoot = -1;
             DequeuedCount = 0;
             EvictedStaleCount = 0;
             NewEntryCount = 0;

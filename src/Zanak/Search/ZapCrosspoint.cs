@@ -74,6 +74,7 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
     public byte ReopenCount;
     internal bool InFlight;
     internal int Revision;
+    internal Move HintMove;
     internal ZapSiblingWork? Work;
 
     // Backward-compatibility property: single RootCandidateIndex maps to the lowest bit in LinkedSpinesMask

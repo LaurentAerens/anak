@@ -559,4 +559,185 @@ public sealed class ZapWorkQueueTests
         int mainLineOffered = queue.EnqueueSubspine(in b0, edge, 1UL, nodePly: 1, spineGap: 0, Color.White, generation: 1);
         Assert.Equal(1, mainLineOffered);
     }
+
+    [Fact]
+    public void WorkQueue_EvictsDeadSubspineEdge_WithoutChargingDiversity_AndRevivesOnLiveTransposition()
+    {
+        var queue = new ZapWorkQueue();
+        var shared = new ZapSharedState();
+        Board b0 = Fen.Parse(Fen.StartPosition);
+        Board b1 = b0;
+        Move m1 = new(Square.E2, Square.E4, MoveType.DoublePawnPush);
+        Assert.True(b1.MakeMove(m1, out BoardState s1));
+        Move m2 = new(Square.E7, Square.E5, MoveType.DoublePawnPush);
+        shared.Reset([m1]);
+        shared.UpdateCandidateBaseline(0, 50);
+        uint gen = shared.NextGeneration();
+
+        var deadEdge = new ZapSpineTree.Edge
+        {
+            Live = true,
+            IsBest = true,
+            Steps =
+            [
+                new ZapTrajectoryStep(s1, b0.ZobristKey, m1, Color.White, 0, 0, 0),
+                new ZapTrajectoryStep(default, b1.ZobristKey, m2, Color.Black, 0, 0, 0)
+            ]
+        };
+        Assert.Equal(1, queue.EnqueueSubspine(in b0, deadEdge, 1UL, nodePly: 1, spineGap: 0, Color.White, gen));
+
+        // Edge becomes dead before pickup: queue must evict it cleanly without dequeueing it.
+        deadEdge.Live = false;
+        Assert.False(queue.TryDequeue(out _, shared, gen));
+        Assert.Equal(0, queue.DequeuedCount);
+        Assert.Equal(1, queue.EvictedStaleCount);
+        Assert.True(queue.IsEmpty);
+
+        // Live transposition at the same (ZobristKey, Ply) must revive the entry.
+        var liveEdge = new ZapSpineTree.Edge
+        {
+            Live = true,
+            IsBest = true,
+            Steps = deadEdge.Steps
+        };
+        Assert.Equal(1, queue.EnqueueSubspine(in b0, liveEdge, 1UL, nodePly: 1, spineGap: 0, Color.White, gen));
+        Assert.True(queue.TryDequeue(out ZapCrosspoint revived, shared, gen));
+        Assert.Same(liveEdge, revived.TreeEdge);
+    }
+
+    [Fact]
+    public void WorkQueue_DualRoleHeaps_PrioritizeLeaderRefutation_AndContenderPromotion()
+    {
+        var queue = new ZapWorkQueue();
+        var shared = new ZapSharedState();
+        Board b0 = Fen.Parse(Fen.StartPosition);
+        Board b1 = b0;
+        Assert.True(b1.MakeMove(new Move(Square.E2, Square.E4, MoveType.DoublePawnPush), out _));
+        Board b2 = b0;
+        Assert.True(b2.MakeMove(new Move(Square.D2, Square.D4, MoveType.DoublePawnPush), out _));
+        Board b3 = b0;
+        Assert.True(b3.MakeMove(new Move(Square.C2, Square.C4, MoveType.DoublePawnPush), out _));
+
+        shared.Reset([
+            new Move(Square.E2, Square.E4, MoveType.DoublePawnPush),
+            new Move(Square.D2, Square.D4, MoveType.DoublePawnPush)
+        ]);
+        // Root 0 is Leader (+200), Root 1 is trailing Contender (+120, deficit = 80 within HardAspirationMarginCp).
+        shared.UpdateCandidateBaseline(0, 200);
+        shared.UpdateCandidateBaseline(1, 120);
+        uint gen = shared.NextGeneration();
+
+        // On Leader (root 0): Promotion has slightly higher static shock (110) than Refutation (100),
+        // yet dual-role heaps allow Leader Refutation (+40 boost) to surface ahead of Leader Promotion.
+        queue.Enqueue(new ZapCrosspoint(b0, 0, ply: 2, baselineScore: 200, shockMagnitude: 110,
+            CrosspointKind.Opportunity, 4, Move.Null, generation: gen, role: ZapAgentRole.Promotion));
+        queue.Enqueue(new ZapCrosspoint(b1, 0, ply: 2, baselineScore: 200, shockMagnitude: 100,
+            CrosspointKind.AdversarialRefutation, 4, Move.Null, generation: gen, role: ZapAgentRole.Refutation));
+
+        // On Contender (root 1): Refutation has slightly higher static shock (110) than Promotion (100),
+        // yet dual-role heaps allow Contender Promotion (+25 boost) to surface ahead of Contender Refutation.
+        queue.Enqueue(new ZapCrosspoint(b2, 1, ply: 2, baselineScore: 120, shockMagnitude: 110,
+            CrosspointKind.AdversarialRefutation, 4, Move.Null, generation: gen, role: ZapAgentRole.Refutation));
+        queue.Enqueue(new ZapCrosspoint(b3, 1, ply: 2, baselineScore: 120, shockMagnitude: 100,
+            CrosspointKind.Opportunity, 4, Move.Null, generation: gen, role: ZapAgentRole.Promotion));
+
+        Assert.True(queue.TryDequeue(out var first, shared, gen));
+        Assert.Equal(0, first.RootCandidateIndex);
+        Assert.Equal(ZapAgentRole.Refutation, first.Role);
+
+        Assert.True(queue.TryDequeue(out var second, shared, gen));
+        Assert.Equal(1, second.RootCandidateIndex);
+        Assert.Equal(ZapAgentRole.Promotion, second.Role);
+    }
+
+    [Fact]
+    public void WorkQueue_LazyDemotesOffLineSubspine_SoOnLineWorkSurfacesFirst()
+    {
+        var queue = new ZapWorkQueue();
+        var shared = new ZapSharedState();
+        Board b0 = Fen.Parse(Fen.StartPosition);
+        Board b1 = b0;
+        Move m1 = new(Square.E2, Square.E4, MoveType.DoublePawnPush);
+        Assert.True(b1.MakeMove(m1, out BoardState s1));
+        Board b2 = b0;
+        Move m2 = new(Square.D2, Square.D4, MoveType.DoublePawnPush);
+        Assert.True(b2.MakeMove(m2, out BoardState s2));
+
+        shared.Reset([m1]);
+        shared.UpdateCandidateBaseline(0, 50);
+        uint gen = shared.NextGeneration();
+
+        // Edge A starts on-line with high shock, then loses IsBest with Gap=400.
+        var edgeA = new ZapSpineTree.Edge
+        {
+            Live = true,
+            IsBest = true,
+            Gap = 0,
+            Steps =
+            [
+                new ZapTrajectoryStep(s1, b0.ZobristKey, m1, Color.White, 0, 0, 0),
+                new ZapTrajectoryStep(default, b1.ZobristKey, new Move(Square.E7, Square.E5, MoveType.DoublePawnPush), Color.Black, 0, 0, 0)
+            ]
+        };
+        // Edge B stays on-line with slightly lower shock.
+        var edgeB = new ZapSpineTree.Edge
+        {
+            Live = true,
+            IsBest = true,
+            Gap = 0,
+            Steps =
+            [
+                new ZapTrajectoryStep(s2, b0.ZobristKey, m2, Color.White, 0, 0, 0),
+                new ZapTrajectoryStep(default, b2.ZobristKey, new Move(Square.D7, Square.D5, MoveType.DoublePawnPush), Color.Black, 0, 0, 0)
+            ]
+        };
+
+        queue.Enqueue(new ZapCrosspoint(b1.ZobristKey, 100, edgeA, 1, 1UL, ply: 3, baselineScore: 50, parentEval: 0,
+            shockMagnitude: 200, spineGap: 0, remainingHorizon: 4, Move.Null, gen, ZapAgentRole.Refutation));
+        queue.Enqueue(new ZapCrosspoint(b2.ZobristKey, 100, edgeB, 1, 1UL, ply: 3, baselineScore: 50, parentEval: 0,
+            shockMagnitude: 150, spineGap: 0, remainingHorizon: 4, Move.Null, gen, ZapAgentRole.Refutation));
+
+        // Demote edgeA off-line after enqueueing.
+        edgeA.IsBest = false;
+        edgeA.Gap = 400;
+
+        Assert.True(queue.TryDequeue(out var first, shared, gen));
+        Assert.Same(edgeB, first.TreeEdge);
+        Assert.True(queue.TryDequeue(out var second, shared, gen));
+        Assert.Same(edgeA, second.TreeEdge);
+        Assert.Equal(400, second.SpineGap);
+    }
+
+    [Fact]
+    public void WorkQueue_LazyDemotion_ClampsMateScaleGap_WithoutLooping()
+    {
+        var queue = new ZapWorkQueue();
+        var shared = new ZapSharedState();
+        Board b0 = Fen.Parse(Fen.StartPosition);
+        Board b1 = b0;
+        Move m1 = new(Square.E2, Square.E4, MoveType.DoublePawnPush);
+        Assert.True(b1.MakeMove(m1, out BoardState s1));
+
+        shared.Reset([m1]);
+        shared.UpdateCandidateBaseline(0, 30000);
+        uint gen = shared.NextGeneration();
+
+        var mateGapEdge = new ZapSpineTree.Edge
+        {
+            Live = true,
+            IsBest = false,
+            Gap = 60000, // Exceeds short.MaxValue (mate vs mated)
+            Steps =
+            [
+                new ZapTrajectoryStep(s1, b0.ZobristKey, m1, Color.White, 0, 0, 0),
+                new ZapTrajectoryStep(default, b1.ZobristKey, new Move(Square.E7, Square.E5, MoveType.DoublePawnPush), Color.Black, 0, 0, 0)
+            ]
+        };
+
+        queue.Enqueue(new ZapCrosspoint(b1.ZobristKey, 100, mateGapEdge, 1, 1UL, ply: 3, baselineScore: 0, parentEval: 0,
+            shockMagnitude: 100, spineGap: 0, remainingHorizon: 4, Move.Null, gen, ZapAgentRole.Refutation));
+
+        Assert.True(queue.TryDequeue(out var picked, shared, gen));
+        Assert.Equal(short.MaxValue, picked.SpineGap);
+    }
 }

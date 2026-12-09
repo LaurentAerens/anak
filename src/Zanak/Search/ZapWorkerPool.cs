@@ -315,6 +315,7 @@ public sealed class ZapWorkerPool : IDisposable
             Span<int> candScores = stackalloc int[legalMoves.Count];
             int candCount = 0;
             Move hint = _tt != null && _tt.TryGet(zobrist, out var entry) ? entry.BestMove : Move.Null;
+            if (hint.IsNull && !cp.HintMove.IsNull) hint = cp.HintMove;
             int killer0 = (uint)cp.Ply < (uint)_killer0.Length ? Volatile.Read(ref _killer0[cp.Ply]) : 0;
             int killer1 = (uint)cp.Ply < (uint)_killer1.Length ? Volatile.Read(ref _killer1[cp.Ply]) : 0;
             int sideIdx = (int)board.SideToMove;

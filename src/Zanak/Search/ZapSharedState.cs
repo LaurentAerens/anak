@@ -98,6 +98,26 @@ public sealed class ZapSharedState
         }
     }
 
+    internal void SnapshotRootScores(Span<int> scores, out int count, out int leaderIdx, out int leaderScore, out int secondBestScore)
+    {
+        lock (_syncLock)
+        {
+            count = Math.Min(_candidates.Length, scores.Length);
+            leaderIdx = _bestCandidateIndex;
+            leaderScore = (uint)leaderIdx < (uint)_candidates.Length ? _candidates[leaderIdx].Score : 0;
+            secondBestScore = int.MinValue;
+            for (int i = 0; i < count; i++)
+            {
+                int s = _candidates[i].Score;
+                scores[i] = s;
+                if (i != leaderIdx && !_candidates[i].IsDeadStem && s > secondBestScore)
+                {
+                    secondBestScore = s;
+                }
+            }
+        }
+    }
+
     public uint NextGeneration()
     {
         return Interlocked.Increment(ref _generation);
