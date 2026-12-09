@@ -831,6 +831,21 @@ public sealed class ZapSearchTests
         Assert.True(start.IsLegal(LegalMove(in start, moveUci)));
     }
 
+    [Fact]
+    public void Uci_GoNodes_RefusesWithInfoStringAndNullBestMove()
+    {
+        using var output = new SignalStringWriter();
+        using var uci = new UciHandler(new StringReader(""), output);
+
+        uci.HandleCommand("uci");
+        uci.HandleCommand("position startpos");
+        uci.HandleCommand("go nodes 50000");
+
+        string[] lines = output.Snapshot();
+        Assert.Contains(lines, l => l.StartsWith("info string error:", StringComparison.Ordinal) && l.Contains("go nodes", StringComparison.Ordinal));
+        Assert.Contains("bestmove 0000", lines);
+    }
+
     private sealed class SignalStringWriter : TextWriter
     {
         private readonly object _lock = new();

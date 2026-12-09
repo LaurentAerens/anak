@@ -443,6 +443,7 @@ public sealed class UciHandler : IDisposable
 
             int wtime = 0, btime = 0, winc = 0, binc = 0, movestogo = 0, movetime = 0, depth = 0;
             bool infinite = false;
+            bool hasNodes = false;
 
             string[] tokens = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < tokens.Length; i++)
@@ -455,7 +456,15 @@ public sealed class UciHandler : IDisposable
                 else if (tok == "movestogo" && i + 1 < tokens.Length) int.TryParse(tokens[++i], out movestogo);
                 else if (tok == "movetime" && i + 1 < tokens.Length) int.TryParse(tokens[++i], out movetime);
                 else if (tok == "depth" && i + 1 < tokens.Length) int.TryParse(tokens[++i], out depth);
+                else if (tok == "nodes") { hasNodes = true; if (i + 1 < tokens.Length) i++; }
                 else if (tok == "infinite") infinite = true;
+            }
+
+            if (hasNodes)
+            {
+                SendLine("info string error: 'go nodes' is not supported by Zanak (ZAP uses time/depth budgets, not node limits)");
+                SendLine("bestmove 0000");
+                return;
             }
 
             int myTime = _board.SideToMove == Color.White ? wtime : btime;
