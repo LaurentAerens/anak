@@ -6,9 +6,9 @@ namespace Zanak.Search;
 
 /// <summary>
 /// Stateless, zero-allocation greedy policy move selector.
-/// Evaluates a strict 25-step bitboard priority spine without allocating or running general move generation
-/// except in check evasion (Step 1) and final legal fallback (Step 25).
-/// Equal capture trades are intentionally omitted from Steps 1–24 of this optimistic first spine.
+/// Evaluates a strict 32-step bitboard priority spine without allocating or running general move generation
+/// except in check evasion (Step 1) and final legal fallback (Step 32).
+/// Non-recapture equal capture trades are omitted outside the simplifying trade step (Step 28).
 /// </summary>
 public sealed class ZapPolicy
 {
@@ -30,7 +30,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Selects a single greedy move using the 25-step stateless bitboard spine without a prior move hint.
+    /// Selects a single greedy move using the 32-step stateless bitboard spine without a prior move hint.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetQuickMove(in Board board, int ply, out Move move)
@@ -45,7 +45,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Selects a single greedy move using the 25-step stateless bitboard spine without mutating the caller's board.
+    /// Selects a single greedy move using the 32-step stateless bitboard spine without mutating the caller's board.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetQuickMove(in Board board, int ply, Move lastMove, out Move move)
@@ -55,32 +55,39 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Selects a single greedy move using the 25-step stateless bitboard spine:
+    /// Selects a single greedy move using the 32-step stateless bitboard spine:
     ///  1) Check evasion
     ///  2) Free queen capture
     ///  3) Queen evasion
     ///  4) Safe queen promotion
-    ///  5) PxQ (not free)
-    ///  6) NxQ (not free)
-    ///  7) BxQ (not free)
-    ///  8) Free rook capture
-    ///  9) Rook evasion
-    /// 10) RxQ (not free)
-    /// 11) PxR (not free)
-    /// 12) Free bishop capture
-    /// 13) Bishop evasion
-    /// 14) Free knight capture
-    /// 15) Knight evasion
-    /// 16) PxB (not free)
-    /// 17) PxN (not free)
-    /// 18) NxR (not free)
-    /// 19) BxR (not free)
-    /// 20) Free pawn capture
-    /// 21) Pawn evasion
-    /// 22) Safe check
-    /// 23) NxB (not free)
-    /// 24) Safe pawn push (closest to promotion rank first)
-    /// 25) Safe legal fallback (else legal[0])
+    ///  5) Immediate LVA recapture of a Queen
+    ///  6) PxQ (not free)
+    ///  7) NxQ (not free)
+    ///  8) BxQ (not free)
+    ///  9) Free rook capture
+    /// 10) Rook evasion
+    /// 11) Immediate LVA recapture of a Rook
+    /// 12) RxQ (not free)
+    /// 13) PxR (not free)
+    /// 14) Free bishop capture
+    /// 15) Bishop evasion
+    /// 16) Free knight capture
+    /// 17) Knight evasion
+    /// 18) Immediate LVA recapture of a Minor piece
+    /// 19) PxB (not free)
+    /// 20) PxN (not free)
+    /// 21) NxR (not free)
+    /// 22) BxR (not free)
+    /// 23) Free pawn capture
+    /// 24) Immediate LVA recapture of a Pawn
+    /// 25) Pawn evasion
+    /// 26) Safe check
+    /// 27) NxB (not free)
+    /// 28) Simplifying equal trade (ahead >= +200 cp)
+    /// 29) Safe pawn push (ranks 6-7 first, then safe passed pawns)
+    /// 30) Phase-aware quiet rules (castling, minor dev, central pawn push, or endgame king)
+    /// 31) Safe pawn fork
+    /// 32) Safe legal fallback (O(1) scored)
     /// Mutates <paramref name="board"/> temporarily via MakeMove/UnmakeMove and always restores it before returning.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -114,83 +121,84 @@ public sealed class ZapPolicy
         // 4) Safe queen promotion
         if (TryGetSafeQueenPromotion(ref board, out move)) return true;
 
-        // 4.5) Immediate LVA recapture of a Queen when the opponent just captured on lastMove.To (SEE >= 0)
+        // 5) Immediate LVA recapture of a Queen when the opponent just captured on lastMove.To (SEE >= 0)
         if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyQueens, out move)) return true;
 
-        // 5) Take queen (not free) with pawn
+        // 6) Take queen (not free) with pawn
         if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Pawn, lastMove, out move)) return true;
 
-        // 6) Take queen (not free) with knight
+        // 7) Take queen (not free) with knight
         if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Knight, lastMove, out move)) return true;
 
-        // 7) Take queen (not free) with bishop
+        // 8) Take queen (not free) with bishop
         if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Bishop, lastMove, out move)) return true;
 
-        // 8) Take free rook
+        // 9) Take free rook
         if (TryGetFreeCapture(ref board, enemyRooks, 500, lastMove, out move)) return true;
 
-        // 9) Rook evasion
+        // 10) Rook evasion
         if (TryEvadeThreatenedPieces(ref board, board.Rooks & ourPieces, PieceType.Rook, 500, out move)) return true;
 
-        // 9.5) Immediate LVA recapture of a Rook
+        // 11) Immediate LVA recapture of a Rook
         if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyRooks, out move)) return true;
 
-        // 10) Take queen (not free) with rook
+        // 12) Take queen (not free) with rook
         if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Rook, lastMove, out move)) return true;
 
-        // 11) Take rook (not free) with pawn
+        // 13) Take rook (not free) with pawn
         if (TryGetWinningCaptureByAttacker(ref board, enemyRooks, PieceType.Pawn, lastMove, out move)) return true;
 
-        // 12) Take free bishop
+        // 14) Take free bishop
         if (TryGetFreeCapture(ref board, enemyBishops, 330, lastMove, out move)) return true;
 
-        // 13) Bishop evasion
+        // 15) Bishop evasion
         if (TryEvadeThreatenedPieces(ref board, board.Bishops & ourPieces, PieceType.Bishop, 330, out move)) return true;
 
-        // 14) Take free knight
+        // 16) Take free knight
         if (TryGetFreeCapture(ref board, enemyKnights, 320, lastMove, out move)) return true;
 
-        // 15) Knight evasion
+        // 17) Knight evasion
         if (TryEvadeThreatenedPieces(ref board, board.Knights & ourPieces, PieceType.Knight, 320, out move)) return true;
 
-        // 15.5) Immediate LVA recapture of a Minor piece
+        // 18) Immediate LVA recapture of a Minor piece
         if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyBishops | enemyKnights, out move)) return true;
 
-        // 16) Take bishop (not free) with pawn
+        // 19) Take bishop (not free) with pawn
         if (TryGetWinningCaptureByAttacker(ref board, enemyBishops, PieceType.Pawn, lastMove, out move)) return true;
 
-        // 17) Take knight (not free) with pawn
+        // 20) Take knight (not free) with pawn
         if (TryGetWinningCaptureByAttacker(ref board, enemyKnights, PieceType.Pawn, lastMove, out move)) return true;
 
-        // 18) Take rook (not free) with knight
+        // 21) Take rook (not free) with knight
         if (TryGetWinningCaptureByAttacker(ref board, enemyRooks, PieceType.Knight, lastMove, out move)) return true;
 
-        // 19) Take rook (not free) with bishop
+        // 22) Take rook (not free) with bishop
         if (TryGetWinningCaptureByAttacker(ref board, enemyRooks, PieceType.Bishop, lastMove, out move)) return true;
 
-        // 20) Take free pawn
+        // 23) Take free pawn
         if (TryGetFreePawnCapture(ref board, enemyPawns, lastMove, out move)) return true;
 
-        // 20.5) Immediate LVA recapture of a Pawn
+        // 24) Immediate LVA recapture of a Pawn
         if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyPawns, out move)) return true;
 
-        // 21) Pawn evasion
+        // 25) Pawn evasion
         if (TryEvadeThreatenedPawns(ref board, board.Pawns & ourPieces, out move)) return true;
 
-        // 22) Safe check
-        if (TryGetSafeCheck(ref board, out move)) return true;
+        // 26) Safe check (skip in winning queenless endgames so we push passed pawns / trade rooks instead)
+        bool isEndgame = board.Queens == 0;
+        if (!(isEndgame && GetMaterialAdvantageCp(in board) >= 150) &&
+            TryGetSafeCheck(ref board, out move)) return true;
 
-        // 23) Take bishop (not free) with knight
+        // 27) Take bishop (not free) with knight
         if (TryGetWinningCaptureByAttacker(ref board, enemyBishops, PieceType.Knight, lastMove, out move)) return true;
 
-        // 23.5) Simplifying equal trade (Queen/Rook/Minor) when materially ahead (>= +200 cp)
+        // 28) Simplifying equal trade (Queen/Rook/Minor) when materially ahead (>= +200 cp)
         if (TryGetSimplifyingTrade(ref board, out move)) return true;
 
-        // 24) Safe pawn push (ranks 6-7 first, then safe passed pawns)
-        bool isEndgame = board.Queens == 0;
+        // 29) Safe pawn push (ranks 6-7 first, then safe passed pawns)
         if (TryGetSafePawnPush(ref board, isEndgame, out move)) return true;
 
-        // 24.5) Phase-aware bitboard quiet rules (zero move-gen)
+        // 30) Phase-aware bitboard quiet rules (zero move-gen)
         if (!isEndgame)
         {
             if (TryGetSafeCastling(ref board, out move)) return true;
@@ -202,14 +210,14 @@ public sealed class ZapPolicy
             if (TryGetSafeEndgameKingMove(ref board, out move)) return true;
         }
 
-        // 24.8) Safe pawn fork (pure bitboard; avoids Step 25 move-gen when a fork exists)
+        // 31) Safe pawn fork (pure bitboard; avoids Step 32 move-gen when a fork exists)
         if (TryGetSafePawnFork(ref board, ourPieces, theirPieces, out move)) return true;
 
-        // 25) Fallback
+        // 32) Fallback
         return TryGetFallbackMove(ref board, isEndgame, out move);
     }
 
-    #region 25-Step Spine Helpers
+    #region 32-Step Spine Helpers
 
     /// <summary>
     /// Step 1: Resolves check, preferring winning/free captures, then non-losing quiet evasions
@@ -334,7 +342,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Steps 2, 8, 12, 14: Captures an effectively undefended enemy piece of the given type
+    /// Steps 2, 9, 14, 16: Captures an effectively undefended enemy piece of the given type
     /// using the least valuable friendly attacker (LVA), avoiding mate-in-1 and higher-piece exposure.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -373,7 +381,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 20: Captures a free enemy pawn (including en passant when free) using LVA order.
+    /// Step 23: Captures a free enemy pawn (including en passant when free) using LVA order.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryGetFreePawnCapture(ref Board board, ulong enemyPawns, Move lastMove, out Move move)
@@ -527,7 +535,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Steps 5, 6, 7, 10, 11, 16, 17, 18, 19, 23: Captures a higher-value enemy piece using
+    /// Steps 6, 7, 8, 12, 13, 19, 20, 21, 22, 27: Captures a higher-value enemy piece using
     /// a specific friendly attacker type where SEE > 0 (net winning exchange, never equal trades).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -634,7 +642,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Steps 3, 9, 13, 15: Evades friendly Queen, Rook, Bishop, or Knight when undefended under attack
+    /// Steps 3, 10, 15, 17: Evades friendly Queen, Rook, Bishop, or Knight when undefended under attack
     /// or attacked by a strictly cheaper piece.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1120,7 +1128,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 21: Evades, captures with, or safely defends a threatened undefended friendly pawn.
+    /// Step 25: Evades, captures with, or safely defends a threatened undefended friendly pawn.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryEvadeThreatenedPawns(ref Board board, ulong ourPawns, out Move move)
@@ -1264,7 +1272,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 22: Safe checking moves in LVA order (Pawn -> Knight -> Bishop -> Rook -> Queen),
+    /// Step 26: Safe checking moves in LVA order (Pawn -> Knight -> Bishop -> Rook -> Queen),
     /// excluding suicidal checks and equal capture/destination trades.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -1452,7 +1460,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 24: Safe pawn push scanning advanced friendly pawns on ranks 6–7 first,
+    /// Step 29: Safe pawn push scanning advanced friendly pawns on ranks 6–7 first,
     /// then safe passed pawns (ranks 4–5 in middlegame, ranks 2–5 in endgame).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1543,7 +1551,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 24.5a (Opening/Middlegame): Safe castling (kingside first, then queenside). O(1) zero move-gen.
+    /// Step 30a (Opening/Middlegame): Safe castling (kingside first, then queenside). O(1) zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryGetSafeCastling(ref Board board, out Move move)
@@ -1608,7 +1616,7 @@ public sealed class ZapPolicy
     private const ulong CenterDevelopmentMask = 0x00003C3C3C3C0000UL; // c3..f6
 
     /// <summary>
-    /// Step 24.5b (Opening/Middlegame): Develop an undeveloped Knight or Bishop off the home rank
+    /// Step 30b (Opening/Middlegame): Develop an undeveloped Knight or Bishop off the home rank
     /// onto a safe central/active square (c3..f6). Pure bitboard lookup; zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1665,7 +1673,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 24.5c (Opening/Middlegame): Safe central pawn advance (d/e files from home or third rank).
+    /// Step 30c (Opening/Middlegame): Safe central pawn advance (d/e files from home or third rank).
     /// Pure bitboard lookup; zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1732,7 +1740,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 24.5 (Endgame): Activate the King toward the center or nearest pawn when queens are off.
+    /// Step 30 (Endgame): Activate the King toward the center or nearest pawn when queens are off.
     /// Pure bitboard lookup; zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1813,7 +1821,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 24.8: Pure bitboard scan for a safe quiet pawn push that forks >= 2 enemy non-pawn pieces.
+    /// Step 31: Pure bitboard scan for a safe quiet pawn push that forks >= 2 enemy non-pawn pieces.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool TryGetSafePawnFork(ref Board board, ulong ourPieces, ulong theirPieces, out Move move)
@@ -1858,7 +1866,7 @@ public sealed class ZapPolicy
     }
 
     /// <summary>
-    /// Step 25: Legal fallback ordered by O(1) quiet/tactical heuristic score, preferring HasNonLosingDestination without mate/decisive loss.
+    /// Step 32: Legal fallback ordered by O(1) quiet/tactical heuristic score, preferring HasNonLosingDestination without mate/decisive loss.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool TryGetFallbackMove(ref Board board, bool isEndgame, out Move move)

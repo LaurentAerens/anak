@@ -9,8 +9,8 @@ namespace Anak.Tests.Zanak;
 public sealed class ZapProbeTests
 {
     [Theory]
-    [InlineData("8/5k2/8/3PP3/8/8/P7/7K w - - 0 1", "e5e6")]
-    [InlineData("k7/8/8/8/3pp3/7p/2K5/8 b - - 0 1", "d4d3")]
+    [InlineData("8/pp3k2/8/3PP3/8/8/P7/7K w - - 0 1", "e5e6")]
+    [InlineData("k7/8/8/8/3pp3/7p/PPK5/8 b - - 0 1", "d4d3")]
     public void ZapPolicy_PawnCheck_PrecedesUnrelatedPawnPush(string fen, string expectedMove)
     {
         Board board = Fen.Parse(fen);
@@ -548,10 +548,15 @@ public sealed class ZapProbeTests
         Assert.True(policy.TryGetQuickMove(in equalCheckSkipped, 0, out Move mNoEqualCheck));
         Assert.Equal("g6g7", mNoEqualCheck.ToUci());
 
-        // Step 22 (Safe Check) > Step 23 (NxB defended once: +10 > 0)
-        Board step22Over23 = Fen.Parse("3k4/8/6p1/5b2/8/4N3/8/R1K5 w - - 0 1");
+        // Step 26 (Safe Check) > Step 27 (NxB defended once: +10 > 0) when not in a winning queenless endgame
+        Board step22Over23 = Fen.Parse("3k4/7r/6p1/5b2/8/4N3/8/R1K5 w - - 0 1");
         Assert.True(policy.TryGetQuickMove(in step22Over23, 0, out Move m22));
         Assert.Equal("a1a8", m22.ToUci());
+
+        // Winning queenless endgame (>= +150 cp): skips Safe Check in favor of passed pawn push
+        Board winningEndgamePush = Fen.Parse("8/5k2/8/3PP3/8/8/P7/7K w - - 0 1");
+        Assert.True(policy.TryGetQuickMove(in winningEndgamePush, 0, out Move mWinPush));
+        Assert.Equal("d5d6", mWinPush.ToUci());
 
         // Step 23 (NxB defended once) > Step 24 (Safe Pawn Push)
         Board step23Over24 = Fen.Parse("3k4/8/6p1/5b2/8/4N3/6P1/7K w - - 0 1");
