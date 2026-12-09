@@ -87,12 +87,19 @@ public sealed class CorrectionHistory
     /// Gets the blended evaluation correction from pawn, non-pawn (white/black), and continuation correction histories.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetIndexWithSideOffset(int sideOffset, ulong key)
+    {
+        return sideOffset | (int)((key ^ (key >> 16)) & (ulong)TableMask);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetCorrection(in Board board, Piece prev1Piece, Square prev1To)
     {
         Color side = board.SideToMove;
-        int pawnCorr = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, board.PawnKey));
-        int whiteNpCorr = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_whiteNonPawnTable), GetIndex(side, board.WhiteNonPawnKey));
-        int blackNpCorr = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_blackNonPawnTable), GetIndex(side, board.BlackNonPawnKey));
+        int sideOffset = (int)side << 14;
+        int pawnCorr = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndexWithSideOffset(sideOffset, board.PawnKey));
+        int whiteNpCorr = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_whiteNonPawnTable), GetIndexWithSideOffset(sideOffset, board.WhiteNonPawnKey));
+        int blackNpCorr = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_blackNonPawnTable), GetIndexWithSideOffset(sideOffset, board.BlackNonPawnKey));
         int contCorr = (prev1Piece != Piece.None && prev1To != Square.None)
             ? Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To))
             : 0;
@@ -137,10 +144,14 @@ public sealed class CorrectionHistory
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void UpdateEntry(ref short entry, int target, int weight)
+    private static void UpdateEntry(ref short entry, int target, int weight, int div)
     {
         int current = entry;
-        entry = (short)(current + (target - current) * weight / WeightDivisor);
+        int delta = (target - current) * weight;
+        int step = div == SearchHeuristics.TunedCorrHistDivisor
+            ? delta / SearchHeuristics.TunedCorrHistDivisor
+            : delta / div;
+        entry = (short)(current + step);
     }
 
     /// <summary>
@@ -152,15 +163,17 @@ public sealed class CorrectionHistory
         int diff = Math.Clamp(searchScore - rawEval, -MaxCorrection, MaxCorrection);
         int target = diff * ScaleFactor;
         int weight = Math.Min(depth * 32, 512);
+        int div = WeightDivisor;
         Color side = board.SideToMove;
+        int sideOffset = (int)side << 14;
 
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, board.PawnKey)), target, weight);
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_whiteNonPawnTable), GetIndex(side, board.WhiteNonPawnKey)), target, weight);
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_blackNonPawnTable), GetIndex(side, board.BlackNonPawnKey)), target, weight);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndexWithSideOffset(sideOffset, board.PawnKey)), target, weight, div);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_whiteNonPawnTable), GetIndexWithSideOffset(sideOffset, board.WhiteNonPawnKey)), target, weight, div);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_blackNonPawnTable), GetIndexWithSideOffset(sideOffset, board.BlackNonPawnKey)), target, weight, div);
 
         if (prev1Piece != Piece.None && prev1To != Square.None)
         {
-            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To)), target, weight);
+            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To)), target, weight, div);
         }
     }
 
@@ -176,9 +189,7 @@ public sealed class CorrectionHistory
         int weight = Math.Min(depth * 32, 512);
 
         int index = GetIndex(side, pawnKey);
-        ref short entry = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), index);
-        int current = entry;
-        entry = (short)(current + (target - current) * weight / WeightDivisor);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), index), target, weight, WeightDivisor);
     }
 
     /// <summary>

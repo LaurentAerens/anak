@@ -55,8 +55,8 @@ public struct Board : IEquatable<Board>
     ];
 
     // Piece mailbox (kept in hot cachelines alongside bitboards)
-    private Mailbox _mailbox;
     private int _gamePly;
+    private Mailbox _mailbox;
 
     // Repetition history (cold 8KB buffer placed at end of struct)
     private RepetitionTable _history;
@@ -198,13 +198,11 @@ public struct Board : IEquatable<Board>
         switch (movedType)
         {
             case PieceType.Pawn:
-                ulong pawnAttacks = us == Color.White
-                    ? Bitboard.BlackPawnAttacks[k]
-                    : Bitboard.WhitePawnAttacks[k];
+                ulong pawnAttacks = Bitboard.GetPawnAttacks(k, them);
                 if ((pawnAttacks & toBit) != 0) return true;
                 break;
             case PieceType.Knight:
-                if ((Bitboard.KnightAttacks[k] & toBit) != 0) return true;
+                if ((Bitboard.GetKnightAttacks(k) & toBit) != 0) return true;
                 break;
             case PieceType.Bishop:
                 if ((Bitboard.GetBishopRays(kSq) & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
@@ -218,7 +216,7 @@ public struct Board : IEquatable<Board>
         }
 
         // 2. Discovered check from our remaining sliders
-        ulong usPieces = (us == Color.White ? White : Black) & ~fromBit;
+        ulong usPieces = Unsafe.Add(ref Unsafe.AsRef(in White), (int)us) & ~fromBit;
         ulong diagSliders = usPieces & (Bishops | Queens) & Bitboard.GetBishopRays(kSq);
         if (diagSliders != 0 && (MagicBitboards.GetBishopAttacks(kSq, occ) & diagSliders) != 0)
         {
@@ -250,6 +248,17 @@ public struct Board : IEquatable<Board>
         Unsafe.Add(ref White, (int)color) &= ~bit;
         Unsafe.Add(ref Pawns, (int)type - 1) &= ~bit;
         Unsafe.Add(ref Unsafe.As<Mailbox, byte>(ref _mailbox), (int)(byte)sq) = 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void MovePiece(Square from, Square to, Color color, PieceType type, Piece piece)
+    {
+        ulong mask = (1UL << (byte)from) | (1UL << (byte)to);
+        Unsafe.Add(ref White, (int)color) ^= mask;
+        Unsafe.Add(ref Pawns, (int)type - 1) ^= mask;
+        ref byte mb = ref Unsafe.As<Mailbox, byte>(ref _mailbox);
+        Unsafe.Add(ref mb, (int)(byte)to) = (byte)piece;
+        Unsafe.Add(ref mb, (int)(byte)from) = 0;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -290,10 +299,11 @@ public struct Board : IEquatable<Board>
         }
         else
         {
-            capturedPiece = GetPieceAt(to);
+            capturedPiece = (Piece)Unsafe.Add(ref Unsafe.As<Mailbox, byte>(ref _mailbox), (int)(byte)to);
         }
 
-        state = new BoardState(Castling, EpSquare, HalfmoveClock, capturedPiece, ZobristKey, PawnKey, WhiteNonPawnKey, BlackNonPawnKey);
+        ulong zobristKey = ZobristKey;
+        state = new BoardState(Castling, EpSquare, HalfmoveClock, capturedPiece, zobristKey, PawnKey, WhiteNonPawnKey, BlackNonPawnKey);
 
         // 1. Remove captured piece if any
         if (capturedPiece != Piece.None)
@@ -301,18 +311,14 @@ public struct Board : IEquatable<Board>
             PieceType capType = capturedPiece.Type();
             RemovePiece(capSq, them, capType);
             ulong capZobrist = Zobrist.PieceSquare[(int)capturedPiece, (int)capSq];
-            ZobristKey ^= capZobrist;
+            zobristKey ^= capZobrist;
             if (capType == PieceType.Pawn)
             {
                 PawnKey ^= capZobrist;
             }
-            else if (them == Color.White)
-            {
-                WhiteNonPawnKey ^= capZobrist;
-            }
             else
             {
-                BlackNonPawnKey ^= capZobrist;
+                Unsafe.Add(ref WhiteNonPawnKey, (int)them) ^= capZobrist;
             }
         }
 
@@ -321,33 +327,28 @@ public struct Board : IEquatable<Board>
         {
             RemovePiece(from, us, PieceType.Pawn);
             ulong fromZobrist = Zobrist.PieceSquare[(int)movedPiece, (int)from];
-            ZobristKey ^= fromZobrist;
+            zobristKey ^= fromZobrist;
             PawnKey ^= fromZobrist;
 
             PieceType promoType = move.PromotionPieceType;
             AddPiece(to, us, promoType);
             Piece promoPiece = PieceExtensions.Create(us, promoType);
             ulong promoZobrist = Zobrist.PieceSquare[(int)promoPiece, (int)to];
-            ZobristKey ^= promoZobrist;
-            if (us == Color.White) WhiteNonPawnKey ^= promoZobrist;
-            else BlackNonPawnKey ^= promoZobrist;
+            zobristKey ^= promoZobrist;
+            Unsafe.Add(ref WhiteNonPawnKey, (int)us) ^= promoZobrist;
         }
         else
         {
-            MovePiece(from, to, us, movedType);
+            MovePiece(from, to, us, movedType, movedPiece);
             ulong moveZobrist = Zobrist.PieceSquare[(int)movedPiece, (int)from] ^ Zobrist.PieceSquare[(int)movedPiece, (int)to];
-            ZobristKey ^= moveZobrist;
+            zobristKey ^= moveZobrist;
             if (movedType == PieceType.Pawn)
             {
                 PawnKey ^= moveZobrist;
             }
-            else if (us == Color.White)
-            {
-                WhiteNonPawnKey ^= moveZobrist;
-            }
             else
             {
-                BlackNonPawnKey ^= moveZobrist;
+                Unsafe.Add(ref WhiteNonPawnKey, (int)us) ^= moveZobrist;
             }
         }
 
@@ -359,20 +360,20 @@ public struct Board : IEquatable<Board>
             Square rFrom = (Square)(rankBase + (kingCastle ? 7 : 0));
             Square rTo = (Square)(rankBase + (kingCastle ? 5 : 3));
             Piece rookPiece = us == Color.White ? Piece.WhiteRook : Piece.BlackRook;
-            MovePiece(rFrom, rTo, us, PieceType.Rook);
+            MovePiece(rFrom, rTo, us, PieceType.Rook, rookPiece);
             ulong rookZobrist = Zobrist.PieceSquare[(int)rookPiece, (int)rFrom] ^ Zobrist.PieceSquare[(int)rookPiece, (int)rTo];
-            ZobristKey ^= rookZobrist;
-            if (us == Color.White) WhiteNonPawnKey ^= rookZobrist;
-            else BlackNonPawnKey ^= rookZobrist;
+            zobristKey ^= rookZobrist;
+            Unsafe.Add(ref WhiteNonPawnKey, (int)us) ^= rookZobrist;
         }
 
         // 4. Update castling rights branchlessly via 64-square mask table
         if (Castling != CastlingRights.None)
         {
-            CastlingRights newCastling = Castling & (CastlingRights)(CastlingMask[(int)from] & CastlingMask[(int)to]);
+            ref byte castlingMaskRef = ref MemoryMarshal.GetReference(CastlingMask);
+            CastlingRights newCastling = Castling & (CastlingRights)(Unsafe.Add(ref castlingMaskRef, (int)(byte)from) & Unsafe.Add(ref castlingMaskRef, (int)(byte)to));
             if (newCastling != Castling)
             {
-                ZobristKey ^= Zobrist.Castling[(int)Castling] ^ Zobrist.Castling[(int)newCastling];
+                zobristKey ^= Zobrist.GetCastling(Castling) ^ Zobrist.GetCastling(newCastling);
                 Castling = newCastling;
             }
         }
@@ -380,23 +381,23 @@ public struct Board : IEquatable<Board>
         // 5. Update en passant square
         if (EpSquare != Square.None)
         {
-            ZobristKey ^= Zobrist.EpFile[(int)EpSquare & 7];
+            zobristKey ^= Zobrist.GetEpFile((int)EpSquare & 7);
             EpSquare = Square.None;
         }
 
-        ulong epKey = 0UL;
-        bool epCanBeCaptured = false;
+        ulong historyEpStrip = 0UL;
         if (type == MoveType.DoublePawnPush)
         {
             Square epSq = (Square)((int)from ^ 24);
             EpSquare = epSq;
-            epKey = Zobrist.EpFile[(int)from & 7];
-            ZobristKey ^= epKey;
+            ulong epKey = Zobrist.GetEpFile((int)from & 7);
+            zobristKey ^= epKey;
 
-            ulong epAttackers = (us == Color.White
-                ? Bitboard.WhitePawnAttacks[(int)epSq]
-                : Bitboard.BlackPawnAttacks[(int)epSq]) & Pawns & (them == Color.White ? White : Black);
-            epCanBeCaptured = epAttackers != 0;
+            ulong epAttackers = Bitboard.GetPawnAttacks((int)epSq, us) & Pawns & Unsafe.Add(ref White, (int)them);
+            if (epAttackers == 0)
+            {
+                historyEpStrip = epKey;
+            }
         }
 
         // 6. Update clocks
@@ -409,21 +410,17 @@ public struct Board : IEquatable<Board>
             HalfmoveClock++;
         }
 
-        if (us == Color.Black)
-        {
-            FullmoveNumber++;
-        }
+        FullmoveNumber += (ushort)us;
 
         // 7. Update side to move
         SideToMove = them;
-        ZobristKey ^= Zobrist.BlackToMove;
+        zobristKey ^= Zobrist.BlackToMove;
+        ZobristKey = zobristKey;
 
         // 8. Update history (strip EpFile from repetition history if no enemy pawn can capture en passant)
-        if (_gamePly < 1024)
+        if ((uint)_gamePly < 1024u)
         {
-            _history[_gamePly] = (type == MoveType.DoublePawnPush && !epCanBeCaptured)
-                ? (ZobristKey ^ epKey)
-                : ZobristKey;
+            Unsafe.Add(ref Unsafe.As<RepetitionTable, ulong>(ref _history), _gamePly) = zobristKey ^ historyEpStrip;
         }
         _gamePly++;
 
@@ -498,29 +495,33 @@ public struct Board : IEquatable<Board>
         BlackNonPawnKey = state.BlackNonPawnKey;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MakeNullMove(out BoardState state)
     {
-        state = new BoardState(Castling, EpSquare, HalfmoveClock, Piece.None, ZobristKey, PawnKey, WhiteNonPawnKey, BlackNonPawnKey);
+        ulong zobristKey = ZobristKey;
+        state = new BoardState(Castling, EpSquare, HalfmoveClock, Piece.None, zobristKey, PawnKey, WhiteNonPawnKey, BlackNonPawnKey);
 
         if (EpSquare != Square.None)
         {
-            ZobristKey ^= Zobrist.EpFile[(int)EpSquare & 7];
+            zobristKey ^= Zobrist.GetEpFile((int)EpSquare & 7);
             EpSquare = Square.None;
         }
 
         SideToMove = SideToMove.Opponent();
-        ZobristKey ^= Zobrist.BlackToMove;
+        zobristKey ^= Zobrist.BlackToMove;
+        ZobristKey = zobristKey;
         HalfmoveClock++;
 
-        if (_gamePly < 1024)
+        if ((uint)_gamePly < 1024u)
         {
-            _history[_gamePly] = ZobristKey;
+            Unsafe.Add(ref Unsafe.As<RepetitionTable, ulong>(ref _history), _gamePly) = zobristKey;
         }
         _gamePly++;
 
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void UnmakeNullMove(in BoardState state)
     {
         if (_gamePly > 0)
@@ -549,9 +550,11 @@ public struct Board : IEquatable<Board>
         {
             firstCheck -= ((firstCheck - 1023 + 1) & ~1);
         }
+        ulong key = ZobristKey;
+        ref ulong hist = ref Unsafe.As<RepetitionTable, ulong>(ref Unsafe.AsRef(in _history));
         for (int i = firstCheck; i >= start; i -= 2)
         {
-            if (_history[i] == ZobristKey)
+            if (Unsafe.Add(ref hist, i) == key)
             {
                 count++;
             }
@@ -594,9 +597,11 @@ public struct Board : IEquatable<Board>
             firstCheck -= ((firstCheck - 1023 + 1) & ~1);
         }
 
+        ulong key = ZobristKey;
+        ref ulong hist = ref Unsafe.As<RepetitionTable, ulong>(ref Unsafe.AsRef(in _history));
         for (int i = firstCheck; i >= start; i -= 2)
         {
-            if (_history[i] == ZobristKey)
+            if (Unsafe.Add(ref hist, i) == key)
             {
                 if (i >= rootIndex)
                 {
@@ -618,27 +623,21 @@ public struct Board : IEquatable<Board>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool IsFiftyMoveRule() => HalfmoveClock >= 100;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool HasInsufficientMaterial()
     {
         if ((Pawns | Rooks | Queens) != 0) return false;
 
-        int whiteKnights = Bitboard.PopCount(Knights & White);
-        int whiteBishops = Bitboard.PopCount(Bishops & White);
-        int blackKnights = Bitboard.PopCount(Knights & Black);
-        int blackBishops = Bitboard.PopCount(Bishops & Black);
+        ulong minors = Knights | Bishops;
+        if ((minors & (minors - 1)) == 0) return true; // 0 or 1 minor total
+        if (Knights != 0) return false;
 
-        int whiteMinors = whiteKnights + whiteBishops;
-        int blackMinors = blackKnights + blackBishops;
-
-        if (whiteMinors == 0 && blackMinors == 0) return true;
-        if ((whiteMinors == 1 && blackMinors == 0) || (whiteMinors == 0 && blackMinors == 1)) return true;
-
-        if (whiteMinors == 1 && whiteBishops == 1 && blackMinors == 1 && blackBishops == 1)
+        ulong wb = Bishops & White;
+        ulong bb = Bishops & Black;
+        if (wb != 0 && bb != 0 && (wb & (wb - 1)) == 0 && (bb & (bb - 1)) == 0)
         {
             const ulong lightSquares = 0x55AA55AA55AA55AAUL;
-            bool whiteOnLight = ((Bishops & White) & lightSquares) != 0;
-            bool blackOnLight = ((Bishops & Black) & lightSquares) != 0;
-            return whiteOnLight == blackOnLight;
+            return ((wb & lightSquares) != 0) == ((bb & lightSquares) != 0);
         }
 
         return false;
@@ -927,38 +926,35 @@ public struct Board : IEquatable<Board>
             case PieceType.Knight:
                 {
                     if (move.Type != (isCaptureDest ? MoveType.Capture : MoveType.Quiet)) return false;
-                    if ((Bitboard.KnightAttacks[(int)from] & toBit) == 0) return false;
+                    if ((Bitboard.GetKnightAttacks((int)from) & toBit) == 0) return false;
                     break;
                 }
 
             case PieceType.Bishop:
                 {
                     if (move.Type != (isCaptureDest ? MoveType.Capture : MoveType.Quiet)) return false;
-                    if ((MagicBitboards.GetBishopAttacks(from, occupied) & toBit) == 0) return false;
+                    if ((Bitboard.GetBishopRays(from) & toBit) == 0 || (Bitboard.Between[(int)from, (int)to] & occupied) != 0) return false;
                     break;
                 }
 
             case PieceType.Rook:
                 {
                     if (move.Type != (isCaptureDest ? MoveType.Capture : MoveType.Quiet)) return false;
-                    if ((MagicBitboards.GetRookAttacks(from, occupied) & toBit) == 0) return false;
+                    if ((Bitboard.GetRookRays(from) & toBit) == 0 || (Bitboard.Between[(int)from, (int)to] & occupied) != 0) return false;
                     break;
                 }
 
             case PieceType.Queen:
                 {
                     if (move.Type != (isCaptureDest ? MoveType.Capture : MoveType.Quiet)) return false;
-                    ulong qAttacks = (from.Rank() == to.Rank() || from.File() == to.File())
-                        ? MagicBitboards.GetRookAttacks(from, occupied)
-                        : MagicBitboards.GetBishopAttacks(from, occupied);
-                    if ((qAttacks & toBit) == 0) return false;
+                    if (((Bitboard.GetBishopRays(from) | Bitboard.GetRookRays(from)) & toBit) == 0 || (Bitboard.Between[(int)from, (int)to] & occupied) != 0) return false;
                     break;
                 }
 
             case PieceType.King:
                 {
                     if (move.Type != (isCaptureDest ? MoveType.Capture : MoveType.Quiet)) return false;
-                    if ((Bitboard.KingAttacks[(int)from] & toBit) == 0) return false;
+                    if ((Bitboard.GetKingAttacks((int)from) & toBit) == 0) return false;
                     break;
                 }
 
@@ -997,13 +993,13 @@ public struct Board : IEquatable<Board>
         }
 
         int k = (byte)kingSq;
-        ulong pawnAttacks = us == Color.White ? Bitboard.WhitePawnAttacks[k] : Bitboard.BlackPawnAttacks[k];
+        ulong pawnAttacks = Bitboard.GetPawnAttacks(k, us);
         if ((pawnAttacks & Pawns & enemyAfter) != 0) return false;
-        if ((Bitboard.KnightAttacks[k] & Knights & enemyAfter) != 0) return false;
-        if ((Bitboard.KingAttacks[k] & Kings & enemyAfter) != 0) return false;
-        ulong bq = (Bishops | Queens) & enemyAfter;
+        if ((Bitboard.GetKnightAttacks(k) & Knights & enemyAfter) != 0) return false;
+        if ((Bitboard.GetKingAttacks(k) & Kings & enemyAfter) != 0) return false;
+        ulong bq = (Bishops | Queens) & enemyAfter & Bitboard.GetBishopRays(kingSq);
         if (bq != 0 && (MagicBitboards.GetBishopAttacks(kingSq, occAfter) & bq) != 0) return false;
-        ulong rq = (Rooks | Queens) & enemyAfter;
+        ulong rq = (Rooks | Queens) & enemyAfter & Bitboard.GetRookRays(kingSq);
         if (rq != 0 && (MagicBitboards.GetRookAttacks(kingSq, occAfter) & rq) != 0) return false;
 
         return true;

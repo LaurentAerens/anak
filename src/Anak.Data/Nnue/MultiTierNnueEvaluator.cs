@@ -22,12 +22,16 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     private volatile NnueWeights? _weights;
     private NnueWeights? _searchWeights;
     private readonly DefaultEvaluator _fallbackEvaluator;
-    private short* _stackWhite;
-    private short* _stackBlack;
+    private struct StackMeta
+    {
+        public ulong Key;
+        public uint KingInfo;
+        public int Slot;
+    }
+
+    private short* _stackAcc;
     private int _stackCapacityDim;
-    private readonly ulong[] _stackKeys = new ulong[256];
-    private readonly int[] _stackSlot = new int[256];
-    private readonly uint[] _stackKingInfo = new uint[256];
+    private readonly StackMeta[] _stackMeta = new StackMeta[256];
     private readonly NnueFinnyTable _finnyTable = new();
     private int _stackDepth = -1;
     private bool _disposed;
@@ -100,14 +104,12 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     private void EnsureStackCapacity(int minDim)
     {
         int targetDim = Math.Max(NnueConstants.V2DefaultHiddenDim, minDim);
-        if (_stackWhite != null && _stackCapacityDim >= targetDim) return;
+        if (_stackAcc != null && _stackCapacityDim >= targetDim) return;
 
-        if (_stackWhite != null) NativeMemory.AlignedFree(_stackWhite);
-        if (_stackBlack != null) NativeMemory.AlignedFree(_stackBlack);
+        if (_stackAcc != null) NativeMemory.AlignedFree(_stackAcc);
 
-        nuint bytes = (nuint)(256 * targetDim * sizeof(short));
-        _stackWhite = (short*)NativeMemory.AlignedAlloc(bytes, 64);
-        _stackBlack = (short*)NativeMemory.AlignedAlloc(bytes, 64);
+        nuint bytes = (nuint)(256 * 2 * targetDim * sizeof(short));
+        _stackAcc = (short*)NativeMemory.AlignedAlloc(bytes, 64);
         _stackCapacityDim = targetDim;
     }
 
@@ -249,16 +251,20 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     public void InitSearch(in Board rootBoard)
     {
         SetRootTopology(in rootBoard);
-        NnueWeights? weights = CurrentWeights;
+        NnueWeights? weights = UseNnue ? CurrentWeights : null;
         _searchWeights = weights;
         if (weights != null)
         {
-            EnsureStackCapacity(weights.HiddenDim);
-            _finnyTable.RefreshWhite(in rootBoard, weights, _stackWhite);
-            _finnyTable.RefreshBlack(in rootBoard, weights, _stackBlack);
-            _stackKeys[0] = rootBoard.ZobristKey;
-            _stackSlot[0] = 0;
-            _stackKingInfo[0] = PackKingInfo(in rootBoard, weights.Buckets);
+            int dim = weights.HiddenDim;
+            EnsureStackCapacity(dim);
+            _finnyTable.RefreshWhite(in rootBoard, weights, _stackAcc);
+            _finnyTable.RefreshBlack(in rootBoard, weights, _stackAcc + dim);
+            _stackMeta[0] = new StackMeta
+            {
+                Key = rootBoard.ZobristKey,
+                KingInfo = PackKingInfo(in rootBoard, weights.Buckets),
+                Slot = 0
+            };
             _stackDepth = 0;
         }
         else
@@ -275,17 +281,20 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         if ((uint)depth >= 254u || weights == null) return;
 
         int dim = weights.HiddenDim;
-        int curSlot = _stackSlot[depth];
+        ref StackMeta baseRef = ref MemoryMarshal.GetArrayDataReference(_stackMeta);
+        ref StackMeta cur = ref Unsafe.Add(ref baseRef, depth);
         int nextDepth = depth + 1;
-        short* curW = _stackWhite + (curSlot * dim);
-        short* curB = _stackBlack + (curSlot * dim);
-        short* nextW = _stackWhite + (nextDepth * dim);
-        short* nextB = _stackBlack + (nextDepth * dim);
+        ref StackMeta next = ref Unsafe.Add(ref baseRef, nextDepth);
+
+        short* curW = _stackAcc + ((nint)cur.Slot * 2 * dim);
+        short* curB = curW + dim;
+        short* nextW = _stackAcc + ((nint)nextDepth * 2 * dim);
+        short* nextB = nextW + dim;
 
         if (movedPiece.Type() != PieceType.King)
         {
-            uint info = _stackKingInfo[depth];
-            _stackKingInfo[nextDepth] = info;
+            uint info = cur.KingInfo;
+            next.KingInfo = info;
             NnueAccumulator.UpdateNonKingMove(
                 move, movedPiece, capturedPiece, weights,
                 (int)(info & 31u), (int)((info >> 5) & 7u),
@@ -295,12 +304,12 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         else
         {
             NnueAccumulator.UpdateMove(move, movedPiece, capturedPiece, weights, curW, curB, nextW, nextB, in boardAfter, _finnyTable);
-            _stackKingInfo[nextDepth] = PackKingInfo(in boardAfter, weights.Buckets);
+            next.KingInfo = PackKingInfo(in boardAfter, weights.Buckets);
         }
 
-        _stackSlot[nextDepth] = nextDepth;
+        next.Slot = nextDepth;
+        next.Key = boardAfter.ZobristKey;
         _stackDepth = nextDepth;
-        _stackKeys[nextDepth] = boardAfter.ZobristKey;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -309,10 +318,13 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         int depth = _stackDepth;
         if ((uint)depth >= 254u || _searchWeights == null) return;
         int nextDepth = depth + 1;
-        _stackSlot[nextDepth] = _stackSlot[depth];
-        _stackKingInfo[nextDepth] = _stackKingInfo[depth];
+        ref StackMeta baseRef = ref MemoryMarshal.GetArrayDataReference(_stackMeta);
+        ref StackMeta cur = ref Unsafe.Add(ref baseRef, depth);
+        ref StackMeta next = ref Unsafe.Add(ref baseRef, nextDepth);
+        next.Slot = cur.Slot;
+        next.KingInfo = cur.KingInfo;
+        next.Key = boardAfter.ZobristKey;
         _stackDepth = nextDepth;
-        _stackKeys[nextDepth] = boardAfter.ZobristKey;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -336,18 +348,31 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     public Value Evaluate(in Board board)
     {
         int depth = _stackDepth;
-        NnueWeights? weights = depth >= 0 ? _searchWeights : CurrentWeights;
-        if (!UseNnue || weights == null)
+        NnueWeights? weights;
+        if (depth >= 0)
         {
-            return _fallbackEvaluator.Evaluate(in board, ReadOnlySpan<Move>.Empty);
-        }
+            weights = _searchWeights;
+            if (weights == null)
+            {
+                return _fallbackEvaluator.Evaluate(in board, ReadOnlySpan<Move>.Empty);
+            }
 
-        if (depth >= 0 && _stackKeys[depth] == board.ZobristKey)
+            ref StackMeta meta = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_stackMeta), depth);
+            if (meta.Key == board.ZobristKey)
+            {
+                int dim = weights.HiddenDim;
+                short* whiteAcc = _stackAcc + ((nint)meta.Slot * 2 * dim);
+                int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
+                int scoreCp = NnueInference.EvaluateV2(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket);
+                return new Value(ScaleByHalfmoveClock(scoreCp, board.HalfmoveClock));
+            }
+        }
+        else
         {
-            int offset = _stackSlot[depth] * weights.HiddenDim;
-            int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
-            int scoreCp = NnueInference.EvaluateV2(_stackWhite + offset, _stackBlack + offset, weights, board.SideToMove, bucket);
-            return new Value(ScaleByHalfmoveClock(scoreCp, board.HalfmoveClock));
+            if (!UseNnue || (weights = CurrentWeights) == null)
+            {
+                return _fallbackEvaluator.Evaluate(in board, ReadOnlySpan<Move>.Empty);
+            }
         }
 
         int fullCp = EvaluateWithWeights(in board, weights);
@@ -356,7 +381,7 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int ScaleByHalfmoveClock(int scoreCp, int halfmoveClock) =>
-        halfmoveClock > 0 ? (scoreCp * Math.Max(0, 200 - halfmoveClock)) / 200 : scoreCp;
+        (scoreCp * Math.Max(0, 200 - halfmoveClock)) / 200;
 
     public Value Evaluate(in Board board, ReadOnlySpan<Move> legalMoves) => Evaluate(in board);
 
@@ -364,8 +389,7 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     {
         if (!_disposed)
         {
-            if (_stackWhite != null) { NativeMemory.AlignedFree(_stackWhite); _stackWhite = null; }
-            if (_stackBlack != null) { NativeMemory.AlignedFree(_stackBlack); _stackBlack = null; }
+            if (_stackAcc != null) { NativeMemory.AlignedFree(_stackAcc); _stackAcc = null; }
             _finnyTable.Dispose();
             if (_ownsWeights)
             {

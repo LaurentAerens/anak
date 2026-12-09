@@ -3,12 +3,20 @@ using System.Runtime.InteropServices;
 
 namespace Anak.Core;
 
-public static class Zobrist
+public static unsafe class Zobrist
 {
     public static readonly PieceSquareTable PieceSquare = new();
     public static readonly ulong BlackToMove;
-    public static readonly ulong[] Castling = new ulong[16];
-    public static readonly ulong[] EpFile = new ulong[8];
+    public static readonly ulong[] Castling = GC.AllocateArray<ulong>(16, pinned: true);
+    public static readonly ulong[] EpFile = GC.AllocateArray<ulong>(8, pinned: true);
+    private static readonly ulong* _castlingPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(Castling));
+    private static readonly ulong* _epFilePtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(EpFile));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ulong GetCastling(CastlingRights rights) => _castlingPtr[(int)rights];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ulong GetEpFile(int file) => _epFilePtr[file];
 
     static Zobrist()
     {
@@ -120,17 +128,22 @@ public static class Zobrist
 /// Flattened 1D lookup table for piece-square Zobrist hash keys,
 /// eliminating multidimensional bounds checks and array overhead.
 /// </summary>
-public readonly struct PieceSquareTable
+public readonly unsafe struct PieceSquareTable
 {
-    private readonly ulong[] _data = new ulong[16 * 64];
+    private readonly ulong[] _data;
+    private readonly ulong* _ptr;
 
-    public PieceSquareTable() { }
+    public PieceSquareTable()
+    {
+        _data = GC.AllocateArray<ulong>(16 * 64, pinned: true);
+        _ptr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(_data));
+    }
 
     public ulong this[int piece, int sq]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_data), (nint)((piece << 6) | sq));
+        get => _ptr[(nint)((piece << 6) | sq)];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_data), (nint)((piece << 6) | sq)) = value;
+        set => _ptr[(nint)((piece << 6) | sq)] = value;
     }
 }

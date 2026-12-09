@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using Anak.Core;
 
 namespace Anak.Search;
@@ -23,6 +24,11 @@ public struct TTRawSlot
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ulong ReadVolatileUInt64(in uint lo, in uint hi)
     {
+        if (X86Base.IsSupported)
+        {
+            return Volatile.Read(ref Unsafe.As<uint, ulong>(ref Unsafe.AsRef(in lo)));
+        }
+
         ulong low = Volatile.Read(ref Unsafe.AsRef(in lo));
         ulong high = Volatile.Read(ref Unsafe.AsRef(in hi));
         return low | (high << 32);
@@ -31,6 +37,12 @@ public struct TTRawSlot
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteVolatileUInt64(ref uint lo, ref uint hi, ulong value)
     {
+        if (X86Base.IsSupported)
+        {
+            Volatile.Write(ref Unsafe.As<uint, ulong>(ref lo), value);
+            return;
+        }
+
         Volatile.Write(ref lo, (uint)value);
         Volatile.Write(ref hi, (uint)(value >> 32));
     }
@@ -44,9 +56,7 @@ public struct TTRawSlot
 
         if ((keyXor ^ dataLo ^ dataHi) == key)
         {
-            byte depth = (byte)(dataLo >> 48);
-            TTFlags flags = (TTFlags)(byte)dataHi;
-            if (key != 0 && (depth > 0 || flags != TTFlags.None))
+            if (key != 0 && ((dataLo & 0x00FF_0000_0000_0000UL) | (byte)dataHi) != 0)
             {
                 entry = TTEntry.Unpack(key, dataLo, dataHi);
                 return true;
@@ -64,18 +74,22 @@ public struct TTRawSlot
         dataLo = ReadVolatileUInt64(in DataLo0, in DataLo1);
         dataHi = Volatile.Read(ref Unsafe.AsRef(in DataHi));
         key = keyXor ^ dataLo ^ dataHi;
-        byte depth = (byte)(dataLo >> 48);
-        TTFlags flags = (TTFlags)(byte)dataHi;
-        return key != 0 && (depth > 0 || flags != TTFlags.None);
+        return key != 0 && ((dataLo & 0x00FF_0000_0000_0000UL) | (byte)dataHi) != 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void WriteRaw(ulong keyXor, ulong dataLo, uint dataHi)
+    {
+        WriteVolatileUInt64(ref DataLo0, ref DataLo1, dataLo);
+        Volatile.Write(ref DataHi, dataHi);
+        WriteVolatileUInt64(ref KeyXorLo, ref KeyXorHi, keyXor);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Write(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, byte expertId, short staticEval)
     {
         TTEntry.Pack(key, bestMove, depth, score, age, flags, expertId, staticEval, out ulong keyXor, out ulong dataLo, out uint dataHi);
-        WriteVolatileUInt64(ref DataLo0, ref DataLo1, dataLo);
-        Volatile.Write(ref DataHi, dataHi);
-        WriteVolatileUInt64(ref KeyXorLo, ref KeyXorHi, keyXor);
+        WriteRaw(keyXor, dataLo, dataHi);
     }
 }
 
@@ -373,7 +387,13 @@ public sealed unsafe class TranspositionTable : IDisposable
             newStaticEval = staticEval;
         }
 
-        slot.Write(key, newMove, newDepth, newScore, newAge, newFlags, newExpert, newStaticEval);
+        TTEntry.Pack(key, newMove, newDepth, newScore, newAge, newFlags, newExpert, newStaticEval, out ulong keyXor, out ulong newLo, out uint newHi);
+        if (newLo == existingLo && newHi == existingHi)
+        {
+            return;
+        }
+
+        slot.WriteRaw(keyXor, newLo, newHi);
     }
 
     /// <summary>

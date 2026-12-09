@@ -26,6 +26,14 @@ public sealed class ContinuationHistory
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref short Get1PlySliceOrZero(int baseOffset) =>
+        ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table1Ply), baseOffset >= 0 ? baseOffset : 0);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref short Get2PlySliceOrZero(int baseOffset) =>
+        ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table2Ply), baseOffset >= 0 ? baseOffset : 0);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Get1PlyAt(int baseOffset, Piece currPiece, Square currTo)
     {
         if (baseOffset < 0 || currPiece == Piece.None || currTo == Square.None) return 0;

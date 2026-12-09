@@ -153,6 +153,8 @@ internal static class SyzygyKeys
         int v = normalizedName.IndexOf('v');
         Span<int> white = stackalloc int[6];
         Span<int> black = stackalloc int[6];
+        white.Clear();
+        black.Clear();
         foreach (char c in normalizedName[..v]) white[PieceChars.IndexOf(c)]++;
         foreach (char c in normalizedName[(v + 1)..]) black[PieceChars.IndexOf(c)]++;
         return FromCounts(white, black);
@@ -168,6 +170,8 @@ internal static class SyzygyKeys
         int b = mirror ? 0 : 8;
         Span<int> first = stackalloc int[6];
         Span<int> second = stackalloc int[6];
+        first.Clear();
+        second.Clear();
         foreach (int p in pieces)
         {
             for (int j = 0; j < 6; j++)

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Anak.Core;
 
@@ -221,6 +222,7 @@ public sealed partial class SyzygyProber : IDisposable
     private static bool IsProbeFailure(Exception ex) =>
         ex is SyzygyMissingTableException or InvalidDataException or IOException or IndexOutOfRangeException;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool CanProbe(in Board board)
     {
         if (MaxPieces == 0) return false;

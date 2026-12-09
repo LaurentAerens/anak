@@ -16,6 +16,8 @@ public sealed unsafe class NnueWeights : IDisposable
 
     private short*[] _bucketOutputWeights = [];
     private int[] _bucketOutputBiases = [];
+    private int* _bucketOutputBiasesPtr;
+    private int _outputBucketStrideShorts;
 
     public ushort ArchId { get; private set; }
     public int HiddenDim { get; private set; }
@@ -28,16 +30,18 @@ public sealed unsafe class NnueWeights : IDisposable
     public short* OutputWeights { get; private set; }    // Bucket 0 alias
     public int OutputBias { get; private set; }          // Bucket 0 alias
 
-    public bool IsV2 => ArchId == NnueConstants.ArchV2;
-    public bool IsV2Pairwise => IsV2 && V2ActivationFlags == NnueConstants.V2ActPairwise;
+    public bool IsV2 { get; private set; }
+    public bool IsV2Pairwise { get; private set; }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public short* GetV2OutputWeights(int outputBucket) =>
-        (uint)outputBucket < (uint)OutputBuckets ? _bucketOutputWeights[outputBucket] : OutputWeights;
+        (uint)outputBucket < (uint)_bucketOutputWeights.Length
+            ? _bucketOutputWeights[outputBucket]
+            : OutputWeights;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetV2OutputBias(int outputBucket) =>
-        (uint)outputBucket < (uint)OutputBuckets ? _bucketOutputBiases[outputBucket] : OutputBias;
+        (uint)outputBucket < (uint)OutputBuckets ? _bucketOutputBiasesPtr[outputBucket] : OutputBias;
 
     ~NnueWeights() => Dispose(false);
 
@@ -125,6 +129,9 @@ public sealed unsafe class NnueWeights : IDisposable
 
     private void AllocateAndLoad(ReadOnlySpan<byte> payload, int hiddenDim, int buckets, int outputBuckets)
     {
+        IsV2 = ArchId == NnueConstants.ArchV2;
+        IsV2Pairwise = IsV2 && V2ActivationFlags == NnueConstants.V2ActPairwise;
+
         int featureCount = buckets * NnueConstants.RawFeatureCount;
         int ftWeightsBytes = featureCount * hiddenDim * sizeof(short);
         int ftBiasesBytes = hiddenDim * sizeof(short);
@@ -185,6 +192,11 @@ public sealed unsafe class NnueWeights : IDisposable
 
         OutputWeights = _bucketOutputWeights[0];
         OutputBias = _bucketOutputBiases[0];
+        _outputBucketStrideShorts = Align64(perBucketOutWeightsBytes) >> 1;
+        int[] pinnedBiases = GC.AllocateArray<int>(outputBuckets, pinned: true);
+        Array.Copy(_bucketOutputBiases, pinnedBiases, outputBuckets);
+        _bucketOutputBiases = pinnedBiases;
+        _bucketOutputBiasesPtr = (int*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(pinnedBiases));
     }
 
     private static int Align64(int bytes) => (bytes + 63) & ~63;

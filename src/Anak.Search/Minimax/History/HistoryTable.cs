@@ -18,7 +18,11 @@ public sealed class HistoryTable
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int GetIndex(Color side, Square from, Square to) =>
-        ((int)side << 12) | ((int)from << 6) | (int)to;
+        ((int)side << 12) | ((int)to << 6) | (int)from;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetIndex(Color side, Move move) =>
+        ((int)side << 12) | (move.RawValue & 0xFFF);
 
     /// <summary>
     /// Gets the butterfly history score for a given side, from-square, and to-square.
@@ -35,7 +39,7 @@ public sealed class HistoryTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetScore(Color side, Move move)
     {
-        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move.From, move.To));
+        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move));
     }
 
     /// <summary>
@@ -55,7 +59,8 @@ public sealed class HistoryTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Update(Color side, Move move, int bonus)
     {
-        Update(side, move.From, move.To, bonus);
+        ref short val = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move));
+        val = (short)(val + bonus - ((val * Math.Abs(bonus)) / MaxHistory));
     }
 
     public static int BonusScale { get; set; } = 16;

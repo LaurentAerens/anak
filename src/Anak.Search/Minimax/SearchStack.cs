@@ -10,14 +10,14 @@ namespace Anak.Search;
 public struct SearchStack
 {
     /// <summary>
+    /// Static evaluation of the position before move making.
+    /// </summary>
+    public int StaticEval;
+
+    /// <summary>
     /// Current move being searched at this ply.
     /// </summary>
     public Move CurrentMove;
-
-    /// <summary>
-    /// Piece being moved by CurrentMove.
-    /// </summary>
-    public Piece MovedPiece;
 
     /// <summary>
     /// Move excluded from search at this node (used for Singular Extensions).
@@ -35,14 +35,14 @@ public struct SearchStack
     public Move Killer1;
 
     /// <summary>
-    /// Static evaluation of the position before move making.
-    /// </summary>
-    public int StaticEval;
-
-    /// <summary>
     /// Number of legal moves played/searched at this ply.
     /// </summary>
-    public int MoveCount;
+    public short MoveCount;
+
+    /// <summary>
+    /// Piece being moved by CurrentMove.
+    /// </summary>
+    public Piece MovedPiece;
 
     /// <summary>
     /// Indicates whether the side to move is in check at this ply.
@@ -55,13 +55,13 @@ public struct SearchStack
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Reset()
     {
+        StaticEval = -Value.InfiniteValue;
         CurrentMove = Move.Null;
-        MovedPiece = Piece.None;
         ExcludedMove = Move.Null;
         Killer0 = Move.Null;
         Killer1 = Move.Null;
-        StaticEval = -Value.InfiniteValue;
         MoveCount = 0;
+        MovedPiece = Piece.None;
         InCheck = false;
     }
 

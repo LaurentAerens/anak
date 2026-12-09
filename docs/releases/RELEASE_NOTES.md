@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.2` (Estimated Rating: **3454 ± 6 Elo (1T)** — zero-regression NPS patch on `v1.3.1`)  
+> **Current Active Version:** `v1.3.3` (Estimated Rating: **3476 ± 7 Elo (1T)** — `+22.14 ± 6.42` Elo / `+27.4%` pure-NPS overhaul)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,15 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.3` (2026-12-09) — Pure-NPS Engine Optimization Overhaul (+27.4% NPS, +22.14 Elo)
+- **Category:** Throughput & Pure-NPS Patch Release (Full Notes: [`RELEASE_v1.3.3.md`](RELEASE_v1.3.3.md))
+- **Estimated Elo:** **3476 &plusmn; 7** (**`+22.14 ± 6.42` logistic Elo** / **`+44.04 ± 12.73` fastchess nElo** vs `v1.3.1` in 2,862 games at `5+0.05`, **`100.00%` LOS**, SPRT `[0.00, 3.00]` H1 accepted)
+- **Validation (`v1.3.3` vs `v1.3.1`, 2,862 games at `5+0.05`, `64 MB` hash, 1T):** `1522.0 / 2862` (`53.18%`, `752W / 570L / 1540D`, `Ptnml(0-2): [14, 208, 821, 356, 31]`, `LLR: +2.96`). Exact `1,555,929` `bench 14` nodes (`1,404,268` → `1,788,424 nps`, **+27.4% NPS**).
+- **Highlights:**
+  - **NNUE (`Anak.Data`):** `[module: SkipLocalsInit]`, fused single-pass register-blocked Finny diff + dual store, interleaved `[ply][2][dim]` accumulator stack (zero 4K/64K aliasing), AVX-VNNI + 4× split-stream + int32 epilogue in `NnueInference`, zero-volatile search eval, and pinned output biases.
+  - **Search, MovePicker, TT & History (`Anak.Search`):** `AlphaBeta<TNode>` (`PvNode`/`NonPvNode`), `TryProbCut` extraction, 16B `SearchStack`, `ScoreBuffer128`, tie-preserving swap-to-front selection sort in `MovePicker`/`QS`, native 64-bit x86-64 `TTRawSlot`, constant-divisor `CorrectionHistory` (zero `idiv`), `HistoryTable`/`CaptureHistory`/`ContinuationHistory` zero-slice optimizations.
+  - **Core & AOT (`Anak.Core`, `Anak.Protocol`):** Pinned raw pointers for `Bitboard`/`MagicBitboards`/`Zobrist` + branchless 128-entry `PawnAttacks`, `Board.MakeMove`/`IsRepetition`/`IsLegal`/`HasInsufficientMaterial`, `MoveGenerator` capture/pinner fast filters, `SEE` X-ray filter + fast/slow split, single bit-test `Move` predicates, and NativeAOT ISA defaults.
 
 ### `v1.3.2` (2026-12-09) — Search-Equivalent NPS & Shallow Copy / Legal-Check Optimization
 - **Category:** Throughput & Zero-Regression Patch Release (Full Notes: [`RELEASE_v1.3.2.md`](RELEASE_v1.3.2.md))

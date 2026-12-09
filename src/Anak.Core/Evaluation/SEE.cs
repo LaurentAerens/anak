@@ -69,9 +69,15 @@ public static class StaticExchangeEvaluator
 
         if (capturedPiece == Piece.None && !move.IsPromotion && !board.IsSquareAttacked(to, them))
         {
-            return 0 >= threshold;
+            return true;
         }
 
+        return HasPositiveOrEqualSeeSlow(in board, move, from, to, them, swap);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    private static bool HasPositiveOrEqualSeeSlow(in Board board, Move move, Square from, Square to, Color them, int swap)
+    {
         int res = 1;
         ulong occupied = board.Occupied ^ (1UL << (byte)from);
         if (move.Type == MoveType.EnPassant)
@@ -94,10 +100,6 @@ public static class StaticExchangeEvaluator
 
             res ^= 1;
             ulong attackerBit = GetLeastValuableAttackerBit(in board, sideAttackers, out PieceType currentAttacker);
-            if (currentAttacker == PieceType.None)
-            {
-                break;
-            }
 
             if ((swap = GetPieceValue(currentAttacker) - swap) < res)
             {
@@ -106,11 +108,11 @@ public static class StaticExchangeEvaluator
 
             occupied ^= attackerBit;
 
-            if ((currentAttacker is PieceType.Pawn or PieceType.Bishop or PieceType.Queen) && (diagSliders & occupied) != 0)
+            if ((currentAttacker is PieceType.Pawn or PieceType.Bishop or PieceType.Queen) && (diagSliders & occupied & ~attackers) != 0)
             {
                 attackers |= MagicBitboards.GetBishopAttacks(to, occupied) & diagSliders;
             }
-            if ((currentAttacker is PieceType.Rook or PieceType.Queen) && (orthSliders & occupied) != 0)
+            if ((currentAttacker is PieceType.Rook or PieceType.Queen) && (orthSliders & occupied & ~attackers) != 0)
             {
                 attackers |= MagicBitboards.GetRookAttacks(to, occupied) & orthSliders;
             }
@@ -194,11 +196,11 @@ public static class StaticExchangeEvaluator
             occupied ^= attackerBit;
 
             // X-rays uncovered?
-            if ((currentAttacker is PieceType.Pawn or PieceType.Bishop or PieceType.Queen) && (diagSliders & occupied) != 0)
+            if ((currentAttacker is PieceType.Pawn or PieceType.Bishop or PieceType.Queen) && (diagSliders & occupied & ~attackers) != 0)
             {
                 attackers |= MagicBitboards.GetBishopAttacks(to, occupied) & diagSliders;
             }
-            if ((currentAttacker is PieceType.Rook or PieceType.Queen) && (orthSliders & occupied) != 0)
+            if ((currentAttacker is PieceType.Rook or PieceType.Queen) && (orthSliders & occupied & ~attackers) != 0)
             {
                 attackers |= MagicBitboards.GetRookAttacks(to, occupied) & orthSliders;
             }

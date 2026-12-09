@@ -1527,6 +1527,21 @@
       "tc": "bench 12 1 64",
       "pgn": "",
       "notes": "Zero-regression NPS patch (+8.0% NPS on v1.3.0 baseline, 100% search-equivalent): MoveGenerator.HasAnyLegalMove, Board.CopyShallow, and Zanak Phase 1 port (16B 4-way TT, Sse.Prefetch0, duplicate NNUE removal, stackalloc ComputeResponsibility)."
+    },
+    "v1.3.3": {
+      "version": "v1.3.3",
+      "date": "2026-12-09",
+      "estimated_elo": 3476,
+      "elo_margin": 7,
+      "baseline_opponent": "Anak v1.3.1 (+22.14 logistic / +44.04 nElo in 2,862 games, 100.00% LOS, SPRT [0,3] H1)",
+      "score": "1522.0 / 2862",
+      "wins": 752,
+      "losses": 570,
+      "draws": 1540,
+      "perf_percent": 53.18,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.1_20261209_210851.pgn",
+      "notes": "Pure-NPS engine optimization overhaul (+27.4% bench 14 NPS, 100% search-tree identical): SkipLocalsInit in Anak.Data, fused single-pass Finny diff, interleaved NNUE stack, AVX-VNNI & 4x split-stream NnueInference, AlphaBeta<TNode>, 16B SearchStack, TryProbCut, swap-to-front MovePicker/QS, 64-bit x86-64 TTRawSlot, CorrectionHistory constant-divisor, History/Capture/ContinuationHistory, pinned Bitboard/Magic/Zobrist pointers, Board.MakeMove/IsLegal/SEE/MoveGenerator."
     }
   }
 }

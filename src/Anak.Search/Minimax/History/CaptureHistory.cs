@@ -47,9 +47,7 @@ public sealed class CaptureHistory
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetScore(Piece piece, Square to, Piece victim)
     {
-        int p = PieceToIndex(piece);
-        int v = PieceToIndex(victim);
-        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(p, to, v));
+        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex((int)piece, to, (int)victim));
     }
 
     /// <summary>
@@ -69,9 +67,7 @@ public sealed class CaptureHistory
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Update(Piece piece, Square to, Piece victim, int bonus)
     {
-        int p = PieceToIndex(piece);
-        int v = PieceToIndex(victim);
-        ref short val = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(p, to, v));
+        ref short val = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex((int)piece, to, (int)victim));
         val = (short)(val + bonus - ((val * Math.Abs(bonus)) / MaxHistory));
     }
 

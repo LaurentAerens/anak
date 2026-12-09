@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Anak.Core;
 
-public static class Bitboard
+public static unsafe class Bitboard
 {
     public const ulong Empty = 0UL;
     public const ulong All = ~0UL;
@@ -42,13 +42,22 @@ public static class Bitboard
 
     public static readonly ulong[] SquareDiagonalMask = new ulong[64];
     public static readonly ulong[] SquareAntiDiagonalMask = new ulong[64];
-    public static readonly ulong[] BishopRays = new ulong[64];
-    public static readonly ulong[] RookRays = new ulong[64];
+    public static readonly ulong[] BishopRays = GC.AllocateArray<ulong>(64, pinned: true);
+    public static readonly ulong[] RookRays = GC.AllocateArray<ulong>(64, pinned: true);
 
-    public static readonly ulong[] WhitePawnAttacks = new ulong[64];
-    public static readonly ulong[] BlackPawnAttacks = new ulong[64];
-    public static readonly ulong[] KnightAttacks = new ulong[64];
-    public static readonly ulong[] KingAttacks = new ulong[64];
+    public static readonly ulong[] WhitePawnAttacks = GC.AllocateArray<ulong>(64, pinned: true);
+    public static readonly ulong[] BlackPawnAttacks = GC.AllocateArray<ulong>(64, pinned: true);
+    public static readonly ulong[] KnightAttacks = GC.AllocateArray<ulong>(64, pinned: true);
+    public static readonly ulong[] KingAttacks = GC.AllocateArray<ulong>(64, pinned: true);
+    private static readonly ulong[] _pawnAttacks = GC.AllocateArray<ulong>(128, pinned: true);
+
+    private static readonly ulong* _bishopRaysPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(BishopRays));
+    private static readonly ulong* _rookRaysPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(RookRays));
+    private static readonly ulong* _whitePawnAttacksPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(WhitePawnAttacks));
+    private static readonly ulong* _blackPawnAttacksPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(BlackPawnAttacks));
+    private static readonly ulong* _pawnAttacksPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(_pawnAttacks));
+    private static readonly ulong* _knightAttacksPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(KnightAttacks));
+    private static readonly ulong* _kingAttacksPtr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(KingAttacks));
 
     public static readonly SquarePairTable Between = new();
     public static readonly SquarePairTable Line = new();
@@ -98,6 +107,7 @@ public static class Bitboard
                 if (file < 7) wpAttacks |= 1UL << (sq + 9);
             }
             WhitePawnAttacks[sq] = wpAttacks;
+            _pawnAttacks[sq] = wpAttacks;
 
             // Black pawn attacks
             ulong bpAttacks = 0UL;
@@ -107,6 +117,7 @@ public static class Bitboard
                 if (file < 7) bpAttacks |= 1UL << (sq - 7);
             }
             BlackPawnAttacks[sq] = bpAttacks;
+            _pawnAttacks[64 + sq] = bpAttacks;
 
             // Knight attacks
             ulong nAttacks = 0UL;
@@ -244,7 +255,11 @@ public static class Bitboard
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ulong PawnAttacks(Square sq, Color color) =>
-        color == Color.White ? WhitePawnAttacks[(byte)sq] : BlackPawnAttacks[(byte)sq];
+        _pawnAttacksPtr[((int)color << 6) | (byte)sq];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ulong GetPawnAttacks(int sq, Color color) =>
+        _pawnAttacksPtr[((int)color << 6) | sq];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ulong WhitePawnEastAttacks(ulong pawns) => (pawns & ~FileH) << 9;
@@ -259,45 +274,44 @@ public static class Bitboard
     public static ulong BlackPawnWestAttacks(ulong pawns) => (pawns & ~FileA) >> 9;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ulong GetBishopRays(Square sq) =>
-        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(BishopRays), (byte)sq);
+    public static ulong GetBishopRays(Square sq) => _bishopRaysPtr[(byte)sq];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ulong GetRookRays(Square sq) =>
-        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(RookRays), (byte)sq);
+    public static ulong GetRookRays(Square sq) => _rookRaysPtr[(byte)sq];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ulong GetWhitePawnAttacks(int sq) =>
-        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(WhitePawnAttacks), (nint)sq);
+    public static ulong GetWhitePawnAttacks(int sq) => _whitePawnAttacksPtr[(nint)sq];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ulong GetBlackPawnAttacks(int sq) =>
-        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(BlackPawnAttacks), (nint)sq);
+    public static ulong GetBlackPawnAttacks(int sq) => _blackPawnAttacksPtr[(nint)sq];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ulong GetKnightAttacks(int sq) =>
-        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(KnightAttacks), (nint)sq);
+    public static ulong GetKnightAttacks(int sq) => _knightAttacksPtr[(nint)sq];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ulong GetKingAttacks(int sq) =>
-        Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(KingAttacks), (nint)sq);
+    public static ulong GetKingAttacks(int sq) => _kingAttacksPtr[(nint)sq];
 }
 
 /// <summary>
-/// Flattened 1D lookup table for square-pair relations (Between, Line),
-/// eliminating multidimensional bounds checks and array overhead.
+/// Flattened 1D pinned lookup table for square-pair relations (Between, Line),
+/// eliminating multidimensional bounds checks and array header indirection.
 /// </summary>
-public readonly struct SquarePairTable
+public readonly unsafe struct SquarePairTable
 {
-    private readonly ulong[] _data = new ulong[64 * 64];
+    private readonly ulong[] _data;
+    private readonly ulong* _ptr;
 
-    public SquarePairTable() { }
+    public SquarePairTable()
+    {
+        _data = GC.AllocateArray<ulong>(64 * 64, pinned: true);
+        _ptr = (ulong*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(_data));
+    }
 
     public ulong this[int sq1, int sq2]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_data), (nint)((sq1 << 6) | sq2));
+        get => _ptr[(nint)((sq1 << 6) | sq2)];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_data), (nint)((sq1 << 6) | sq2)) = value;
+        set => _ptr[(nint)((sq1 << 6) | sq2)] = value;
     }
 }

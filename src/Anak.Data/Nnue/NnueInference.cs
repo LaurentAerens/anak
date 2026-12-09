@@ -65,9 +65,10 @@ public static unsafe class NnueInference
         short* theirB = theirAcc + halfDim;
         short* wTheir = outW + halfDim;
         long total = 0;
-        int i = 0;
+        nuint i = 0;
+        nuint uHalf = (nuint)halfDim;
 
-        if (Avx512BW.IsSupported && halfDim >= 64)
+        if (Avx512BW.IsSupported && uHalf >= 128)
         {
             Vector512<short> vZero = Vector512<short>.Zero;
             Vector512<short> vMax = Vector512.Create(NnueConstants.V2QA);
@@ -76,30 +77,57 @@ public static unsafe class NnueInference
             Vector512<int> sum2 = Vector512<int>.Zero;
             Vector512<int> sum3 = Vector512<int>.Zero;
 
-            for (; i <= halfDim - 64; i += 64)
+            nuint limit = uHalf & ~(nuint)127;
+            for (nuint j = 0; j < limit; j += 128)
             {
-                Vector512<short> oa0 = Vector512.Min(Vector512.Max(Vector512.Load(ourAcc + i), vZero), vMax);
-                Vector512<short> ob0 = Vector512.Min(Vector512.Max(Vector512.Load(ourB + i), vZero), vMax);
-                Vector512<short> oa1 = Vector512.Min(Vector512.Max(Vector512.Load(ourAcc + i + 32), vZero), vMax);
-                Vector512<short> ob1 = Vector512.Min(Vector512.Max(Vector512.Load(ourB + i + 32), vZero), vMax);
-                sum0 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(oa0, Vector512.Load(outW + i)), ob0);
-                sum1 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(oa1, Vector512.Load(outW + i + 32)), ob1);
+                Vector512<short> a0 = Vector512.Min(Vector512.Max(Vector512.Load(ourAcc + j), vZero), vMax);
+                Vector512<short> b0 = Vector512.Min(Vector512.Max(Vector512.Load(ourB + j), vZero), vMax);
+                Vector512<short> a1 = Vector512.Min(Vector512.Max(Vector512.Load(ourAcc + j + 32), vZero), vMax);
+                Vector512<short> b1 = Vector512.Min(Vector512.Max(Vector512.Load(ourB + j + 32), vZero), vMax);
+                Vector512<short> a2 = Vector512.Min(Vector512.Max(Vector512.Load(ourAcc + j + 64), vZero), vMax);
+                Vector512<short> b2 = Vector512.Min(Vector512.Max(Vector512.Load(ourB + j + 64), vZero), vMax);
+                Vector512<short> a3 = Vector512.Min(Vector512.Max(Vector512.Load(ourAcc + j + 96), vZero), vMax);
+                Vector512<short> b3 = Vector512.Min(Vector512.Max(Vector512.Load(ourB + j + 96), vZero), vMax);
 
-                Vector512<short> ta0 = Vector512.Min(Vector512.Max(Vector512.Load(theirAcc + i), vZero), vMax);
-                Vector512<short> tb0 = Vector512.Min(Vector512.Max(Vector512.Load(theirB + i), vZero), vMax);
-                Vector512<short> ta1 = Vector512.Min(Vector512.Max(Vector512.Load(theirAcc + i + 32), vZero), vMax);
-                Vector512<short> tb1 = Vector512.Min(Vector512.Max(Vector512.Load(theirB + i + 32), vZero), vMax);
-                sum2 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(ta0, Vector512.Load(wTheir + i)), tb0);
-                sum3 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(ta1, Vector512.Load(wTheir + i + 32)), tb1);
+                sum0 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a0, Vector512.Load(outW + j)), b0);
+                sum1 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a1, Vector512.Load(outW + j + 32)), b1);
+                sum2 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a2, Vector512.Load(outW + j + 64)), b2);
+                sum3 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a3, Vector512.Load(outW + j + 96)), b3);
             }
 
-            (Vector512<long> lo0, Vector512<long> hi0) = Vector512.Widen(sum0);
-            (Vector512<long> lo1, Vector512<long> hi1) = Vector512.Widen(sum1);
-            (Vector512<long> lo2, Vector512<long> hi2) = Vector512.Widen(sum2);
-            (Vector512<long> lo3, Vector512<long> hi3) = Vector512.Widen(sum3);
-            total = Vector512.Sum((lo0 + hi0) + (lo1 + hi1) + (lo2 + hi2) + (lo3 + hi3));
+            for (nuint j = 0; j < limit; j += 128)
+            {
+                Vector512<short> a0 = Vector512.Min(Vector512.Max(Vector512.Load(theirAcc + j), vZero), vMax);
+                Vector512<short> b0 = Vector512.Min(Vector512.Max(Vector512.Load(theirB + j), vZero), vMax);
+                Vector512<short> a1 = Vector512.Min(Vector512.Max(Vector512.Load(theirAcc + j + 32), vZero), vMax);
+                Vector512<short> b1 = Vector512.Min(Vector512.Max(Vector512.Load(theirB + j + 32), vZero), vMax);
+                Vector512<short> a2 = Vector512.Min(Vector512.Max(Vector512.Load(theirAcc + j + 64), vZero), vMax);
+                Vector512<short> b2 = Vector512.Min(Vector512.Max(Vector512.Load(theirB + j + 64), vZero), vMax);
+                Vector512<short> a3 = Vector512.Min(Vector512.Max(Vector512.Load(theirAcc + j + 96), vZero), vMax);
+                Vector512<short> b3 = Vector512.Min(Vector512.Max(Vector512.Load(theirB + j + 96), vZero), vMax);
+
+                sum0 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a0, Vector512.Load(wTheir + j)), b0);
+                sum1 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a1, Vector512.Load(wTheir + j + 32)), b1);
+                sum2 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a2, Vector512.Load(wTheir + j + 64)), b2);
+                sum3 += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyLow(a3, Vector512.Load(wTheir + j + 96)), b3);
+            }
+
+            i = limit;
+            if (uHalf <= 1024)
+            {
+                (Vector512<long> lo, Vector512<long> hi) = Vector512.Widen((sum0 + sum1) + (sum2 + sum3));
+                total = Vector512.Sum(lo + hi);
+            }
+            else
+            {
+                (Vector512<long> lo0, Vector512<long> hi0) = Vector512.Widen(sum0);
+                (Vector512<long> lo1, Vector512<long> hi1) = Vector512.Widen(sum1);
+                (Vector512<long> lo2, Vector512<long> hi2) = Vector512.Widen(sum2);
+                (Vector512<long> lo3, Vector512<long> hi3) = Vector512.Widen(sum3);
+                total = Vector512.Sum((lo0 + hi0) + (lo1 + hi1) + (lo2 + hi2) + (lo3 + hi3));
+            }
         }
-        else if (Avx2.IsSupported && halfDim >= 32)
+        else if (Avx2.IsSupported && uHalf >= 64)
         {
             Vector256<short> vZero = Vector256<short>.Zero;
             Vector256<short> vMax = Vector256.Create(NnueConstants.V2QA);
@@ -108,31 +136,97 @@ public static unsafe class NnueInference
             Vector256<int> sum2 = Vector256<int>.Zero;
             Vector256<int> sum3 = Vector256<int>.Zero;
 
-            for (; i <= halfDim - 32; i += 32)
+            nuint limit = uHalf & ~(nuint)63;
+            if (AvxVnni.IsSupported)
             {
-                Vector256<short> oa0 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + i), vZero), vMax);
-                Vector256<short> ob0 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + i), vZero), vMax);
-                Vector256<short> oa1 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + i + 16), vZero), vMax);
-                Vector256<short> ob1 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + i + 16), vZero), vMax);
-                sum0 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(oa0, Vector256.Load(outW + i)), ob0);
-                sum1 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(oa1, Vector256.Load(outW + i + 16)), ob1);
+                for (nuint j = 0; j < limit; j += 64)
+                {
+                    Vector256<short> a0 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j), vZero), vMax);
+                    Vector256<short> b0 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j), vZero), vMax);
+                    Vector256<short> a1 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j + 16), vZero), vMax);
+                    Vector256<short> b1 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j + 16), vZero), vMax);
+                    Vector256<short> a2 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j + 32), vZero), vMax);
+                    Vector256<short> b2 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j + 32), vZero), vMax);
+                    Vector256<short> a3 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j + 48), vZero), vMax);
+                    Vector256<short> b3 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j + 48), vZero), vMax);
 
-                Vector256<short> ta0 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + i), vZero), vMax);
-                Vector256<short> tb0 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + i), vZero), vMax);
-                Vector256<short> ta1 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + i + 16), vZero), vMax);
-                Vector256<short> tb1 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + i + 16), vZero), vMax);
-                sum2 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(ta0, Vector256.Load(wTheir + i)), tb0);
-                sum3 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(ta1, Vector256.Load(wTheir + i + 16)), tb1);
+                    sum0 = AvxVnni.MultiplyWideningAndAdd(sum0, Avx2.MultiplyLow(a0, Vector256.Load(outW + j)), b0);
+                    sum1 = AvxVnni.MultiplyWideningAndAdd(sum1, Avx2.MultiplyLow(a1, Vector256.Load(outW + j + 16)), b1);
+                    sum2 = AvxVnni.MultiplyWideningAndAdd(sum2, Avx2.MultiplyLow(a2, Vector256.Load(outW + j + 32)), b2);
+                    sum3 = AvxVnni.MultiplyWideningAndAdd(sum3, Avx2.MultiplyLow(a3, Vector256.Load(outW + j + 48)), b3);
+                }
+
+                for (nuint j = 0; j < limit; j += 64)
+                {
+                    Vector256<short> a0 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j), vZero), vMax);
+                    Vector256<short> b0 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j), vZero), vMax);
+                    Vector256<short> a1 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j + 16), vZero), vMax);
+                    Vector256<short> b1 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j + 16), vZero), vMax);
+                    Vector256<short> a2 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j + 32), vZero), vMax);
+                    Vector256<short> b2 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j + 32), vZero), vMax);
+                    Vector256<short> a3 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j + 48), vZero), vMax);
+                    Vector256<short> b3 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j + 48), vZero), vMax);
+
+                    sum0 = AvxVnni.MultiplyWideningAndAdd(sum0, Avx2.MultiplyLow(a0, Vector256.Load(wTheir + j)), b0);
+                    sum1 = AvxVnni.MultiplyWideningAndAdd(sum1, Avx2.MultiplyLow(a1, Vector256.Load(wTheir + j + 16)), b1);
+                    sum2 = AvxVnni.MultiplyWideningAndAdd(sum2, Avx2.MultiplyLow(a2, Vector256.Load(wTheir + j + 32)), b2);
+                    sum3 = AvxVnni.MultiplyWideningAndAdd(sum3, Avx2.MultiplyLow(a3, Vector256.Load(wTheir + j + 48)), b3);
+                }
+            }
+            else
+            {
+                for (nuint j = 0; j < limit; j += 64)
+                {
+                    Vector256<short> a0 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j), vZero), vMax);
+                    Vector256<short> b0 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j), vZero), vMax);
+                    Vector256<short> a1 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j + 16), vZero), vMax);
+                    Vector256<short> b1 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j + 16), vZero), vMax);
+                    Vector256<short> a2 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j + 32), vZero), vMax);
+                    Vector256<short> b2 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j + 32), vZero), vMax);
+                    Vector256<short> a3 = Vector256.Min(Vector256.Max(Vector256.Load(ourAcc + j + 48), vZero), vMax);
+                    Vector256<short> b3 = Vector256.Min(Vector256.Max(Vector256.Load(ourB + j + 48), vZero), vMax);
+
+                    sum0 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a0, Vector256.Load(outW + j)), b0);
+                    sum1 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a1, Vector256.Load(outW + j + 16)), b1);
+                    sum2 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a2, Vector256.Load(outW + j + 32)), b2);
+                    sum3 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a3, Vector256.Load(outW + j + 48)), b3);
+                }
+
+                for (nuint j = 0; j < limit; j += 64)
+                {
+                    Vector256<short> a0 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j), vZero), vMax);
+                    Vector256<short> b0 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j), vZero), vMax);
+                    Vector256<short> a1 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j + 16), vZero), vMax);
+                    Vector256<short> b1 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j + 16), vZero), vMax);
+                    Vector256<short> a2 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j + 32), vZero), vMax);
+                    Vector256<short> b2 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j + 32), vZero), vMax);
+                    Vector256<short> a3 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + j + 48), vZero), vMax);
+                    Vector256<short> b3 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + j + 48), vZero), vMax);
+
+                    sum0 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a0, Vector256.Load(wTheir + j)), b0);
+                    sum1 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a1, Vector256.Load(wTheir + j + 16)), b1);
+                    sum2 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a2, Vector256.Load(wTheir + j + 32)), b2);
+                    sum3 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyLow(a3, Vector256.Load(wTheir + j + 48)), b3);
+                }
             }
 
-            (Vector256<long> lo0, Vector256<long> hi0) = Vector256.Widen(sum0);
-            (Vector256<long> lo1, Vector256<long> hi1) = Vector256.Widen(sum1);
-            (Vector256<long> lo2, Vector256<long> hi2) = Vector256.Widen(sum2);
-            (Vector256<long> lo3, Vector256<long> hi3) = Vector256.Widen(sum3);
-            total = Vector256.Sum((lo0 + hi0) + (lo1 + hi1) + (lo2 + hi2) + (lo3 + hi3));
+            i = limit;
+            if (uHalf <= 512)
+            {
+                (Vector256<long> lo, Vector256<long> hi) = Vector256.Widen((sum0 + sum1) + (sum2 + sum3));
+                total = Vector256.Sum(lo + hi);
+            }
+            else
+            {
+                (Vector256<long> lo0, Vector256<long> hi0) = Vector256.Widen(sum0);
+                (Vector256<long> lo1, Vector256<long> hi1) = Vector256.Widen(sum1);
+                (Vector256<long> lo2, Vector256<long> hi2) = Vector256.Widen(sum2);
+                (Vector256<long> lo3, Vector256<long> hi3) = Vector256.Widen(sum3);
+                total = Vector256.Sum((lo0 + hi0) + (lo1 + hi1) + (lo2 + hi2) + (lo3 + hi3));
+            }
         }
 
-        for (; i < halfDim; i++)
+        for (; i < uHalf; i++)
         {
             int ova = Math.Clamp(ourAcc[i], (short)0, NnueConstants.V2QA);
             int ovb = Math.Clamp(ourB[i], (short)0, NnueConstants.V2QA);

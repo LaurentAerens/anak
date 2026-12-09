@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Anak.Core;
 
@@ -44,11 +45,11 @@ public ref struct MoveList
 
     [UnscopedRef]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Span<Move> AsSpan() => ((Span<Move>)_buffer)[.._count];
+    public Span<Move> AsSpan() => MemoryMarshal.CreateSpan(ref Unsafe.As<MoveBuffer, Move>(ref _buffer), _count);
 
     [UnscopedRef]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ReadOnlySpan<Move> AsReadOnlySpan() => ((ReadOnlySpan<Move>)_buffer)[.._count];
+    public ReadOnlySpan<Move> AsReadOnlySpan() => MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<MoveBuffer, Move>(ref _buffer), _count);
 
     [UnscopedRef]
     public Span<Move>.Enumerator GetEnumerator() => AsSpan().GetEnumerator();

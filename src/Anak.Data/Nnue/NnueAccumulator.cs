@@ -355,103 +355,106 @@ public static unsafe class NnueAccumulator
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void SubAddFeature16(int subIdx, int addIdx, short* weights, short* srcAcc, short* dstAcc, int dim)
     {
-        short* wSub = weights + (subIdx * dim);
-        short* wAdd = weights + (addIdx * dim);
-        int i = 0;
-        if (Avx512BW.IsSupported && dim >= 64)
+        short* wSub = weights + ((nint)subIdx * dim);
+        short* wAdd = weights + ((nint)addIdx * dim);
+        nuint i = 0;
+        nuint uDim = (nuint)dim;
+        if (Avx512BW.IsSupported && uDim >= 64)
         {
-            for (; i <= dim - 64; i += 64)
+            for (; i <= uDim - 64; i += 64)
             {
                 (Vector512.Load(srcAcc + i) - Vector512.Load(wSub + i) + Vector512.Load(wAdd + i)).Store(dstAcc + i);
                 (Vector512.Load(srcAcc + i + 32) - Vector512.Load(wSub + i + 32) + Vector512.Load(wAdd + i + 32)).Store(dstAcc + i + 32);
             }
         }
-        else if (Avx2.IsSupported && dim >= 32)
+        else if (Avx2.IsSupported && uDim >= 32)
         {
-            for (; i <= dim - 32; i += 32)
+            for (; i <= uDim - 32; i += 32)
             {
                 (Vector256.Load(srcAcc + i) - Vector256.Load(wSub + i) + Vector256.Load(wAdd + i)).Store(dstAcc + i);
                 (Vector256.Load(srcAcc + i + 16) - Vector256.Load(wSub + i + 16) + Vector256.Load(wAdd + i + 16)).Store(dstAcc + i + 16);
             }
         }
-        else if (Vector128.IsHardwareAccelerated && dim >= 16)
+        else if (Vector128.IsHardwareAccelerated && uDim >= 16)
         {
-            for (; i <= dim - 16; i += 16)
+            for (; i <= uDim - 16; i += 16)
             {
                 (Vector128.Load(srcAcc + i) - Vector128.Load(wSub + i) + Vector128.Load(wAdd + i)).Store(dstAcc + i);
                 (Vector128.Load(srcAcc + i + 8) - Vector128.Load(wSub + i + 8) + Vector128.Load(wAdd + i + 8)).Store(dstAcc + i + 8);
             }
         }
-        for (; i < dim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub[i] + wAdd[i]);
+        for (; i < uDim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub[i] + wAdd[i]);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void SubSubAddFeature16(int sub1Idx, int sub2Idx, int addIdx, short* weights, short* srcAcc, short* dstAcc, int dim)
     {
-        short* wSub1 = weights + (sub1Idx * dim);
-        short* wSub2 = weights + (sub2Idx * dim);
-        short* wAdd = weights + (addIdx * dim);
-        int i = 0;
-        if (Avx512BW.IsSupported && dim >= 64)
+        short* wSub1 = weights + ((nint)sub1Idx * dim);
+        short* wSub2 = weights + ((nint)sub2Idx * dim);
+        short* wAdd = weights + ((nint)addIdx * dim);
+        nuint i = 0;
+        nuint uDim = (nuint)dim;
+        if (Avx512BW.IsSupported && uDim >= 64)
         {
-            for (; i <= dim - 64; i += 64)
+            for (; i <= uDim - 64; i += 64)
             {
-                (Vector512.Load(srcAcc + i) - Vector512.Load(wSub1 + i) - Vector512.Load(wSub2 + i) + Vector512.Load(wAdd + i)).Store(dstAcc + i);
-                (Vector512.Load(srcAcc + i + 32) - Vector512.Load(wSub1 + i + 32) - Vector512.Load(wSub2 + i + 32) + Vector512.Load(wAdd + i + 32)).Store(dstAcc + i + 32);
+                ((Vector512.Load(srcAcc + i) - Vector512.Load(wSub1 + i)) + (Vector512.Load(wAdd + i) - Vector512.Load(wSub2 + i))).Store(dstAcc + i);
+                ((Vector512.Load(srcAcc + i + 32) - Vector512.Load(wSub1 + i + 32)) + (Vector512.Load(wAdd + i + 32) - Vector512.Load(wSub2 + i + 32))).Store(dstAcc + i + 32);
             }
         }
-        else if (Avx2.IsSupported && dim >= 32)
+        else if (Avx2.IsSupported && uDim >= 32)
         {
-            for (; i <= dim - 32; i += 32)
+            for (; i <= uDim - 32; i += 32)
             {
-                (Vector256.Load(srcAcc + i) - Vector256.Load(wSub1 + i) - Vector256.Load(wSub2 + i) + Vector256.Load(wAdd + i)).Store(dstAcc + i);
-                (Vector256.Load(srcAcc + i + 16) - Vector256.Load(wSub1 + i + 16) - Vector256.Load(wSub2 + i + 16) + Vector256.Load(wAdd + i + 16)).Store(dstAcc + i + 16);
+                ((Vector256.Load(srcAcc + i) - Vector256.Load(wSub1 + i)) + (Vector256.Load(wAdd + i) - Vector256.Load(wSub2 + i))).Store(dstAcc + i);
+                ((Vector256.Load(srcAcc + i + 16) - Vector256.Load(wSub1 + i + 16)) + (Vector256.Load(wAdd + i + 16) - Vector256.Load(wSub2 + i + 16))).Store(dstAcc + i + 16);
             }
         }
-        else if (Vector128.IsHardwareAccelerated && dim >= 16)
+        else if (Vector128.IsHardwareAccelerated && uDim >= 16)
         {
-            for (; i <= dim - 16; i += 16)
+            for (; i <= uDim - 16; i += 16)
             {
-                (Vector128.Load(srcAcc + i) - Vector128.Load(wSub1 + i) - Vector128.Load(wSub2 + i) + Vector128.Load(wAdd + i)).Store(dstAcc + i);
-                (Vector128.Load(srcAcc + i + 8) - Vector128.Load(wSub1 + i + 8) - Vector128.Load(wSub2 + i + 8) + Vector128.Load(wAdd + i + 8)).Store(dstAcc + i + 8);
+                ((Vector128.Load(srcAcc + i) - Vector128.Load(wSub1 + i)) + (Vector128.Load(wAdd + i) - Vector128.Load(wSub2 + i))).Store(dstAcc + i);
+                ((Vector128.Load(srcAcc + i + 8) - Vector128.Load(wSub1 + i + 8)) + (Vector128.Load(wAdd + i + 8) - Vector128.Load(wSub2 + i + 8))).Store(dstAcc + i + 8);
             }
         }
-        for (; i < dim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub1[i] - wSub2[i] + wAdd[i]);
+        for (; i < uDim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub1[i] - wSub2[i] + wAdd[i]);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void SubSubAddAddFeature16(int sub1Idx, int sub2Idx, int add1Idx, int add2Idx, short* weights, short* srcAcc, short* dstAcc, int dim)
     {
-        short* wSub1 = weights + (sub1Idx * dim);
-        short* wSub2 = weights + (sub2Idx * dim);
-        short* wAdd1 = weights + (add1Idx * dim);
-        short* wAdd2 = weights + (add2Idx * dim);
-        int i = 0;
-        if (Avx512BW.IsSupported && dim >= 64)
+        short* wSub1 = weights + ((nint)sub1Idx * dim);
+        short* wSub2 = weights + ((nint)sub2Idx * dim);
+        short* wAdd1 = weights + ((nint)add1Idx * dim);
+        short* wAdd2 = weights + ((nint)add2Idx * dim);
+        nuint i = 0;
+        nuint uDim = (nuint)dim;
+        if (Avx512BW.IsSupported && uDim >= 64)
         {
-            for (; i <= dim - 64; i += 64)
+            for (; i <= uDim - 64; i += 64)
             {
-                (Vector512.Load(srcAcc + i) - Vector512.Load(wSub1 + i) - Vector512.Load(wSub2 + i) + Vector512.Load(wAdd1 + i) + Vector512.Load(wAdd2 + i)).Store(dstAcc + i);
-                (Vector512.Load(srcAcc + i + 32) - Vector512.Load(wSub1 + i + 32) - Vector512.Load(wSub2 + i + 32) + Vector512.Load(wAdd1 + i + 32) + Vector512.Load(wAdd2 + i + 32)).Store(dstAcc + i + 32);
+                ((Vector512.Load(srcAcc + i) + (Vector512.Load(wAdd1 + i) - Vector512.Load(wSub1 + i))) + (Vector512.Load(wAdd2 + i) - Vector512.Load(wSub2 + i))).Store(dstAcc + i);
+                ((Vector512.Load(srcAcc + i + 32) + (Vector512.Load(wAdd1 + i + 32) - Vector512.Load(wSub1 + i + 32))) + (Vector512.Load(wAdd2 + i + 32) - Vector512.Load(wSub2 + i + 32))).Store(dstAcc + i + 32);
             }
         }
-        else if (Avx2.IsSupported && dim >= 32)
+        else if (Avx2.IsSupported && uDim >= 32)
         {
-            for (; i <= dim - 32; i += 32)
+            for (; i <= uDim - 32; i += 32)
             {
-                (Vector256.Load(srcAcc + i) - Vector256.Load(wSub1 + i) - Vector256.Load(wSub2 + i) + Vector256.Load(wAdd1 + i) + Vector256.Load(wAdd2 + i)).Store(dstAcc + i);
-                (Vector256.Load(srcAcc + i + 16) - Vector256.Load(wSub1 + i + 16) - Vector256.Load(wSub2 + i + 16) + Vector256.Load(wAdd1 + i + 16) + Vector256.Load(wAdd2 + i + 16)).Store(dstAcc + i + 16);
+                ((Vector256.Load(srcAcc + i) + (Vector256.Load(wAdd1 + i) - Vector256.Load(wSub1 + i))) + (Vector256.Load(wAdd2 + i) - Vector256.Load(wSub2 + i))).Store(dstAcc + i);
+                ((Vector256.Load(srcAcc + i + 16) + (Vector256.Load(wAdd1 + i + 16) - Vector256.Load(wSub1 + i + 16))) + (Vector256.Load(wAdd2 + i + 16) - Vector256.Load(wSub2 + i + 16))).Store(dstAcc + i + 16);
             }
         }
-        else if (Vector128.IsHardwareAccelerated && dim >= 16)
+        else if (Vector128.IsHardwareAccelerated && uDim >= 16)
         {
-            for (; i <= dim - 16; i += 16)
+            for (; i <= uDim - 16; i += 16)
             {
-                (Vector128.Load(srcAcc + i) - Vector128.Load(wSub1 + i) - Vector128.Load(wSub2 + i) + Vector128.Load(wAdd1 + i) + Vector128.Load(wAdd2 + i)).Store(dstAcc + i);
-                (Vector128.Load(srcAcc + i + 8) - Vector128.Load(wSub1 + i + 8) - Vector128.Load(wSub2 + i + 8) + Vector128.Load(wAdd1 + i + 8) + Vector128.Load(wAdd2 + i + 8)).Store(dstAcc + i + 8);
+                ((Vector128.Load(srcAcc + i) + (Vector128.Load(wAdd1 + i) - Vector128.Load(wSub1 + i))) + (Vector128.Load(wAdd2 + i) - Vector128.Load(wSub2 + i))).Store(dstAcc + i);
+                ((Vector128.Load(srcAcc + i + 8) + (Vector128.Load(wAdd1 + i + 8) - Vector128.Load(wSub1 + i + 8))) + (Vector128.Load(wAdd2 + i + 8) - Vector128.Load(wSub2 + i + 8))).Store(dstAcc + i + 8);
             }
         }
-        for (; i < dim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub1[i] - wSub2[i] + wAdd1[i] + wAdd2[i]);
+        for (; i < uDim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub1[i] - wSub2[i] + wAdd1[i] + wAdd2[i]);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

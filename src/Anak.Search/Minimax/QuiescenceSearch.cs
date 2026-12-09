@@ -79,8 +79,8 @@ public sealed class QuiescenceSearch
             return 0;
         }
 
-        // Periodic hard-time check inside deep QS subtrees to prevent ultra-bullet time forfeits
-        if (_engine != null && (_qsNodes & _engine.TimeManager.CheckMask) == 0 && _engine.IsTimeUp())
+        // Periodic hard-time check at QS root entry (recursive qsDepth > 0 already checked before recursing)
+        if (qsDepth == 0 && _engine != null && (_qsNodes & _engine.TimeManager.CheckMask) == 0 && _engine.IsTimeUp())
         {
             _aborted = true;
             return 0;
@@ -98,7 +98,6 @@ public sealed class QuiescenceSearch
 
         ulong key = board.ZobristKey;
         int originalAlpha = alpha;
-        Move bestMove = Move.Null;
 
         // 1. Transposition Table probe
         TTEntry entry = default;
@@ -176,6 +175,7 @@ public sealed class QuiescenceSearch
             return inCheck ? 0 : standPat;
         }
 
+        Move bestMove = Move.Null;
         // 4. Generate legal moves
         Unsafe.SkipInit(out MoveList moves);
         moves.Clear();
@@ -197,7 +197,7 @@ public sealed class QuiescenceSearch
 
         // 5. Filter and score candidate moves into compact arrays
         Unsafe.SkipInit(out IndexBuffer128 candidateIndices);
-        Unsafe.SkipInit(out ScoreBuffer candidateScores);
+        Unsafe.SkipInit(out ScoreBuffer128 candidateScores);
         int candidateCount = 0;
 
         // Precompute direct-check target masks and discovered-check blocker mask once for QS root quiet-check filtering
@@ -313,25 +313,28 @@ public sealed class QuiescenceSearch
                 moveScore = 1_000_000;
             }
 
-            candidateIndices[candidateCount] = (byte)i;
-            candidateScores[candidateCount] = moveScore;
+            Unsafe.Add(ref Unsafe.As<IndexBuffer128, byte>(ref candidateIndices), candidateCount) = (byte)i;
+            Unsafe.Add(ref Unsafe.As<ScoreBuffer128, int>(ref candidateScores), candidateCount) = (moveScore << 8) | (255 - candidateCount);
             candidateCount++;
         }
 
         if (candidateCount == 0)
         {
-            return standPat != -Value.InfiniteValue ? standPat : alpha;
+            return !inCheck ? standPat : alpha;
         }
 
-        // 6. Search candidates in MVV-LVA order using compact selection sort
+        // 6. Search candidates in MVV-LVA order using tie-preserving swap-to-front selection sort
+        ulong checkMask = _engine != null ? _engine.TimeManager.CheckMask : 511UL;
+        ref byte idxRef = ref Unsafe.As<IndexBuffer128, byte>(ref candidateIndices);
+        ref int scoreRef = ref Unsafe.As<ScoreBuffer128, int>(ref candidateScores);
         for (int step = 0; step < candidateCount; step++)
         {
-            int bestSlot = -1;
-            int bestScore = int.MinValue;
+            int bestSlot = step;
+            int bestScore = Unsafe.Add(ref scoreRef, step);
 
-            for (int i = 0; i < candidateCount; i++)
+            for (int i = step + 1; i < candidateCount; i++)
             {
-                int sc = candidateScores[i];
+                int sc = Unsafe.Add(ref scoreRef, i);
                 if (sc > bestScore)
                 {
                     bestScore = sc;
@@ -339,17 +342,24 @@ public sealed class QuiescenceSearch
                 }
             }
 
-            if (bestSlot < 0 || bestScore == int.MinValue) break;
-
-            ulong checkMask = _engine != null ? _engine.TimeManager.CheckMask : 511UL;
-            if (((++_qsNodes) & checkMask) == 0 && _isTimeUp != null && _isTimeUp())
+            if (bestSlot != step)
             {
-                _aborted = true;
-                return 0;
+                Unsafe.Add(ref scoreRef, bestSlot) = Unsafe.Add(ref scoreRef, step);
+                byte tmpIdx = Unsafe.Add(ref idxRef, bestSlot);
+                Unsafe.Add(ref idxRef, bestSlot) = Unsafe.Add(ref idxRef, step);
+                Unsafe.Add(ref idxRef, step) = tmpIdx;
             }
 
-            Move move = moves[candidateIndices[bestSlot]];
-            candidateScores[bestSlot] = int.MinValue; // Mark as picked
+            if (((++_qsNodes) & checkMask) == 0)
+            {
+                if (_engine != null ? _engine.IsTimeUp() : (_isTimeUp != null && _isTimeUp()))
+                {
+                    _aborted = true;
+                    return 0;
+                }
+            }
+
+            Move move = moves[Unsafe.Add(ref idxRef, step)];
 
             Piece movedPiece = board.GetPieceAt(move.From);
             board.MakeMove(move, out BoardState state, movedPiece);
@@ -384,7 +394,7 @@ public sealed class QuiescenceSearch
 
         TTFlags flag = (alpha > originalAlpha) ? TTFlags.Exact : TTFlags.UpperBound;
         short finalEvalShort = TTEntry.ClampEval(rawEval);
-        _tt?.Store(key, bestMove, 0, TTEntry.ScoreToTt(alpha, ply), _tt?.CurrentAge ?? 1, flag, ActiveExpertId, finalEvalShort);
+        _tt?.Store(key, bestMove, 0, TTEntry.ScoreToTt(alpha, ply), _tt.CurrentAge, flag, ActiveExpertId, finalEvalShort);
         return alpha;
     }
 

@@ -96,11 +96,9 @@ public struct TTEntry
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static short ScoreToTt(int score, int ply)
     {
-        if (score >= TbBound)
-            return (short)(score + ply);
-        if (score <= -TbBound)
-            return (short)(score - ply);
-        return (short)score;
+        if ((uint)(score + (TbBound - 1)) <= (uint)(2 * (TbBound - 1)))
+            return (short)score;
+        return score >= TbBound ? (short)(score + ply) : (short)(score - ply);
     }
 
     /// <summary>
@@ -109,11 +107,9 @@ public struct TTEntry
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int ScoreFromTt(int score, int ply)
     {
-        if (score >= TbBound)
-            return score - ply;
-        if (score <= -TbBound)
-            return score + ply;
-        return score;
+        if ((uint)(score + (TbBound - 1)) <= (uint)(2 * (TbBound - 1)))
+            return score;
+        return score >= TbBound ? score - ply : score + ply;
     }
 
     /// <summary>

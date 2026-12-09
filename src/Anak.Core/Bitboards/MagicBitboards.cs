@@ -8,11 +8,16 @@ namespace Anak.Core;
 
 public static unsafe class MagicBitboards
 {
-    public static readonly MagicEntry[] BishopEntries = new MagicEntry[64];
-    public static readonly MagicEntry[] RookEntries = new MagicEntry[64];
+    public static readonly MagicEntry[] BishopEntries = GC.AllocateArray<MagicEntry>(64, pinned: true);
+    public static readonly MagicEntry[] RookEntries = GC.AllocateArray<MagicEntry>(64, pinned: true);
 
-    private static readonly PextEntry[] _bishopPextEntries = new PextEntry[64];
-    private static readonly PextEntry[] _rookPextEntries = new PextEntry[64];
+    private static readonly PextEntry[] _bishopPextEntries = GC.AllocateArray<PextEntry>(64, pinned: true);
+    private static readonly PextEntry[] _rookPextEntries = GC.AllocateArray<PextEntry>(64, pinned: true);
+
+    private static readonly MagicEntry* _bishopMagicPtr = (MagicEntry*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(BishopEntries));
+    private static readonly MagicEntry* _rookMagicPtr = (MagicEntry*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(RookEntries));
+    private static readonly PextEntry* _bishopPextPtr = (PextEntry*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(_bishopPextEntries));
+    private static readonly PextEntry* _rookPextPtr = (PextEntry*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(_rookPextEntries));
 
     public static readonly ulong[] BishopMasks = new ulong[64];
     public static readonly ulong[] RookMasks = new ulong[64];
@@ -147,13 +152,13 @@ public static unsafe class MagicBitboards
         nuint sq = (byte)square;
         if (Bmi2.X64.IsSupported)
         {
-            ref readonly PextEntry entry = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_bishopPextEntries), sq);
+            ref readonly PextEntry entry = ref _bishopPextPtr[sq];
             nuint index = (nuint)Bmi2.X64.ParallelBitExtract(occupancy, entry.Mask);
             return entry.TablePtr[index];
         }
         else
         {
-            ref readonly MagicEntry entry = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(BishopEntries), sq);
+            ref readonly MagicEntry entry = ref _bishopMagicPtr[sq];
             ulong occ = occupancy & entry.Mask;
             nuint index = (nuint)((occ * entry.Magic) >> entry.Shift);
             return entry.TablePtr[index];
@@ -166,13 +171,13 @@ public static unsafe class MagicBitboards
         nuint sq = (byte)square;
         if (Bmi2.X64.IsSupported)
         {
-            ref readonly PextEntry entry = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_rookPextEntries), sq);
+            ref readonly PextEntry entry = ref _rookPextPtr[sq];
             nuint index = (nuint)Bmi2.X64.ParallelBitExtract(occupancy, entry.Mask);
             return entry.TablePtr[index];
         }
         else
         {
-            ref readonly MagicEntry entry = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(RookEntries), sq);
+            ref readonly MagicEntry entry = ref _rookMagicPtr[sq];
             ulong occ = occupancy & entry.Mask;
             nuint index = (nuint)((occ * entry.Magic) >> entry.Shift);
             return entry.TablePtr[index];

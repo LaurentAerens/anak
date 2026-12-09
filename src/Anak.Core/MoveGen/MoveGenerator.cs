@@ -30,23 +30,27 @@ public static class MoveGenerator
 
         // Pawn checkers
         ulong pawnAttackers = us == Color.White
-            ? Bitboard.WhitePawnAttacks[(int)kingSq]
-            : Bitboard.BlackPawnAttacks[(int)kingSq];
+            ? Bitboard.GetWhitePawnAttacks((int)kingSq)
+            : Bitboard.GetBlackPawnAttacks((int)kingSq);
         checkers |= pawnAttackers & enemyPawns;
 
         // Knight checkers
-        checkers |= Bitboard.KnightAttacks[(int)kingSq] & enemyKnights;
+        checkers |= Bitboard.GetKnightAttacks((int)kingSq) & enemyKnights;
 
         // Bishop / Queen checkers
+        ulong bishopAttacks = 0UL;
         if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0)
         {
-            checkers |= MagicBitboards.GetBishopAttacks(kingSq, occupied) & enemyBq;
+            bishopAttacks = MagicBitboards.GetBishopAttacks(kingSq, occupied);
+            checkers |= bishopAttacks & enemyBq;
         }
 
         // Rook / Queen checkers
+        ulong rookAttacks = 0UL;
         if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0)
         {
-            checkers |= MagicBitboards.GetRookAttacks(kingSq, occupied) & enemyRq;
+            rookAttacks = MagicBitboards.GetRookAttacks(kingSq, occupied);
+            checkers |= rookAttacks & enemyRq;
         }
 
         // 2. King Moves (always generated, in check or not)
@@ -55,10 +59,10 @@ public static class MoveGenerator
             : ((enemyPawns & ~Bitboard.FileA) << 7) | ((enemyPawns & ~Bitboard.FileH) << 9);
 
         ulong enemyKingBb = board.Kings & enemyPieces;
-        ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.KingAttacks[(int)Bitboard.Lsb(enemyKingBb)] : 0UL;
+        ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.GetKingAttacks((int)Bitboard.Lsb(enemyKingBb)) : 0UL;
         ulong unsafeForKing = enemyPawnAttacks | enemyKingAttacks;
 
-        ulong kingTargets = Bitboard.KingAttacks[(int)kingSq] & ~ourPieces & ~unsafeForKing;
+        ulong kingTargets = Bitboard.GetKingAttacks((int)kingSq) & ~ourPieces & ~unsafeForKing;
         ulong occWithoutKing = occupied ^ (1UL << (int)kingSq);
 
         while (kingTargets != 0)
@@ -91,31 +95,28 @@ public static class MoveGenerator
             targetMask = ~ourPieces;
         }
 
-        // 4. Calculate Pinned Pieces
+        // 4. Calculate Pinned Pieces (X-ray through friendly blockers only; skips 2nd magic lookup when unblocked)
         ulong pinnedPieces = 0UL;
-
         ulong pinners = 0UL;
-        if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0)
+        ulong diagBlockers = bishopAttacks & ourPieces;
+        if (diagBlockers != 0)
         {
-            pinners |= MagicBitboards.GetBishopAttacks(kingSq, enemyPieces) & enemyBq;
+            pinners |= MagicBitboards.GetBishopAttacks(kingSq, occupied ^ diagBlockers) & ~bishopAttacks & enemyBq;
         }
-        if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0)
+        ulong orthBlockers = rookAttacks & ourPieces;
+        if (orthBlockers != 0)
         {
-            pinners |= MagicBitboards.GetRookAttacks(kingSq, enemyPieces) & enemyRq;
+            pinners |= MagicBitboards.GetRookAttacks(kingSq, occupied ^ orthBlockers) & ~rookAttacks & enemyRq;
         }
 
         while (pinners != 0)
         {
             Square pinnerSq = Bitboard.PopLsb(ref pinners);
-            ulong blockers = Bitboard.Between[(int)kingSq, (int)pinnerSq] & occupied;
-            if (BitOperations.IsPow2(blockers))
-            {
-                pinnedPieces |= blockers;
-            }
+            pinnedPieces |= Bitboard.Between[(int)kingSq, (int)pinnerSq] & ourPieces;
         }
 
-        // 5. Castling (only legal when not in check)
-        if (numCheckers == 0)
+        // 5. Castling (only legal when not in check and castling rights remain)
+        if (numCheckers == 0 && board.Castling != CastlingRights.None)
         {
             if (us == Color.White)
             {
@@ -172,7 +173,7 @@ public static class MoveGenerator
         while (knights != 0)
         {
             Square from = Bitboard.PopLsb(ref knights);
-            ulong moves = Bitboard.KnightAttacks[(int)from] & targetMask;
+            ulong moves = Bitboard.GetKnightAttacks((int)from) & targetMask;
             while (moves != 0)
             {
                 Square to = Bitboard.PopLsb(ref moves);
@@ -281,7 +282,7 @@ public static class MoveGenerator
                     }
                 }
 
-                ulong attacks = Bitboard.WhitePawnAttacks[(int)from] & enemyPieces & allowedMask;
+                ulong attacks = Bitboard.GetWhitePawnAttacks((int)from) & enemyPieces & allowedMask;
                 while (attacks != 0)
                 {
                     Square to = Bitboard.PopLsb(ref attacks);
@@ -305,7 +306,7 @@ public static class MoveGenerator
                     list.Add(new Move(from, to1, MoveType.KnightPromotion));
                 }
 
-                ulong attacks = Bitboard.WhitePawnAttacks[(int)from] & enemyPieces & allowedMask;
+                ulong attacks = Bitboard.GetWhitePawnAttacks((int)from) & enemyPieces & allowedMask;
                 while (attacks != 0)
                 {
                     Square to = Bitboard.PopLsb(ref attacks);
@@ -404,7 +405,7 @@ public static class MoveGenerator
                     }
                 }
 
-                ulong attacks = Bitboard.BlackPawnAttacks[(int)from] & enemyPieces & allowedMask;
+                ulong attacks = Bitboard.GetBlackPawnAttacks((int)from) & enemyPieces & allowedMask;
                 while (attacks != 0)
                 {
                     Square to = Bitboard.PopLsb(ref attacks);
@@ -428,7 +429,7 @@ public static class MoveGenerator
                     list.Add(new Move(from, to1, MoveType.KnightPromotion));
                 }
 
-                ulong attacks = Bitboard.BlackPawnAttacks[(int)from] & enemyPieces & allowedMask;
+                ulong attacks = Bitboard.GetBlackPawnAttacks((int)from) & enemyPieces & allowedMask;
                 while (attacks != 0)
                 {
                     Square to = Bitboard.PopLsb(ref attacks);
@@ -488,12 +489,22 @@ public static class MoveGenerator
         // 1. Identify Checkers
         ulong checkers = 0UL;
         ulong pawnAttackers = us == Color.White
-            ? Bitboard.WhitePawnAttacks[(int)kingSq]
-            : Bitboard.BlackPawnAttacks[(int)kingSq];
+            ? Bitboard.GetWhitePawnAttacks((int)kingSq)
+            : Bitboard.GetBlackPawnAttacks((int)kingSq);
         checkers |= pawnAttackers & enemyPawns;
-        checkers |= Bitboard.KnightAttacks[(int)kingSq] & enemyKnights;
-        if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0) checkers |= MagicBitboards.GetBishopAttacks(kingSq, occupied) & enemyBq;
-        if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0) checkers |= MagicBitboards.GetRookAttacks(kingSq, occupied) & enemyRq;
+        checkers |= Bitboard.GetKnightAttacks((int)kingSq) & enemyKnights;
+        ulong bishopAttacks = 0UL;
+        if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0)
+        {
+            bishopAttacks = MagicBitboards.GetBishopAttacks(kingSq, occupied);
+            checkers |= bishopAttacks & enemyBq;
+        }
+        ulong rookAttacks = 0UL;
+        if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0)
+        {
+            rookAttacks = MagicBitboards.GetRookAttacks(kingSq, occupied);
+            checkers |= rookAttacks & enemyRq;
+        }
 
         // 2. King Quiet Moves
         ulong enemyPawnAttacks = us == Color.White
@@ -501,10 +512,10 @@ public static class MoveGenerator
             : ((enemyPawns & ~Bitboard.FileA) << 7) | ((enemyPawns & ~Bitboard.FileH) << 9);
 
         ulong enemyKingBb = board.Kings & enemyPieces;
-        ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.KingAttacks[(int)Bitboard.Lsb(enemyKingBb)] : 0UL;
+        ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.GetKingAttacks((int)Bitboard.Lsb(enemyKingBb)) : 0UL;
         ulong unsafeForKing = enemyPawnAttacks | enemyKingAttacks;
 
-        ulong kingTargets = Bitboard.KingAttacks[(int)kingSq] & ~occupied & ~unsafeForKing;
+        ulong kingTargets = Bitboard.GetKingAttacks((int)kingSq) & ~occupied & ~unsafeForKing;
         ulong occWithoutKing = occupied ^ (1UL << (int)kingSq);
 
         while (kingTargets != 0)
@@ -545,24 +556,28 @@ public static class MoveGenerator
             quietTargetMask = ~occupied;
         }
 
-        // 4. Calculate Pinned Pieces
+        // 4. Calculate Pinned Pieces (X-ray through friendly blockers only)
         ulong pinnedPieces = 0UL;
         ulong pinners = 0UL;
-        if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0) pinners |= MagicBitboards.GetBishopAttacks(kingSq, enemyPieces) & enemyBq;
-        if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0) pinners |= MagicBitboards.GetRookAttacks(kingSq, enemyPieces) & enemyRq;
+        ulong diagBlockers = bishopAttacks & ourPieces;
+        if (diagBlockers != 0)
+        {
+            pinners |= MagicBitboards.GetBishopAttacks(kingSq, occupied ^ diagBlockers) & ~bishopAttacks & enemyBq;
+        }
+        ulong orthBlockers = rookAttacks & ourPieces;
+        if (orthBlockers != 0)
+        {
+            pinners |= MagicBitboards.GetRookAttacks(kingSq, occupied ^ orthBlockers) & ~rookAttacks & enemyRq;
+        }
 
         while (pinners != 0)
         {
             Square pinnerSq = Bitboard.PopLsb(ref pinners);
-            ulong blockers = Bitboard.Between[(int)kingSq, (int)pinnerSq] & occupied;
-            if (BitOperations.IsPow2(blockers))
-            {
-                pinnedPieces |= blockers;
-            }
+            pinnedPieces |= Bitboard.Between[(int)kingSq, (int)pinnerSq] & ourPieces;
         }
 
-        // 5. Castling (only legal when not in check)
-        if (numCheckers == 0)
+        // 5. Castling (only legal when not in check and castling rights remain)
+        if (numCheckers == 0 && board.Castling != CastlingRights.None)
         {
             if (us == Color.White)
             {
@@ -619,7 +634,7 @@ public static class MoveGenerator
         while (knights != 0)
         {
             Square from = Bitboard.PopLsb(ref knights);
-            ulong moves = Bitboard.KnightAttacks[(int)from] & quietTargetMask;
+            ulong moves = Bitboard.GetKnightAttacks((int)from) & quietTargetMask;
             while (moves != 0)
             {
                 Square to = Bitboard.PopLsb(ref moves);
@@ -784,23 +799,28 @@ public static class MoveGenerator
         ulong enemyRq = (board.Rooks | board.Queens) & enemyPieces;
 
         // 1. King Captures
-        ulong enemyPawnAttacks = us == Color.White
-            ? ((enemyPawns & ~Bitboard.FileA) >> 9) | ((enemyPawns & ~Bitboard.FileH) >> 7)
-            : ((enemyPawns & ~Bitboard.FileA) << 7) | ((enemyPawns & ~Bitboard.FileH) << 9);
-
-        ulong enemyKingBb = board.Kings & enemyPieces;
-        ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.KingAttacks[(int)Bitboard.Lsb(enemyKingBb)] : 0UL;
-        ulong unsafeForKing = enemyPawnAttacks | enemyKingAttacks;
-
-        ulong kingTargets = Bitboard.KingAttacks[(int)kingSq] & enemyPieces & ~unsafeForKing;
-        ulong occWithoutKing = occupied ^ (1UL << (int)kingSq);
-
-        while (kingTargets != 0)
+        ulong kingCandidates = Bitboard.GetKingAttacks((int)kingSq) & enemyPieces;
+        if (kingCandidates != 0)
         {
-            Square to = Bitboard.PopLsb(ref kingTargets);
-            if (!IsSquareAttackedCustom(to, occWithoutKing, enemyKnights, enemyBq, enemyRq))
+            ulong enemyPawnAttacks = us == Color.White
+                ? ((enemyPawns & ~Bitboard.FileA) >> 9) | ((enemyPawns & ~Bitboard.FileH) >> 7)
+                : ((enemyPawns & ~Bitboard.FileA) << 7) | ((enemyPawns & ~Bitboard.FileH) << 9);
+
+            ulong enemyKingBb = board.Kings & enemyPieces;
+            ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.GetKingAttacks((int)Bitboard.Lsb(enemyKingBb)) : 0UL;
+            ulong kingTargets = kingCandidates & ~(enemyPawnAttacks | enemyKingAttacks);
+
+            if (kingTargets != 0)
             {
-                list.Add(new Move(kingSq, to, MoveType.Capture));
+                ulong occWithoutKing = occupied ^ (1UL << (int)kingSq);
+                while (kingTargets != 0)
+                {
+                    Square to = Bitboard.PopLsb(ref kingTargets);
+                    if (!IsSquareAttackedCustom(to, occWithoutKing, enemyKnights, enemyBq, enemyRq))
+                    {
+                        list.Add(new Move(kingSq, to, MoveType.Capture));
+                    }
+                }
             }
         }
 
@@ -835,7 +855,7 @@ public static class MoveGenerator
         while (knights != 0)
         {
             Square from = Bitboard.PopLsb(ref knights);
-            ulong moves = Bitboard.KnightAttacks[(int)from] & targetMask;
+            ulong moves = Bitboard.GetKnightAttacks((int)from) & targetMask;
             while (moves != 0)
             {
                 Square to = Bitboard.PopLsb(ref moves);
@@ -880,7 +900,8 @@ public static class MoveGenerator
         // 7. Pawn Captures & Promotions
         if (us == Color.White)
         {
-            ulong pawns = board.Pawns & ourPieces;
+            ulong pawns = (board.Pawns & ourPieces) &
+                          (((enemyPieces & ~Bitboard.FileH) >> 7) | ((enemyPieces & ~Bitboard.FileA) >> 9) | Bitboard.Rank7);
             while (pawns != 0)
             {
                 Square from = Bitboard.PopLsb(ref pawns);
@@ -907,7 +928,7 @@ public static class MoveGenerator
                 ulong allowedCapMask = isPinned ? (targetMask & Bitboard.Line[(int)kingSq, (int)from]) : targetMask;
 
                 // Captures
-                ulong attacks = Bitboard.WhitePawnAttacks[(int)from] & enemyPieces & allowedCapMask;
+                ulong attacks = Bitboard.GetWhitePawnAttacks((int)from) & enemyPieces & allowedCapMask;
                 if (r == 6) // Promotion Capture
                 {
                     while (attacks != 0)
@@ -956,7 +977,8 @@ public static class MoveGenerator
         }
         else // Black Pawns
         {
-            ulong pawns = board.Pawns & ourPieces;
+            ulong pawns = (board.Pawns & ourPieces) &
+                          (((enemyPieces & ~Bitboard.FileA) << 7) | ((enemyPieces & ~Bitboard.FileH) << 9) | Bitboard.Rank2);
             while (pawns != 0)
             {
                 Square from = Bitboard.PopLsb(ref pawns);
@@ -983,7 +1005,7 @@ public static class MoveGenerator
                 ulong allowedCapMask = isPinned ? (targetMask & Bitboard.Line[(int)kingSq, (int)from]) : targetMask;
 
                 // Captures
-                ulong attacks = Bitboard.BlackPawnAttacks[(int)from] & enemyPieces & allowedCapMask;
+                ulong attacks = Bitboard.GetBlackPawnAttacks((int)from) & enemyPieces & allowedCapMask;
                 if (r == 1) // Promotion Capture
                 {
                     while (attacks != 0)
@@ -1338,7 +1360,7 @@ public static class MoveGenerator
     {
         int s = (byte)sq;
 
-        if (enemyKnights != 0 && (Bitboard.KnightAttacks[s] & enemyKnights) != 0) return true;
+        if ((Bitboard.GetKnightAttacks(s) & enemyKnights) != 0) return true;
 
         if ((enemyBq & Bitboard.GetBishopRays(sq)) != 0 && (MagicBitboards.GetBishopAttacks(sq, occ) & enemyBq) != 0) return true;
 

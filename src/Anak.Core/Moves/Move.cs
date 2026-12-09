@@ -64,16 +64,28 @@ public readonly struct Move : IEquatable<Move>, IComparable<Move>
         get => (_data & 0x8000) != 0;
     }
 
+    public bool IsQuiet
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (_data & 0xC000) == 0;
+    }
+
+    public bool IsTactical
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (_data & 0xC000) != 0;
+    }
+
     public bool IsCastling
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Type is MoveType.KingCastle or MoveType.QueenCastle;
+        get => (_data & 0xE000) == 0x2000;
     }
 
     public bool IsEnPassant
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Type == MoveType.EnPassant;
+        get => (_data & 0xF000) == 0x5000;
     }
 
     public PieceType PromotionPieceType
@@ -93,7 +105,10 @@ public readonly struct Move : IEquatable<Move>, IComparable<Move>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int CompareTo(Move other) => _data.CompareTo(other._data);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator ==(Move left, Move right) => left._data == right._data;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator !=(Move left, Move right) => left._data != right._data;
 
     public string ToUci()

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Anak.Core;
 
 namespace Anak.Search;
@@ -317,7 +318,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     {
         int d = Math.Clamp(depth, 0, MaxSearchDepth - 1);
         int m = Math.Clamp(moveIndex, 0, 127);
-        return _lmrTable[(d << 7) | m];
+        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_lmrTable), (d << 7) | m);
     }
 
     private void InitLmrTable()
@@ -1414,7 +1415,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (movesSearched == 0)
                 {
                     // PV move searched with full window
-                    score = -AlphaBeta(ref board, depth - 1, -beta, -alpha, ply: 1, isPv: true, cutNode: false, cancellationToken);
+                    score = -AlphaBeta<PvNode>(ref board, depth - 1, -beta, -alpha, ply: 1, cutNode: false, cancellationToken);
                 }
                 else
                 {
@@ -1433,17 +1434,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                     int nextDepth = depth - 1;
                     int searchDepth = Math.Max(0, nextDepth - r);
-                    score = -AlphaBeta(ref board, searchDepth, -alpha - 1, -alpha, ply: 1, isPv: false, cutNode: true, cancellationToken);
+                    score = -AlphaBeta<NonPvNode>(ref board, searchDepth, -alpha - 1, -alpha, ply: 1, cutNode: true, cancellationToken);
 
                     if (!_engine._stopped && score > alpha && searchDepth < nextDepth)
                     {
-                        score = -AlphaBeta(ref board, nextDepth, -alpha - 1, -alpha, ply: 1, isPv: false, cutNode: true, cancellationToken);
+                        score = -AlphaBeta<NonPvNode>(ref board, nextDepth, -alpha - 1, -alpha, ply: 1, cutNode: true, cancellationToken);
                     }
 
                     if (!_engine._stopped && score > alpha)
                     {
                         // Full window re-search on PVS fail-high
-                        score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply: 1, isPv: true, cutNode: false, cancellationToken);
+                        score = -AlphaBeta<PvNode>(ref board, nextDepth, -beta, -alpha, ply: 1, cutNode: false, cancellationToken);
                     }
                 }
 
@@ -1538,21 +1539,38 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             return bestScore;
         }
 
+        private interface INodeType
+        {
+            static abstract bool IsPv { get; }
+        }
+
+        private readonly struct PvNode : INodeType
+        {
+            public static bool IsPv => true;
+        }
+
+        private readonly struct NonPvNode : INodeType
+        {
+            public static bool IsPv => false;
+        }
+
         /// <summary>
         /// Negamax search with Principal Variation Search, Transposition Table, and dynamic pruning.
+        /// Generic on <typeparamref name="TNode"/> so RyuJIT dead-code-eliminates all PV/Non-PV branches.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private int AlphaBeta(
+        private int AlphaBeta<TNode>(
             ref Board board,
             int depth,
             int alpha,
             int beta,
             int ply,
-            bool isPv,
             bool cutNode,
             CancellationToken cancellationToken,
             int knownInCheck = -1)
+            where TNode : struct, INodeType
         {
+            bool isPv = TNode.IsPv;
             if (_engine._stopped)
             {
                 return 0;
@@ -1645,18 +1663,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 return 0;
             }
 
-            // 3b. Syzygy Tablebase WDL Probe (register-first check + strictly on zero HalfmoveClock right after captures/pawn pushes
-            // so 50-move WDL semantics are exact and non-zeroing shuffling plies never stall on disk I/O)
-            if (board.HalfmoveClock == 0 &&
+            // 3b. Syzygy Tablebase WDL Probe (check TB availability first to avoid PopCount when no TB is loaded)
+            if (_engine.Tablebase is { MaxPieces: > 0 } inTreeTb &&
+                board.HalfmoveClock == 0 &&
                 board.Castling == CastlingRights.None &&
-                BitOperations.PopCount(board.Occupied) <= 7 &&
-                ply > 0 &&
-                _engine.Tablebase is { MaxPieces: > 0 } inTreeTb &&
                 depth >= inTreeTb.SyzygyProbeDepth &&
-                BitOperations.PopCount(board.Occupied) <= inTreeTb.MaxPieces &&
+                ply > 0 &&
                 _stack[ply].ExcludedMove.IsNull)
             {
-                if (inTreeTb.TryProbeWdlNoCount(in board, out int wdl))
+                int pieceCount = BitOperations.PopCount(board.Occupied);
+                if (pieceCount <= 7 && pieceCount <= inTreeTb.MaxPieces &&
+                    inTreeTb.TryProbeWdlNoCount(in board, out int wdl))
                 {
                     TbHits++;
                     int tbScore = wdl switch
@@ -1798,7 +1815,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _stack[ply].CurrentMove = Move.Null;
                 _stack[ply].MovedPiece = Piece.None;
 
-                int nullScore = -AlphaBeta(ref board, nullDepth, -beta, -beta + 1, ply + 1, isPv: false, cutNode: !cutNode, cancellationToken, knownInCheck: 0);
+                int nullScore = -AlphaBeta<NonPvNode>(ref board, nullDepth, -beta, -beta + 1, ply + 1, cutNode: !cutNode, cancellationToken, knownInCheck: 0);
                 _incEval?.RollbackTo(ply);
                 board.UnmakeNullMove(in nullState);
 
@@ -1820,50 +1837,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 Math.Abs(beta) < TTEntry.MateBound &&
                 (!ttHit || entry.Depth < depth - 3 || ttScore >= probCutBeta))
             {
-                int probCutDepth = depth - 4;
-                int seeThreshold = probCutBeta - eval;
-
-                Unsafe.SkipInit(out MoveList pcMoves);
-                pcMoves.Clear();
-                MoveGenerator.GenerateLegalCaptures(in board, ref pcMoves);
-
-                for (int i = 0; i < pcMoves.Count; i++)
+                if (TryProbCut(ref board, key, depth, probCutBeta, eval, ply, cutNode, cancellationToken, out int pcResult))
                 {
-                    Move pcMove = pcMoves[i];
-                    if (!StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, pcMove, seeThreshold))
-                    {
-                        continue;
-                    }
-
-                    Piece pcMovedPiece = board.GetPieceAt(pcMove.From);
-                    board.MakeMove(pcMove, out BoardState pcState, pcMovedPiece);
-                    _engine._searchTrace?.WriteEdge(key, board.ZobristKey, pcMove);
-                    _tt.Prefetch(board.ZobristKey);
-                    Nodes++;
-                    _incEval?.PushMove(pcMove, pcMovedPiece, pcState.CapturedPiece, in board);
-
-                    _stack[ply].CurrentMove = pcMove;
-                    _stack[ply].MovedPiece = pcMovedPiece;
-
-                    int pcScore = -_qsearch.Search(ref board, -probCutBeta, -probCutBeta + 1, ply + 1);
-                    if (pcScore >= probCutBeta && probCutDepth > 0 && !_engine._stopped && !cancellationToken.IsCancellationRequested)
-                    {
-                        pcScore = -AlphaBeta(ref board, probCutDepth, -probCutBeta, -probCutBeta + 1, ply + 1, isPv: false, cutNode: !cutNode, cancellationToken);
-                    }
-
-                    board.UnmakeMove(pcMove, in pcState, pcMovedPiece);
-                    _incEval?.RollbackTo(ply);
-
-                    if (_engine._stopped || cancellationToken.IsCancellationRequested)
-                    {
-                        return 0;
-                    }
-
-                    if (pcScore >= probCutBeta)
-                    {
-                        _tt.Store(key, pcMove, (byte)Math.Clamp(probCutDepth, 0, 255), TTEntry.ScoreToTt(pcScore, ply), _tt.CurrentAge, TTFlags.LowerBound, _activeExpertId);
-                        return pcScore;
-                    }
+                    return pcResult;
                 }
             }
 
@@ -1879,7 +1855,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _stack[ply].ExcludedMove = entry.BestMove;
                 int sDepth = (depth - 1) / 2;
 
-                int sScore = AlphaBeta(ref board, sDepth, singularBeta - 1, singularBeta, ply, isPv: false, cutNode: cutNode, cancellationToken);
+                int sScore = AlphaBeta<NonPvNode>(ref board, sDepth, singularBeta - 1, singularBeta, ply, cutNode: cutNode, cancellationToken, knownInCheck: inCheck ? 1 : 0);
                 _stack[ply].ExcludedMove = Move.Null;
 
                 if (_engine._stopped || cancellationToken.IsCancellationRequested)
@@ -1935,76 +1911,79 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             Span<Piece> capturesSearchedVictim = stackalloc Piece[32];
             int capturesCount = 0;
 
+            ref SearchStack ss = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_stack), ply);
+            Move excludedMove = ss.ExcludedMove;
+            Move killer0 = ss.Killer0;
+            Move killer1 = ss.Killer1;
+            bool canPruneBase = !isPv && !inCheck;
+            bool futilityD1D2 = depth <= 2 && eval + (_engine.FutilityMarginD1D2 * depth) <= alpha;
+            bool futilityD3 = depth == 3 && staticEval + (_engine.FutilityMarginD3 * depth) <= alpha;
+            int lmpThreshold = _engine.LmpBase + ((improving ? _engine.LmpMultiplier : 1) * depth * depth);
+            int seeCaptureLimit = -_engine.SeeCaptureMargin * depth;
+            int seeQuietLimit = -_engine.SeeQuietMargin * depth * depth;
+            int lmrMinMoves = isPv ? 2 : 1;
+
             while (picker.Next(out Move move))
             {
                 // Skip singular extension excluded move
-                if (move == _stack[ply].ExcludedMove)
+                if (move == excludedMove)
                 {
                     continue;
                 }
 
-                bool isQuiet = !move.IsCapture && !move.IsPromotion;
+                bool isQuiet = move.IsQuiet;
                 int givesCheckState = -1;
 
                 // Pre-move pruning (exempt checking moves and positions where a mate threat was seen)
-                if (!isPv && !inCheck && bestScore > -TTEntry.MateBound)
+                if (canPruneBase && bestScore > -TTEntry.MateBound)
                 {
-                    // Bad Captures Pruning at shallow depth
-                    if (depth <= 2 && picker.Stage == MovePickerStage.BadCaptures && !GivesCheckCached(in board, move, ref givesCheckState))
+                    if (isQuiet)
                     {
-                        continue;
-                    }
-
-                    // Shallow Futility Pruning for non-tactical quiet moves at shallow depth
-                    if (isQuiet && movesSearched > 0)
-                    {
-                        if (depth <= 2 && eval + (_engine.FutilityMarginD1D2 * depth) <= alpha && !GivesCheckCached(in board, move, ref givesCheckState))
+                        // Shallow Futility Pruning for non-tactical quiet moves at shallow depth
+                        if (movesSearched > 0 && (futilityD1D2 || futilityD3) && !GivesCheckCached(in board, move, ref givesCheckState))
                         {
                             continue;
                         }
-                        if (depth == 3 && staticEval + (_engine.FutilityMarginD3 * depth) <= alpha && !GivesCheckCached(in board, move, ref givesCheckState))
+
+                        // Late Move Pruning (LMP) for quiet moves
+                        if (depth <= 4 && movesSearched >= lmpThreshold && !GivesCheckCached(in board, move, ref givesCheckState))
                         {
                             continue;
-                        }
-                    }
-
-                    // Late Move Pruning (LMP) for quiet moves
-                    if (depth <= 4 && isQuiet)
-                    {
-                        int lmpThreshold = _engine.LmpBase + ((improving ? _engine.LmpMultiplier : 1) * depth * depth);
-                        if (movesSearched >= lmpThreshold && !GivesCheckCached(in board, move, ref givesCheckState))
-                        {
-                            continue;
-                        }
-                    }
-
-                    // Static Exchange Evaluation (SEE) Pruning
-                    if (movesSearched > 0)
-                    {
-                        // Bad Captures Pruning: Prune clearly losing exchanges at shallow depths
-                        if (depth <= 5 && move.IsCapture && !move.IsPromotion)
-                        {
-                            if (picker.CurrentSee < -_engine.SeeCaptureMargin * depth && !GivesCheckCached(in board, move, ref givesCheckState))
-                            {
-                                continue;
-                            }
                         }
 
                         // Quiet SEE Pruning: Prune quiet moves that blunder pieces onto attacked squares
-                        if (depth <= 4 && isQuiet)
+                        if (movesSearched > 0 && depth <= 4 &&
+                            !StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, move, seeQuietLimit) &&
+                            !GivesCheckCached(in board, move, ref givesCheckState))
                         {
-                            if (!StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, move, -_engine.SeeQuietMargin * depth * depth) && !GivesCheckCached(in board, move, ref givesCheckState))
-                            {
-                                continue;
-                            }
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        // Bad Captures Pruning at shallow depth
+                        if (depth <= 2 && picker.Stage == MovePickerStage.BadCaptures && !GivesCheckCached(in board, move, ref givesCheckState))
+                        {
+                            continue;
+                        }
+
+                        // Bad Captures SEE Pruning: Prune clearly losing exchanges at shallow depths
+                        if (movesSearched > 0 && depth <= 5 && move.IsCapture && !move.IsPromotion &&
+                            picker.CurrentSee < seeCaptureLimit &&
+                            !GivesCheckCached(in board, move, ref givesCheckState))
+                        {
+                            continue;
                         }
                     }
                 }
 
-                if (openness < 0.0f && depth >= 3 && movesSearched > (isPv ? 2 : 1) && !inCheck && isQuiet)
+                if (openness < 0.0f && depth >= 3 && movesSearched > lmrMinMoves && !inCheck && isQuiet)
                 {
                     openness = GetOpenness(in board);
                 }
+
+                int extension = (move == ttMove) ? singularExtension : 0;
+                int nextDepth = depth - 1 + extension;
 
                 Piece movedPiece = board.GetPieceAt(move.From);
                 board.MakeMove(move, out BoardState state, movedPiece);
@@ -2013,26 +1992,22 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 Nodes++;
                 _incEval?.PushMove(move, movedPiece, state.CapturedPiece, in board);
 
-                _stack[ply].CurrentMove = move;
-                _stack[ply].MovedPiece = movedPiece;
-
-                int extension = (move == ttMove) ? singularExtension : 0;
-                int nextDepth = depth - 1 + extension;
+                ss.CurrentMove = move;
+                ss.MovedPiece = movedPiece;
 
                 int score;
                 if (movesSearched == 0)
                 {
                     // PV move searched with full window
-                    score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply + 1, isPv, cutNode: isPv ? false : !cutNode, cancellationToken, givesCheckState);
+                    score = -AlphaBeta<TNode>(ref board, nextDepth, -beta, -alpha, ply + 1, cutNode: TNode.IsPv ? false : !cutNode, cancellationToken, givesCheckState);
                 }
                 else
                 {
                     // Late Move Reductions (LMR) for quiet moves and late non-winning captures
                     int r = 0;
-                    if (depth >= 3 && movesSearched > (isPv ? 2 : 1) && !inCheck)
+                    if (depth >= 3 && movesSearched > lmrMinMoves && !inCheck)
                     {
-                        if (!move.IsCapture && !move.IsPromotion &&
-                            move != _stack[ply].Killer0 && move != _stack[ply].Killer1)
+                        if (isQuiet && move != killer0 && move != killer1)
                         {
                             r = _engine.GetLmrReduction(depth, movesSearched);
                             r = SearchHeuristics.AdjustLmrForTopology(r, openness, isPv, isTactical: false, inCheck: false);
@@ -2076,7 +2051,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     }
 
                     int searchDepth = Math.Max(0, nextDepth - r);
-                    score = -AlphaBeta(ref board, searchDepth, -alpha - 1, -alpha, ply + 1, isPv: false, cutNode: true, cancellationToken, givesCheckState);
+                    score = -AlphaBeta<NonPvNode>(ref board, searchDepth, -alpha - 1, -alpha, ply + 1, cutNode: true, cancellationToken, givesCheckState);
 
                     if (!_engine._stopped && score > alpha && searchDepth < nextDepth)
                     {
@@ -2085,14 +2060,14 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         int reSearchDepth = Math.Max(0, nextDepth + (doDeeperSearch ? 1 : 0) - (doShallowerSearch ? 1 : 0));
                         if (reSearchDepth > searchDepth)
                         {
-                            score = -AlphaBeta(ref board, reSearchDepth, -alpha - 1, -alpha, ply + 1, isPv: false, cutNode: !cutNode, cancellationToken, givesCheckState);
+                            score = -AlphaBeta<NonPvNode>(ref board, reSearchDepth, -alpha - 1, -alpha, ply + 1, cutNode: !cutNode, cancellationToken, givesCheckState);
                         }
                     }
 
                     if (!_engine._stopped && isPv && score > alpha)
                     {
                         // PVS re-search with full window on fail-high
-                        score = -AlphaBeta(ref board, nextDepth, -beta, -alpha, ply + 1, isPv: true, cutNode: false, cancellationToken, givesCheckState);
+                        score = -AlphaBeta<PvNode>(ref board, nextDepth, -beta, -alpha, ply + 1, cutNode: false, cancellationToken, givesCheckState);
                     }
                 }
 
@@ -2200,6 +2175,70 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             return bestScore;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+        private bool TryProbCut(
+            ref Board board,
+            ulong key,
+            int depth,
+            int probCutBeta,
+            int eval,
+            int ply,
+            bool cutNode,
+            CancellationToken cancellationToken,
+            out int result)
+        {
+            int probCutDepth = depth - 4;
+            int seeThreshold = probCutBeta - eval;
+
+            Unsafe.SkipInit(out MoveList pcMoves);
+            pcMoves.Clear();
+            MoveGenerator.GenerateLegalCaptures(in board, ref pcMoves);
+
+            for (int i = 0; i < pcMoves.Count; i++)
+            {
+                Move pcMove = pcMoves[i];
+                if (!StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, pcMove, seeThreshold))
+                {
+                    continue;
+                }
+
+                Piece pcMovedPiece = board.GetPieceAt(pcMove.From);
+                board.MakeMove(pcMove, out BoardState pcState, pcMovedPiece);
+                _engine._searchTrace?.WriteEdge(key, board.ZobristKey, pcMove);
+                _tt.Prefetch(board.ZobristKey);
+                Nodes++;
+                _incEval?.PushMove(pcMove, pcMovedPiece, pcState.CapturedPiece, in board);
+
+                _stack[ply].CurrentMove = pcMove;
+                _stack[ply].MovedPiece = pcMovedPiece;
+
+                int pcScore = -_qsearch.Search(ref board, -probCutBeta, -probCutBeta + 1, ply + 1);
+                if (pcScore >= probCutBeta && probCutDepth > 0 && !_engine._stopped && !cancellationToken.IsCancellationRequested)
+                {
+                    pcScore = -AlphaBeta<NonPvNode>(ref board, probCutDepth, -probCutBeta, -probCutBeta + 1, ply + 1, cutNode: !cutNode, cancellationToken);
+                }
+
+                board.UnmakeMove(pcMove, in pcState, pcMovedPiece);
+                _incEval?.RollbackTo(ply);
+
+                if (_engine._stopped || cancellationToken.IsCancellationRequested)
+                {
+                    result = 0;
+                    return true;
+                }
+
+                if (pcScore >= probCutBeta)
+                {
+                    _tt.Store(key, pcMove, (byte)Math.Clamp(probCutDepth, 0, 255), TTEntry.ScoreToTt(pcScore, ply), _tt.CurrentAge, TTFlags.LowerBound, _activeExpertId);
+                    result = pcScore;
+                    return true;
+                }
+            }
+
+            result = 0;
+            return false;
         }
 
         /// <summary>
