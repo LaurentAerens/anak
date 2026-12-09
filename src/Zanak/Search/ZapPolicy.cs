@@ -114,8 +114,8 @@ public sealed class ZapPolicy
         // 4) Safe queen promotion
         if (TryGetSafeQueenPromotion(ref board, out move)) return true;
 
-        // Immediate LVA recapture when the opponent just captured on lastMove.To (SEE >= 0)
-        if (lastMove.IsCapture && TryGetLvaRecapture(in board, lastMove, out move)) return true;
+        // 4.5) Immediate LVA recapture of a Queen when the opponent just captured on lastMove.To (SEE >= 0)
+        if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyQueens, out move)) return true;
 
         // 5) Take queen (not free) with pawn
         if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Pawn, lastMove, out move)) return true;
@@ -131,6 +131,9 @@ public sealed class ZapPolicy
 
         // 9) Rook evasion
         if (TryEvadeThreatenedPieces(ref board, board.Rooks & ourPieces, PieceType.Rook, 500, out move)) return true;
+
+        // 9.5) Immediate LVA recapture of a Rook
+        if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyRooks, out move)) return true;
 
         // 10) Take queen (not free) with rook
         if (TryGetWinningCaptureByAttacker(ref board, enemyQueens, PieceType.Rook, lastMove, out move)) return true;
@@ -150,6 +153,9 @@ public sealed class ZapPolicy
         // 15) Knight evasion
         if (TryEvadeThreatenedPieces(ref board, board.Knights & ourPieces, PieceType.Knight, 320, out move)) return true;
 
+        // 15.5) Immediate LVA recapture of a Minor piece
+        if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyBishops | enemyKnights, out move)) return true;
+
         // 16) Take bishop (not free) with pawn
         if (TryGetWinningCaptureByAttacker(ref board, enemyBishops, PieceType.Pawn, lastMove, out move)) return true;
 
@@ -165,6 +171,9 @@ public sealed class ZapPolicy
         // 20) Take free pawn
         if (TryGetFreePawnCapture(ref board, enemyPawns, lastMove, out move)) return true;
 
+        // 20.5) Immediate LVA recapture of a Pawn
+        if (lastMove.IsCapture && TryGetSafeLvaRecaptureForMask(ref board, lastMove, enemyPawns, out move)) return true;
+
         // 21) Pawn evasion
         if (TryEvadeThreatenedPawns(ref board, board.Pawns & ourPieces, out move)) return true;
 
@@ -175,7 +184,7 @@ public sealed class ZapPolicy
         if (TryGetWinningCaptureByAttacker(ref board, enemyBishops, PieceType.Knight, lastMove, out move)) return true;
 
         // 23.5) Simplifying equal trade (Queen/Rook/Minor) when materially ahead (>= +200 cp)
-        if (TryGetSimplifyingTrade(in board, out move)) return true;
+        if (TryGetSimplifyingTrade(ref board, out move)) return true;
 
         // 24) Safe pawn push (ranks 6-7 first, then safe passed pawns)
         bool isEndgame = board.Queens == 0;
@@ -184,13 +193,13 @@ public sealed class ZapPolicy
         // 24.5) Phase-aware bitboard quiet rules (zero move-gen)
         if (!isEndgame)
         {
-            if (TryGetSafeCastling(in board, out move)) return true;
+            if (TryGetSafeCastling(ref board, out move)) return true;
             if (TryGetSafeMinorDevelopment(ref board, out move)) return true;
             if (TryGetSafeCentralPawnPush(ref board, out move)) return true;
         }
         else
         {
-            if (TryGetSafeEndgameKingMove(in board, out move)) return true;
+            if (TryGetSafeEndgameKingMove(ref board, out move)) return true;
         }
 
         // 25) Fallback
@@ -1504,7 +1513,9 @@ public sealed class ZapPolicy
                     {
                         Move dbl = new Move(from, toDouble, MoveType.DoublePawnPush);
                         if (board.IsLegal(in dbl) &&
-                            HasNonLosingDestination(ref board, dbl))
+                            HasNonLosingDestination(ref board, dbl) &&
+                            !AllowsMateIn1InPlace(ref board, dbl) &&
+                            !IntroducesHigherPieceLoss(ref board, dbl, 0))
                         {
                             move = dbl;
                             return true;
@@ -1514,7 +1525,9 @@ public sealed class ZapPolicy
 
                 Move m = new Move(from, to, MoveType.Quiet);
                 if (board.IsLegal(in m) &&
-                    HasNonLosingDestination(ref board, m))
+                    HasNonLosingDestination(ref board, m) &&
+                    !AllowsMateIn1InPlace(ref board, m) &&
+                    !IntroducesHigherPieceLoss(ref board, m, 0))
                 {
                     move = m;
                     return true;
@@ -1530,7 +1543,7 @@ public sealed class ZapPolicy
     /// Step 24.5a (Opening/Middlegame): Safe castling (kingside first, then queenside). O(1) zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSafeCastling(in Board board, out Move move)
+    private static bool TryGetSafeCastling(ref Board board, out Move move)
     {
         Color us = board.SideToMove;
         CastlingRights rights = board.Castling;
@@ -1539,7 +1552,9 @@ public sealed class ZapPolicy
             if ((rights & CastlingRights.WhiteKingside) != 0)
             {
                 Move ks = new Move(Square.E1, Square.G1, MoveType.KingCastle);
-                if (board.IsLegal(in ks))
+                if (board.IsLegal(in ks) &&
+                    !AllowsMateIn1InPlace(ref board, ks) &&
+                    !IntroducesHigherPieceLoss(ref board, ks, 0))
                 {
                     move = ks;
                     return true;
@@ -1548,7 +1563,9 @@ public sealed class ZapPolicy
             if ((rights & CastlingRights.WhiteQueenside) != 0)
             {
                 Move qs = new Move(Square.E1, Square.C1, MoveType.QueenCastle);
-                if (board.IsLegal(in qs))
+                if (board.IsLegal(in qs) &&
+                    !AllowsMateIn1InPlace(ref board, qs) &&
+                    !IntroducesHigherPieceLoss(ref board, qs, 0))
                 {
                     move = qs;
                     return true;
@@ -1560,7 +1577,9 @@ public sealed class ZapPolicy
             if ((rights & CastlingRights.BlackKingside) != 0)
             {
                 Move ks = new Move(Square.E8, Square.G8, MoveType.KingCastle);
-                if (board.IsLegal(in ks))
+                if (board.IsLegal(in ks) &&
+                    !AllowsMateIn1InPlace(ref board, ks) &&
+                    !IntroducesHigherPieceLoss(ref board, ks, 0))
                 {
                     move = ks;
                     return true;
@@ -1569,7 +1588,9 @@ public sealed class ZapPolicy
             if ((rights & CastlingRights.BlackQueenside) != 0)
             {
                 Move qs = new Move(Square.E8, Square.C8, MoveType.QueenCastle);
-                if (board.IsLegal(in qs))
+                if (board.IsLegal(in qs) &&
+                    !AllowsMateIn1InPlace(ref board, qs) &&
+                    !IntroducesHigherPieceLoss(ref board, qs, 0))
                 {
                     move = qs;
                     return true;
@@ -1606,7 +1627,9 @@ public sealed class ZapPolicy
                 Square to = Bitboard.PopLsb(ref targets);
                 Move m = new Move(from, to, MoveType.Quiet);
                 if (board.IsLegal(in m) &&
-                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1))
+                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1) &&
+                    !AllowsMateIn1InPlace(ref board, m) &&
+                    !IntroducesHigherPieceLoss(ref board, m, 0))
                 {
                     move = m;
                     return true;
@@ -1624,7 +1647,9 @@ public sealed class ZapPolicy
                 Square to = Bitboard.PopLsb(ref targets);
                 Move m = new Move(from, to, MoveType.Quiet);
                 if (board.IsLegal(in m) &&
-                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1))
+                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1) &&
+                    !AllowsMateIn1InPlace(ref board, m) &&
+                    !IntroducesHigherPieceLoss(ref board, m, 0))
                 {
                     move = m;
                     return true;
@@ -1661,7 +1686,9 @@ public sealed class ZapPolicy
             {
                 Move dbl = new Move(from, dblTo, MoveType.DoublePawnPush);
                 if (board.IsLegal(in dbl) &&
-                    IsDestinationSafe(ref board, dbl, maxAllowedEnemySee: -1))
+                    IsDestinationSafe(ref board, dbl, maxAllowedEnemySee: -1) &&
+                    !AllowsMateIn1InPlace(ref board, dbl) &&
+                    !IntroducesHigherPieceLoss(ref board, dbl, 0))
                 {
                     move = dbl;
                     return true;
@@ -1670,7 +1697,9 @@ public sealed class ZapPolicy
 
             Move single = new Move(from, mid, MoveType.Quiet);
             if (board.IsLegal(in single) &&
-                IsDestinationSafe(ref board, single, maxAllowedEnemySee: -1))
+                IsDestinationSafe(ref board, single, maxAllowedEnemySee: -1) &&
+                !AllowsMateIn1InPlace(ref board, single) &&
+                !IntroducesHigherPieceLoss(ref board, single, 0))
             {
                 move = single;
                 return true;
@@ -1686,7 +1715,9 @@ public sealed class ZapPolicy
 
             Move single = new Move(from, to, MoveType.Quiet);
             if (board.IsLegal(in single) &&
-                IsDestinationSafe(ref board, single, maxAllowedEnemySee: -1))
+                IsDestinationSafe(ref board, single, maxAllowedEnemySee: -1) &&
+                !AllowsMateIn1InPlace(ref board, single) &&
+                !IntroducesHigherPieceLoss(ref board, single, 0))
             {
                 move = single;
                 return true;
@@ -1702,7 +1733,7 @@ public sealed class ZapPolicy
     /// Pure bitboard lookup; zero move-gen.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSafeEndgameKingMove(in Board board, out Move move)
+    private static bool TryGetSafeEndgameKingMove(ref Board board, out Move move)
     {
         Color us = board.SideToMove;
         Color them = us.Opponent();
@@ -1752,7 +1783,9 @@ public sealed class ZapPolicy
             if (score <= bestScore) continue;
 
             Move m = new Move(kingSq, to, MoveType.Quiet);
-            if (board.IsLegal(in m))
+            if (board.IsLegal(in m) &&
+                !AllowsMateIn1InPlace(ref board, m) &&
+                !IntroducesHigherPieceLoss(ref board, m, 0))
             {
                 bestScore = score;
                 bestMove = m;
@@ -2351,6 +2384,23 @@ public sealed class ZapPolicy
         return 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryGetSafeLvaRecaptureForMask(ref Board board, Move lastMove, ulong targetMask, out Move move)
+    {
+        if ((targetMask & (1UL << (byte)lastMove.To)) != 0 &&
+            TryGetLvaRecapture(in board, lastMove, out move))
+        {
+            int gain = GetMoveMaterialGain(in board, move);
+            if (!AllowsMateIn1InPlace(ref board, move) &&
+                !IntroducesHigherPieceLoss(ref board, move, gain))
+            {
+                return true;
+            }
+        }
+        move = Move.Null;
+        return false;
+    }
+
     /// <summary>
     /// Zero-allocation Least Valuable Aggressor (LVA) recapture locality used by ZapProbe quiescence.
     /// When the recaptured square is undefended (and not a promotion rank), prefers Knight/Bishop over Pawn
@@ -2562,7 +2612,7 @@ public sealed class ZapPolicy
     /// When the side to move is ahead in material by at least 200 cp, selects an equal-value (SEE >= 0)
     /// piece trade (Queen > Rook > Minor) to simplify the position and reduce opponent counterplay.
     /// </summary>
-    private static bool TryGetSimplifyingTrade(in Board board, out Move move)
+    private static bool TryGetSimplifyingTrade(ref Board board, out Move move)
     {
         if (GetMaterialAdvantageCp(in board) < 200)
         {
@@ -2584,7 +2634,9 @@ public sealed class ZapPolicy
             int victimValue = StaticExchangeEvaluator.GetPieceValue(victim);
             if (victimValue <= bestVictimValue) continue;
 
-            if (StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, cap, 0))
+            if (StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, cap, 0) &&
+                !AllowsMateIn1InPlace(ref board, cap) &&
+                !IntroducesHigherPieceLoss(ref board, cap, 0))
             {
                 bestTrade = cap;
                 bestVictimValue = victimValue;
