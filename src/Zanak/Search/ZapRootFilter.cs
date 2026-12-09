@@ -60,7 +60,7 @@ public static class ZapRootFilter
         // Null-move baseline: what can the opponent win if we simply pass?
         int nullLoss = 0;
         bool nullAllowsMate = false;
-        Board nullBoard = root;
+        Board.CopyShallow(in root, out Board nullBoard);
         if (nullBoard.MakeNullMove(out _))
         {
             nullLoss = MaxCaptureLoss(in nullBoard, Move.Null, in root);
@@ -82,6 +82,7 @@ public static class ZapRootFilter
         bool mustAddressFreeCapture = !nullAllowsMate && bestRootCaptureSee >= HangingPieceThresholdCp && nullLoss < bestRootCaptureSee;
 
         int rejected = 0;
+        Board.CopyShallow(in root, out Board after);
 
         for (int i = 0; i < moves.Length; i++)
         {
@@ -103,17 +104,16 @@ public static class ZapRootFilter
                 continue;
             }
 
-            Board after = root;
-            if (!after.MakeMove(m, out _)) continue;
+            Piece movedPiece = after.GetPieceAt(m.From);
+            if (!after.MakeMove(m, out BoardState state, movedPiece)) continue;
 
             if (root.GivesCheck(m))
             {
                 // Never filter checkmate or reasonable tactical sacrifices (e.g. Bxh7+);
                 // only reject blatant material-dump checks (e.g. Qxf2+ onto defended squares).
-                MoveList replies = default;
-                MoveGenerator.GenerateLegalMoves(in after, ref replies);
-                if (replies.Count == 0)
+                if (!MoveGenerator.HasAnyLegalMove(in after))
                 {
+                    after.UnmakeMove(m, in state, movedPiece);
                     continue;
                 }
 
@@ -123,6 +123,7 @@ public static class ZapRootFilter
                     keep[i] = false;
                     rejected++;
                 }
+                after.UnmakeMove(m, in state, movedPiece);
                 continue;
             }
 
@@ -148,10 +149,10 @@ public static class ZapRootFilter
             }
 
             lossOut[i] = Math.Max(directSeeLoss, MaxCaptureLoss(in after, m, in root));
-            bool isMated = ZapPolicy.AllowsMateIn1(in root, m);
+            after.UnmakeMove(m, in state, movedPiece);
 
             bool unansweredThreat = nullLoss >= HangingPieceThresholdCp && !m.IsCapture && lossOut[i] >= nullLoss;
-            if (isMated || unansweredThreat || lossOut[i] >= nullLoss + marginCp || directSeeLoss >= marginCp / 2)
+            if (unansweredThreat || lossOut[i] >= nullLoss + marginCp || directSeeLoss >= marginCp / 2 || ZapPolicy.AllowsMateIn1(in root, m))
             {
                 keep[i] = false;
                 rejected++;

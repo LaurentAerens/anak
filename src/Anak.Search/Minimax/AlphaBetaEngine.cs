@@ -590,7 +590,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         int count = legalMoves.Count;
         Span<sbyte> moveWdls = stackalloc sbyte[count];
         int bestWdl = int.MinValue;
-        Board work = board;
+        Board.CopyShallow(in board, out Board work);
         ulong rootTbHits = 0;
 
         for (int i = 0; i < count; i++)
@@ -600,9 +600,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             work.MakeMove(m, out BoardState st, moved);
 
             int ourWdl;
-            MoveList replies = default;
-            MoveGenerator.GenerateLegalMoves(in work, ref replies);
-            if (replies.Count == 0)
+            if (!MoveGenerator.HasAnyLegalMove(in work))
             {
                 ourWdl = work.IsInCheck() ? 2 : 0;
             }
@@ -1573,7 +1571,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             {
                 if (board.IsFiftyMoveRule())
                 {
-                    if (!board.IsInCheck() || board.GenerateLegalMoves().Count > 0)
+                    if (!board.IsInCheck() || MoveGenerator.HasAnyLegalMove(in board))
                     {
                         return 0;
                     }

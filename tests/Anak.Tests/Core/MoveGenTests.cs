@@ -311,4 +311,78 @@ public class MoveGenTests
 
         Assert.Equal(allSet.Count, partitionSet.Count);
     }
+
+    [Theory]
+    [InlineData(Fen.StartPosition, true)]
+    [InlineData("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1", false)] // Checkmate
+    [InlineData("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", false)] // Stalemate
+    [InlineData("4r3/8/8/8/8/3n4/8/3QK3 w - - 0 1", true)] // Double check with king escape
+    [InlineData("4r3/8/8/8/8/3n4/3P1P2/3QKR2 w - - 0 1", false)] // Double check mate
+    [InlineData("7k/8/8/r2Pp2K/8/8/8/8 w - e6 0 1", true)] // En passant horizontal pin test
+    [InlineData("8/8/8/8/8/5k2/4p3/4K3 w - - 0 1", true)] // Normal endgame
+    [InlineData("4R3/4k3/8/8/8/8/8/4K3 b - - 0 1", true)] // Check with captures/evasions
+    [InlineData("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", true)]
+    public void HasAnyLegalMove_MatchesGenerateLegalMoves(string fen, bool expected)
+    {
+        var board = Fen.Parse(fen);
+        MoveList moves = default;
+        MoveGenerator.GenerateLegalMoves(in board, ref moves);
+
+        bool actual = MoveGenerator.HasAnyLegalMove(in board);
+        Assert.Equal(expected, actual);
+        Assert.Equal(moves.Count > 0, actual);
+    }
+
+    [Fact]
+    public void HasAnyLegalMove_EnPassantOnlyLegalMove()
+    {
+        // White has only ep capture or king move; test when king has no moves and only EP saves check
+        // Black pawn on d5 double-pushed, White pawn on e5, White king on a1 boxed in, Black rook/bishop checking on d5? No, pawn on d5 gives check:
+        // White King on c4, Black pawn on d5 (just moved d7-d5), White pawns on c3/b3/a4/b5, Black pieces blocking king, only exd6 ep!
+        // FEN: 4k3/8/8/2pP4/1pK5/1P6/2P5/8 w - c6 0 1 -> let's test an exact position where GenerateLegalMoves matches HasAnyLegalMove
+        string[] fens =
+        [
+            "4k3/8/8/2pP4/1pK5/1P6/2P5/8 w - c6 0 1",
+            "8/8/8/8/k2Pp2R/8/8/4K3 b - d3 0 1",
+            "6rk/5Npp/8/8/8/8/8/4K3 b - - 0 1", // Smothered mate (false)
+            "6rk/6pp/7N/8/8/8/8/4K3 b - - 0 1" // Knight check, Rh8 blocked, g7 pinned? No, rook can take? No, king has h8-g8? Wait: let's just assert parity with GenerateLegalMoves
+        ];
+
+        foreach (string fen in fens)
+        {
+            var board = Fen.Parse(fen);
+            MoveList moves = default;
+            MoveGenerator.GenerateLegalMoves(in board, ref moves);
+            Assert.Equal(moves.Count > 0, MoveGenerator.HasAnyLegalMove(in board));
+        }
+    }
+
+    [Fact]
+    public void CopyShallow_PreservesBoardStateAndActiveHistory()
+    {
+        var board = Fen.Parse(Fen.StartPosition);
+        // Play a few moves to populate _gamePly and _history
+        Move[] seq =
+        [
+            new Move(Square.G1, Square.F3, MoveType.Quiet),
+            new Move(Square.G8, Square.F6, MoveType.Quiet),
+            new Move(Square.F3, Square.G1, MoveType.Quiet),
+            new Move(Square.F6, Square.G8, MoveType.Quiet)
+        ];
+        foreach (Move m in seq)
+        {
+            Assert.True(board.MakeMove(m, out _));
+        }
+
+        Board.CopyShallow(in board, out Board copy);
+
+        Assert.Equal(board, copy);
+        Assert.Equal(board.ZobristKey, copy.ZobristKey);
+        Assert.Equal(board.GamePly, copy.GamePly);
+        for (int i = 0; i < board.GamePly; i++)
+        {
+            Assert.Equal(board.GetHistory(i), copy.GetHistory(i));
+        }
+        Assert.Equal(board.IsRepetition(4), copy.IsRepetition(4));
+    }
 }

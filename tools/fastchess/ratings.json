@@ -1512,6 +1512,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.0_20261207_200904.pgn",
       "notes": "Cut-Node Tracking & Extra Cut-Node LMR (+1 ply reduction on expected cut-nodes in AlphaBeta) (+4.95 logistic / +8.46 nElo over 4,000 games at 5+0.05 vs v1.3.0, 93.81% LOS)"
+    },
+    "v1.3.2": {
+      "version": "v1.3.2",
+      "date": "2026-12-09",
+      "estimated_elo": 3454,
+      "elo_margin": 6,
+      "baseline_opponent": "v1.3.1 (search-equivalent NPS patch)",
+      "score": "bench 12 1 64",
+      "wins": 0,
+      "losses": 0,
+      "draws": 0,
+      "perf_percent": 50.0,
+      "tc": "bench 12 1 64",
+      "pgn": "",
+      "notes": "Zero-regression NPS patch (+8.0% NPS on v1.3.0 baseline, 100% search-equivalent): MoveGenerator.HasAnyLegalMove, Board.CopyShallow, and Zanak Phase 1 port (16B 4-way TT, Sse.Prefetch0, duplicate NNUE removal, stackalloc ComputeResponsibility)."
     }
   }
 }

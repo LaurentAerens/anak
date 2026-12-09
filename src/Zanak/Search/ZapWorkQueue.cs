@@ -54,15 +54,16 @@ public sealed class ZapWorkQueue
         Color engineColor, uint generation, int startingPly = 1, ZapAgentRole? role = null, bool immediateOnly = false,
         bool prevWasCapture = false)
     {
-        Board board = startBoard;
-        int[] responsibility = ComputeResponsibility(steps, engineColor, startingPly, _params);
+        Board.CopyShallow(in startBoard, out Board board);
+        Span<int> responsibility = steps.Length <= 256 ? stackalloc int[steps.Length] : new int[steps.Length];
+        ComputeResponsibility(steps, engineColor, startingPly, _params, responsibility);
         int maxResponsibilityAbove = 0;
         for (int i = 0; i < steps.Length; i++)
         {
             if (immediateOnly && i > 0) break;
             ZapTrajectoryStep step = steps[i];
             if (step.ZobristKey != board.ZobristKey) break;
-            Board nextBoard = board;
+            Board.CopyShallow(in board, out Board nextBoard);
             bool hasNext = nextBoard.MakeMove(step.Move, out _);
             ZapAgentRole positionRole = step.SideToMove == engineColor ? ZapAgentRole.Promotion : ZapAgentRole.Refutation;
             if (role == null || role == positionRole)
@@ -95,10 +96,11 @@ public sealed class ZapWorkQueue
         ZapTrajectoryStep[] steps = edge.Steps;
         if (steps.Length < 2) return 0;
         if (spineGap > 0 && AtOffLineSoftCap) return 0;
-        int[] responsibility = ComputeResponsibility(steps, engineColor, nodePly, _params);
+        Span<int> responsibility = steps.Length <= 256 ? stackalloc int[steps.Length] : new int[steps.Length];
+        ComputeResponsibility(steps, engineColor, nodePly, _params, responsibility);
         short gap = (short)Math.Clamp(spineGap, 0, short.MaxValue);
         short baseline = steps[^1].StaticEval;
-        Board board = nodeBoard;
+        Board.CopyShallow(in nodeBoard, out Board board);
         int offered = 0;
         int maxResponsibilityAbove = 0;
         int startIdx = Volatile.Read(ref _entryCount);
@@ -110,7 +112,7 @@ public sealed class ZapWorkQueue
             bool hasNext = false;
             if (i > 0 || i + 1 < steps.Length)
             {
-                nextBoard = board;
+                Board.CopyShallow(in board, out nextBoard);
                 hasNext = nextBoard.MakeMove(step.Move, out _);
             }
             if (i > 0)
@@ -176,8 +178,16 @@ public sealed class ZapWorkQueue
     internal static int[] ComputeResponsibility(ReadOnlySpan<ZapTrajectoryStep> steps, Color engineColor,
         int startingPly, ZapParams parameters)
     {
+        var blame = new int[steps.Length];
+        ComputeResponsibility(steps, engineColor, startingPly, parameters, blame);
+        return blame;
+    }
+
+    internal static void ComputeResponsibility(ReadOnlySpan<ZapTrajectoryStep> steps, Color engineColor,
+        int startingPly, ZapParams parameters, Span<int> blame)
+    {
         int n = steps.Length;
-        var blame = new int[n];
+        blame.Clear();
         for (int j = 0; j < n; j++)
         {
             int gain = Gain(steps[j], engineColor);
@@ -223,7 +233,7 @@ public sealed class ZapWorkQueue
                 blame[j] = Math.Min(short.MaxValue, netDrop);
             }
         }
-        return blame;
+        return;
 
         static int Gain(in ZapTrajectoryStep step, Color engineColor) =>
             step.SideToMove == engineColor ? step.EvalDelta : -step.EvalDelta;

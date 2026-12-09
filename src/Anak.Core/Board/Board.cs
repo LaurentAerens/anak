@@ -1022,6 +1022,24 @@ public struct Board : IEquatable<Board>
         _gamePly = 0;
     }
 
+    /// <summary>
+    /// Copies the board state without copying unused entries of the 8 KB repetition history buffer.
+    /// Copies the hot header fields plus only the active <see cref="GamePly"/> history entries.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void CopyShallow(in Board src, out Board dst)
+    {
+        Unsafe.SkipInit(out dst);
+        ref byte srcRef = ref Unsafe.As<Board, byte>(ref Unsafe.AsRef(in src));
+        ref byte dstRef = ref Unsafe.As<Board, byte>(ref dst);
+        int historyCount = Math.Clamp(src._gamePly, 0, 1024);
+        nuint headerBytes = (nuint)Unsafe.ByteOffset(
+            ref Unsafe.As<Board, byte>(ref dst),
+            ref Unsafe.As<RepetitionTable, byte>(ref dst._history));
+        nuint totalBytes = headerBytes + (nuint)(historyCount * sizeof(ulong));
+        Unsafe.CopyBlockUnaligned(ref dstRef, ref srcRef, (uint)totalBytes);
+    }
+
     public bool Equals(Board other)
     {
         return White == other.White &&

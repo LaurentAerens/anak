@@ -1033,6 +1033,42 @@ public static class MoveGenerator
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsEnPassantLegal(
+        in Board board,
+        Square from,
+        Square to,
+        Square capSq,
+        Square kingSq,
+        int numCheckers,
+        ulong checkers,
+        ulong enemyPieces,
+        ulong occupied)
+    {
+        if (numCheckers > 0)
+        {
+            Square checkerSq = Bitboard.Lsb(checkers);
+            bool blocks = (Bitboard.Between[(int)kingSq, (int)checkerSq] & (1UL << (int)to)) != 0;
+            bool captures = capSq == checkerSq;
+            if (!blocks && !captures) return false;
+        }
+
+        ulong occAfter = (occupied ^ (1UL << (int)from) ^ (1UL << (int)capSq)) | (1UL << (int)to);
+        ulong enemySliders = enemyPieces & (board.Bishops | board.Rooks | board.Queens);
+        if (enemySliders == 0)
+        {
+            return true;
+        }
+
+        ulong rAttackers = (board.Rooks | board.Queens) & enemySliders;
+        if ((rAttackers & Bitboard.GetRookRays(kingSq)) != 0 && (MagicBitboards.GetRookAttacks(kingSq, occAfter) & rAttackers) != 0) return false;
+
+        ulong bAttackers = (board.Bishops | board.Queens) & enemySliders;
+        if ((bAttackers & Bitboard.GetBishopRays(kingSq)) != 0 && (MagicBitboards.GetBishopAttacks(kingSq, occAfter) & bAttackers) != 0) return false;
+
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void TryAddEnPassant(
         in Board board,
         Square from,
@@ -1045,29 +1081,251 @@ public static class MoveGenerator
         ulong occupied,
         ref MoveList list)
     {
-        if (numCheckers > 0)
-        {
-            Square checkerSq = Bitboard.Lsb(checkers);
-            bool blocks = (Bitboard.Between[(int)kingSq, (int)checkerSq] & (1UL << (int)to)) != 0;
-            bool captures = capSq == checkerSq;
-            if (!blocks && !captures) return;
-        }
-
-        ulong occAfter = (occupied ^ (1UL << (int)from) ^ (1UL << (int)capSq)) | (1UL << (int)to);
-        ulong enemySliders = enemyPieces & (board.Bishops | board.Rooks | board.Queens);
-        if (enemySliders == 0)
+        if (IsEnPassantLegal(in board, from, to, capSq, kingSq, numCheckers, checkers, enemyPieces, occupied))
         {
             list.Add(new Move(from, to, MoveType.EnPassant));
-            return;
+        }
+    }
+
+    /// <summary>
+    /// Returns true if the side to move has at least one legal move, short-circuiting immediately on the first match.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static bool HasAnyLegalMove(in Board board)
+    {
+        Color us = board.SideToMove;
+        Color them = us.Opponent();
+
+        ulong ourPieces = board.GetPieces(us);
+        ulong enemyPieces = board.GetPieces(them);
+        ulong occupied = board.Occupied;
+
+        ulong kingBb = board.Kings & ourPieces;
+        if (kingBb == 0) return false;
+        Square kingSq = Bitboard.Lsb(kingBb);
+
+        ulong enemyPawns = board.Pawns & enemyPieces;
+        ulong enemyKnights = board.Knights & enemyPieces;
+        ulong enemyBq = (board.Bishops | board.Queens) & enemyPieces;
+        ulong enemyRq = (board.Rooks | board.Queens) & enemyPieces;
+
+        // 1. Identify Checkers
+        ulong checkers = 0UL;
+        ulong pawnAttackers = us == Color.White
+            ? Bitboard.WhitePawnAttacks[(int)kingSq]
+            : Bitboard.BlackPawnAttacks[(int)kingSq];
+        checkers |= pawnAttackers & enemyPawns;
+        checkers |= Bitboard.KnightAttacks[(int)kingSq] & enemyKnights;
+        if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0)
+        {
+            checkers |= MagicBitboards.GetBishopAttacks(kingSq, occupied) & enemyBq;
+        }
+        if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0)
+        {
+            checkers |= MagicBitboards.GetRookAttacks(kingSq, occupied) & enemyRq;
         }
 
-        ulong rAttackers = (board.Rooks | board.Queens) & enemySliders;
-        if ((rAttackers & Bitboard.GetRookRays(kingSq)) != 0 && (MagicBitboards.GetRookAttacks(kingSq, occAfter) & rAttackers) != 0) return;
+        // 2. King Moves
+        ulong enemyPawnAttacks = us == Color.White
+            ? ((enemyPawns & ~Bitboard.FileA) >> 9) | ((enemyPawns & ~Bitboard.FileH) >> 7)
+            : ((enemyPawns & ~Bitboard.FileA) << 7) | ((enemyPawns & ~Bitboard.FileH) << 9);
 
-        ulong bAttackers = (board.Bishops | board.Queens) & enemySliders;
-        if ((bAttackers & Bitboard.GetBishopRays(kingSq)) != 0 && (MagicBitboards.GetBishopAttacks(kingSq, occAfter) & bAttackers) != 0) return;
+        ulong enemyKingBb = board.Kings & enemyPieces;
+        ulong enemyKingAttacks = enemyKingBb != 0 ? Bitboard.KingAttacks[(int)Bitboard.Lsb(enemyKingBb)] : 0UL;
+        ulong unsafeForKing = enemyPawnAttacks | enemyKingAttacks;
 
-        list.Add(new Move(from, to, MoveType.EnPassant));
+        ulong kingTargets = Bitboard.KingAttacks[(int)kingSq] & ~ourPieces & ~unsafeForKing;
+        ulong occWithoutKing = occupied ^ (1UL << (int)kingSq);
+
+        while (kingTargets != 0)
+        {
+            Square to = Bitboard.PopLsb(ref kingTargets);
+            if (!IsSquareAttackedCustom(to, occWithoutKing, enemyKnights, enemyBq, enemyRq))
+            {
+                return true;
+            }
+        }
+
+        // Double check: only king moves can escape
+        if ((checkers & (checkers - 1)) != 0) return false;
+
+        int numCheckers = checkers != 0 ? 1 : 0;
+        ulong targetMask;
+        if (numCheckers == 1)
+        {
+            Square checkerSq = Bitboard.Lsb(checkers);
+            targetMask = (1UL << (int)checkerSq) | Bitboard.Between[(int)kingSq, (int)checkerSq];
+        }
+        else
+        {
+            targetMask = ~ourPieces;
+        }
+
+        // 3. Pinned Pieces
+        ulong pinnedPieces = 0UL;
+        ulong pinners = 0UL;
+        if ((enemyBq & Bitboard.GetBishopRays(kingSq)) != 0)
+        {
+            pinners |= MagicBitboards.GetBishopAttacks(kingSq, enemyPieces) & enemyBq;
+        }
+        if ((enemyRq & Bitboard.GetRookRays(kingSq)) != 0)
+        {
+            pinners |= MagicBitboards.GetRookAttacks(kingSq, enemyPieces) & enemyRq;
+        }
+        while (pinners != 0)
+        {
+            Square pinnerSq = Bitboard.PopLsb(ref pinners);
+            ulong blockers = Bitboard.Between[(int)kingSq, (int)pinnerSq] & occupied;
+            if (BitOperations.IsPow2(blockers))
+            {
+                pinnedPieces |= blockers;
+            }
+        }
+
+        // 4. Knights
+        ulong knights = board.Knights & ourPieces & ~pinnedPieces;
+        while (knights != 0)
+        {
+            Square from = Bitboard.PopLsb(ref knights);
+            if ((Bitboard.KnightAttacks[(int)from] & targetMask) != 0) return true;
+        }
+
+        // 5. Diagonal Sliders
+        ulong diagSliders = (board.Bishops | board.Queens) & ourPieces;
+        while (diagSliders != 0)
+        {
+            Square from = Bitboard.PopLsb(ref diagSliders);
+            ulong moves = MagicBitboards.GetBishopAttacks(from, occupied) & targetMask;
+            if ((pinnedPieces & (1UL << (int)from)) != 0)
+            {
+                moves &= Bitboard.Line[(int)kingSq, (int)from];
+            }
+            if (moves != 0) return true;
+        }
+
+        // 6. Orthogonal Sliders
+        ulong orthoSliders = (board.Rooks | board.Queens) & ourPieces;
+        while (orthoSliders != 0)
+        {
+            Square from = Bitboard.PopLsb(ref orthoSliders);
+            ulong moves = MagicBitboards.GetRookAttacks(from, occupied) & targetMask;
+            if ((pinnedPieces & (1UL << (int)from)) != 0)
+            {
+                moves &= Bitboard.Line[(int)kingSq, (int)from];
+            }
+            if (moves != 0) return true;
+        }
+
+        // 7. Pawns
+        ulong pawns = board.Pawns & ourPieces;
+        if (pawns != 0)
+        {
+            ulong empty = ~occupied;
+            if (us == Color.White)
+            {
+                ulong unpinned = pawns & ~pinnedPieces;
+                if (unpinned != 0)
+                {
+                    ulong singlePush = (unpinned << 8) & empty;
+                    if ((singlePush & targetMask) != 0) return true;
+                    if (numCheckers == 1 && (((singlePush & Bitboard.Rank3) << 8) & empty & targetMask) != 0) return true;
+                    if ((((unpinned & ~Bitboard.FileA) << 7) & enemyPieces & targetMask) != 0) return true;
+                    if ((((unpinned & ~Bitboard.FileH) << 9) & enemyPieces & targetMask) != 0) return true;
+                }
+
+                ulong pinnedPawns = pawns & pinnedPieces;
+                while (pinnedPawns != 0)
+                {
+                    Square from = Bitboard.PopLsb(ref pinnedPawns);
+                    ulong allowedMask = targetMask & Bitboard.Line[(int)kingSq, (int)from];
+                    ulong to1Bit = 1UL << ((int)from + 8);
+                    if ((occupied & to1Bit) == 0)
+                    {
+                        if ((to1Bit & allowedMask) != 0) return true;
+                        if ((int)from < 16)
+                        {
+                            ulong to2Bit = to1Bit << 8;
+                            if ((occupied & to2Bit) == 0 && (to2Bit & allowedMask) != 0) return true;
+                        }
+                    }
+                    if ((Bitboard.WhitePawnAttacks[(int)from] & enemyPieces & allowedMask) != 0) return true;
+                }
+
+                if (board.EpSquare != Square.None)
+                {
+                    Square epTo = board.EpSquare;
+                    int epFile = (int)epTo.File();
+                    Square epCapSq = (Square)((int)epTo - 8);
+                    if (epFile > 0)
+                    {
+                        Square from = (Square)((int)epCapSq - 1);
+                        if (((1UL << (int)from) & pawns) != 0 &&
+                            IsEnPassantLegal(in board, from, epTo, epCapSq, kingSq, numCheckers, checkers, enemyPieces, occupied))
+                            return true;
+                    }
+                    if (epFile < 7)
+                    {
+                        Square from = (Square)((int)epCapSq + 1);
+                        if (((1UL << (int)from) & pawns) != 0 &&
+                            IsEnPassantLegal(in board, from, epTo, epCapSq, kingSq, numCheckers, checkers, enemyPieces, occupied))
+                            return true;
+                    }
+                }
+            }
+            else
+            {
+                ulong unpinned = pawns & ~pinnedPieces;
+                if (unpinned != 0)
+                {
+                    ulong singlePush = (unpinned >> 8) & empty;
+                    if ((singlePush & targetMask) != 0) return true;
+                    if (numCheckers == 1 && (((singlePush & Bitboard.Rank6) >> 8) & empty & targetMask) != 0) return true;
+                    if ((((unpinned & ~Bitboard.FileA) >> 9) & enemyPieces & targetMask) != 0) return true;
+                    if ((((unpinned & ~Bitboard.FileH) >> 7) & enemyPieces & targetMask) != 0) return true;
+                }
+
+                ulong pinnedPawns = pawns & pinnedPieces;
+                while (pinnedPawns != 0)
+                {
+                    Square from = Bitboard.PopLsb(ref pinnedPawns);
+                    ulong allowedMask = targetMask & Bitboard.Line[(int)kingSq, (int)from];
+                    ulong to1Bit = 1UL << ((int)from - 8);
+                    if ((occupied & to1Bit) == 0)
+                    {
+                        if ((to1Bit & allowedMask) != 0) return true;
+                        if ((int)from >= 48)
+                        {
+                            ulong to2Bit = to1Bit >> 8;
+                            if ((occupied & to2Bit) == 0 && (to2Bit & allowedMask) != 0) return true;
+                        }
+                    }
+                    if ((Bitboard.BlackPawnAttacks[(int)from] & enemyPieces & allowedMask) != 0) return true;
+                }
+
+                if (board.EpSquare != Square.None)
+                {
+                    Square epTo = board.EpSquare;
+                    int epFile = (int)epTo.File();
+                    Square epCapSq = (Square)((int)epTo + 8);
+                    if (epFile > 0)
+                    {
+                        Square from = (Square)((int)epCapSq - 1);
+                        if (((1UL << (int)from) & pawns) != 0 &&
+                            IsEnPassantLegal(in board, from, epTo, epCapSq, kingSq, numCheckers, checkers, enemyPieces, occupied))
+                            return true;
+                    }
+                    if (epFile < 7)
+                    {
+                        Square from = (Square)((int)epCapSq + 1);
+                        if (((1UL << (int)from) & pawns) != 0 &&
+                            IsEnPassantLegal(in board, from, epTo, epCapSq, kingSq, numCheckers, checkers, enemyPieces, occupied))
+                            return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

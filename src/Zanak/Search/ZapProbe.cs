@@ -39,7 +39,8 @@ public static class ZapProbe
         ZapTranspositionTable? tt = null,
         int maxPlies = ZapTrajectory.MaxCapacity,
         SearchTraceWriter? searchTrace = null,
-        bool initAccumulator = true)
+        bool initAccumulator = true,
+        int? initialEval = null)
     {
         trajectory.Clear();
         ZapParams zapParams = parameters ?? ZapParams.Default;
@@ -62,8 +63,16 @@ public static class ZapProbe
         }
 
         // Initial evaluation at the start of the probe
-        int initialRaw = (int)evaluator.Evaluate(in board);
-        int prevEngineEval = board.SideToMove == engineColor ? initialRaw : -initialRaw;
+        int prevEngineEval;
+        if (initialEval.HasValue)
+        {
+            prevEngineEval = initialEval.Value;
+        }
+        else
+        {
+            int initialRaw = (int)evaluator.Evaluate(in board);
+            prevEngineEval = board.SideToMove == engineColor ? initialRaw : -initialRaw;
+        }
 
         int pliesTraced = 0;
         Move lastMove = initialLastMove;
@@ -115,6 +124,7 @@ public static class ZapProbe
             {
                 break;
             }
+            tt?.Prefetch(board.ZobristKey);
             searchTrace?.WriteEdge(zobrist, board.ZobristKey, move);
             incremental?.PushMove(move, movedPiece, state.CapturedPiece, in board);
 

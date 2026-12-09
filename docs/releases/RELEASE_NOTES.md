@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.1` (Estimated Rating: **3454 ± 6 Elo (1T)** — `+4.95` logistic Elo over CCRL-anchored `v1.3.0` at `5+0.05`)  
+> **Current Active Version:** `v1.3.2` (Estimated Rating: **3454 ± 6 Elo (1T)** — zero-regression NPS patch on `v1.3.1`)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.2` (2026-12-09) — Search-Equivalent NPS & Shallow Copy / Legal-Check Optimization
+- **Category:** Throughput & Zero-Regression Patch Release (Full Notes: [`RELEASE_v1.3.2.md`](RELEASE_v1.3.2.md))
+- **Estimated Elo:** **3454 &plusmn; 6** (same Elo as `v1.3.1`; 100% search-equivalent NPS patch)
+- **Highlights:**
+  - Added `MoveGenerator.HasAnyLegalMove(in Board)` and `Board.CopyShallow(in Board, out Board)` in `Anak.Core`, integrated into `AlphaBetaEngine.cs`, and ported into `Zanak` (`ZapPolicy`, `ZapRootFilter`, `ZapCrosspoint`, `ZapWorkQueue`, `ZapWorkerPool`).
+  - Packed `ZapTTEntry` to 16 bytes (4-way 64B cluster, 2× capacity), added `Sse.Prefetch0` in `ZapProbe.Trace`, removed duplicate per-sibling NNUE evaluations, and switched `ZapWorkQueue.ComputeResponsibility` to `stackalloc`.
 
 ### `v1.3.1` (2026-12-07) — Cut-Node Tracking & Extra Cut-Node LMR
 - **Category:** Search / Selectivity (Patch Release; Full Notes: [`RELEASE_v1.3.1.md`](RELEASE_v1.3.1.md))

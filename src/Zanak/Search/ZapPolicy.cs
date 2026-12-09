@@ -1794,7 +1794,7 @@ public sealed class ZapPolicy
     /// </summary>
     private static bool IsDestinationSafe(in Board board, Move move, int maxAllowedEnemySee)
     {
-        Board after = board;
+        Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return false;
 
         ulong enemyPieces = after.SideToMove == Color.White ? after.White : after.Black;
@@ -1856,7 +1856,7 @@ public sealed class ZapPolicy
     {
         if (netGainCp >= 900) return false;
 
-        Board after = board;
+        Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return true;
         if (after.IsInCheck()) return false;
 
@@ -1926,7 +1926,7 @@ public sealed class ZapPolicy
     {
         allowsMateIn1 = false;
         allowsDecisiveLoss = false;
-        Board after = board;
+        Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return;
 
         MoveList replies = default;
@@ -1938,7 +1938,7 @@ public sealed class ZapPolicy
             Piece replyPiece = after.GetPieceAt(reply.From);
             if (givesCheck || reply.IsCapture || replyPiece.Type() == PieceType.Pawn)
             {
-                Board replyBoard = after;
+                Board.CopyShallow(in after, out Board replyBoard);
                 if (replyBoard.MakeMove(reply, out _))
                 {
                     Piece replyPieceInBoard = replyBoard.GetPieceAt(reply.To);
@@ -2106,7 +2106,7 @@ public sealed class ZapPolicy
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static bool AllowsMateIn1(in Board board, Move move)
     {
-        Board after = board;
+        Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return false;
 
         MoveList replies = default;
@@ -2116,15 +2116,10 @@ public sealed class ZapPolicy
             Move reply = replies[i];
             if (after.GivesCheck(reply))
             {
-                Board mateCheck = after;
-                if (mateCheck.MakeMove(reply, out _))
+                Board.CopyShallow(in after, out Board mateCheck);
+                if (mateCheck.MakeMove(reply, out _) && !MoveGenerator.HasAnyLegalMove(in mateCheck))
                 {
-                    MoveList evasions = default;
-                    MoveGenerator.GenerateLegalMoves(in mateCheck, ref evasions);
-                    if (evasions.Count == 0)
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
         }
@@ -2145,16 +2140,11 @@ public sealed class ZapPolicy
             Move m = moves[i];
             if (board.GivesCheck(m))
             {
-                Board checkBoard = board;
-                if (checkBoard.MakeMove(m, out _))
+                Board.CopyShallow(in board, out Board checkBoard);
+                if (checkBoard.MakeMove(m, out _) && !MoveGenerator.HasAnyLegalMove(in checkBoard))
                 {
-                    MoveList evasions = default;
-                    MoveGenerator.GenerateLegalMoves(in checkBoard, ref evasions);
-                    if (evasions.Count == 0)
-                    {
-                        mateMove = m;
-                        return true;
-                    }
+                    mateMove = m;
+                    return true;
                 }
             }
         }

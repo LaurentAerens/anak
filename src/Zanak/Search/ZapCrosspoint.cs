@@ -230,21 +230,22 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
     {
         ZapParams resolvedParams = parameters ?? ZapParams.Default;
 
-        Board after = default;
-        bool hasAfter = false;
         if (!move.IsNull)
         {
             if (hasAfterBoard)
             {
-                after = providedAfter;
-                hasAfter = true;
+                return GetTacticalPriorityCore(in board, in providedAfter, hasAfter: true, move, ply, prevWasCapture, resolvedParams);
             }
-            else
-            {
-                after = board;
-                hasAfter = after.MakeMove(move, out _);
-            }
+            Board.CopyShallow(in board, out Board after);
+            bool hasAfter = after.MakeMove(move, out _);
+            return GetTacticalPriorityCore(in board, in after, hasAfter, move, ply, prevWasCapture, resolvedParams);
         }
+
+        return GetTacticalPriorityCore(in board, in board, hasAfter: false, move, ply, prevWasCapture, resolvedParams);
+    }
+
+    private static int GetTacticalPriorityCore(in Board board, in Board after, bool hasAfter, Move move, int ply, bool prevWasCapture, ZapParams resolvedParams)
+    {
 
         int priority = GetMoveRiskPriority(in board, in after, hasAfter, move, ply, prevWasCapture, resolvedParams);
 
