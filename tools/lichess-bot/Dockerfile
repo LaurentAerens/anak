@@ -34,23 +34,31 @@ RUN if [ "$ENGINE" = "anak" ]; then \
       dotnet publish src/Zanak/Zanak.csproj -c Release -r linux-x64 --self-contained true --no-restore -o /out/engine; \
     fi
 
+FROM python:3.12-slim AS lichess-bot-src
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && git clone --depth 1 https://github.com/lichess-bot-devs/lichess-bot.git /lichess-bot \
+    && rm -rf /lichess-bot/.git \
+    && python3 -c "import urllib.request; urllib.request.urlretrieve('https://raw.githubusercontent.com/michaeldv/donna_opening_books/master/rodent.bin', '/rodent.bin')"
+
 FROM python:3.12-slim AS runtime
 ARG ENGINE=zanak
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install lichess-bot
-RUN git clone --depth 1 https://github.com/lichess-bot-devs/lichess-bot.git /app/lichess-bot \
-    && pip install --no-cache-dir -r /app/lichess-bot/requirements.txt
+# Install lichess-bot without shipping git or .git metadata in runtime
+COPY --from=lichess-bot-src /lichess-bot /app/lichess-bot
+RUN pip install --no-cache-dir -r /app/lichess-bot/requirements.txt
 
 # Copy published engine (includes networks/*.nnue), books, and Syzygy tablebases
 COPY --from=build /out/engine /app/engine
 COPY book.bin /app/engine/book.bin
-RUN python3 -c "import urllib.request; urllib.request.urlretrieve('https://raw.githubusercontent.com/michaeldv/donna_opening_books/master/rodent.bin', '/app/engine/rodent.bin')"
+COPY --from=lichess-bot-src /rodent.bin /app/engine/rodent.bin
 COPY syzygy/ /app/engine/syzygy/
 
 # Copy bot configuration template and entrypoint
@@ -60,6 +68,8 @@ RUN cp "/app/config.${ENGINE}.yml.template" /app/config.yml.template
 COPY tools/lichess-bot/entrypoint.sh /app/entrypoint.sh
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONUNBUFFERED=1 \
+    DOTNET_gcServer=0 \
+    DOTNET_TieredPGO=1
 
 ENTRYPOINT ["/app/entrypoint.sh"]

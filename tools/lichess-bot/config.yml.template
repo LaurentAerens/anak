@@ -24,7 +24,7 @@ engine:
 
   uci_options:
     Threads: 2
-    Hash: 128
+    Hash: 512
     NnuePath: "/app/engine/networks"
     SyzygyPath: "/app/engine/syzygy"
 

@@ -16,7 +16,7 @@ engine:
 
   uci_options:
     Threads: 2
-    Hash: 128
+    Hash: 512
     OwnBook: true
     BookFile: "/app/engine/book.bin"
     BookMode: "WeightedRandom"
