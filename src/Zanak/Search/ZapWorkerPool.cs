@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Diagnostics;
 using Anak.Core;
 using Anak.Data.Evaluation;
@@ -54,7 +55,19 @@ public sealed class ZapWorkerPool : IDisposable
     private int _activeWorkers;
     private Color _engineColor;
     private SearchBudget _currentBudget;
-    private int _inFlight;
+    [StructLayout(LayoutKind.Sequential, Size = 64)]
+    private struct PaddedInt
+    {
+        public int Value;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Size = 64)]
+    private struct PaddedLong
+    {
+        public long Value;
+    }
+
+    private PaddedInt _inFlight;
     private Board _rootBoard;
     private int _rootEpoch;
 
@@ -140,24 +153,24 @@ public sealed class ZapWorkerPool : IDisposable
     }
 
     /// <summary>True while any worker is processing a crosspoint (and may still enqueue new work).</summary>
-    public bool HasInFlightWork => Volatile.Read(ref _inFlight) > 0;
+    public bool HasInFlightWork => Volatile.Read(ref _inFlight.Value) > 0;
 
-    private int _agentsImproved;
-    private int _agentsSpliced;
-    private long _subspinePositions;
-    private int _completedCrosspoints;
-    private int _siblingsTraced;
-    private long _firstBatchMs = -1;
+    private PaddedInt _agentsImproved;
+    private PaddedInt _agentsSpliced;
+    private PaddedLong _subspinePositions;
+    private PaddedInt _completedCrosspoints;
+    private PaddedInt _siblingsTraced;
+    private PaddedLong _firstBatchMs = new() { Value = -1 };
     private readonly ZapSpineTree _tree = new();
     private readonly int[] _killer0 = new int[64];
     private readonly int[] _killer1 = new int[64];
-    private readonly int[,,] _quietHistory = new int[2, 64, 64];
-    public int AgentsImproved => Volatile.Read(ref _agentsImproved);
-    public int AgentsSpliced => Volatile.Read(ref _agentsSpliced);
-    public long SubspinePositions => Interlocked.Read(ref _subspinePositions);
-    public int CompletedCrosspoints => Volatile.Read(ref _completedCrosspoints);
-    public int SiblingsTraced => Volatile.Read(ref _siblingsTraced);
-    public long FirstBatchMs => Interlocked.Read(ref _firstBatchMs);
+    private readonly short[] _quietHistory = new short[2 * 64 * 64];
+    public int AgentsImproved => Volatile.Read(ref _agentsImproved.Value);
+    public int AgentsSpliced => Volatile.Read(ref _agentsSpliced.Value);
+    public long SubspinePositions => Interlocked.Read(ref _subspinePositions.Value);
+    public int CompletedCrosspoints => Volatile.Read(ref _completedCrosspoints.Value);
+    public int SiblingsTraced => Volatile.Read(ref _siblingsTraced.Value);
+    public long FirstBatchMs => Interlocked.Read(ref _firstBatchMs.Value);
     public event Action<ZapBatchTrace>? BatchCompleted;
 
     /// <summary>The spine tree shared by the search thread and all agents.</summary>
@@ -165,12 +178,12 @@ public sealed class ZapWorkerPool : IDisposable
 
     public void ResetDiagnostics()
     {
-        Interlocked.Exchange(ref _agentsImproved, 0);
-        Interlocked.Exchange(ref _agentsSpliced, 0);
-        Interlocked.Exchange(ref _subspinePositions, 0);
-        Interlocked.Exchange(ref _completedCrosspoints, 0);
-        Interlocked.Exchange(ref _siblingsTraced, 0);
-        Interlocked.Exchange(ref _firstBatchMs, -1);
+        Interlocked.Exchange(ref _agentsImproved.Value, 0);
+        Interlocked.Exchange(ref _agentsSpliced.Value, 0);
+        Interlocked.Exchange(ref _subspinePositions.Value, 0);
+        Interlocked.Exchange(ref _completedCrosspoints.Value, 0);
+        Interlocked.Exchange(ref _siblingsTraced.Value, 0);
+        Interlocked.Exchange(ref _firstBatchMs.Value, -1);
         Array.Clear(_killer0, 0, _killer0.Length);
         Array.Clear(_killer1, 0, _killer1.Length);
         Array.Clear(_quietHistory, 0, _quietHistory.Length);
@@ -211,14 +224,14 @@ public sealed class ZapWorkerPool : IDisposable
 
                 if (_workQueue.TryDequeue(out ZapCrosspoint cp, _sharedState, _sharedState.Generation))
                 {
-                    Interlocked.Increment(ref _inFlight);
+                    Interlocked.Increment(ref _inFlight.Value);
                     try
                     {
                         ProcessCrosspoint(in cp, policy, evaluator);
                     }
                     finally
                     {
-                        Interlocked.Decrement(ref _inFlight);
+                        Interlocked.Decrement(ref _inFlight.Value);
                     }
                 }
                 else
@@ -284,10 +297,11 @@ public sealed class ZapWorkerPool : IDisposable
             if (legalMoves.Count == 0) return;
             Span<bool> keep = stackalloc bool[legalMoves.Count];
             Span<int> siblingLoss = stackalloc int[legalMoves.Count];
+            Span<int> siblingCapSee = stackalloc int[legalMoves.Count];
             int filterMargin = cp.Ply >= 4
                 ? Math.Max(80, _params.RootFilterMarginCp * 3 / 4)
                 : _params.RootFilterMarginCp;
-            ZapRootFilter.Filter(in board, legalMoves.AsSpan(), keep, filterMargin, siblingLoss, out int nullLoss);
+            ZapRootFilter.Filter(in board, legalMoves.AsSpan(), keep, filterMargin, siblingLoss, out int nullLoss, siblingCapSee);
             Span<Move> candMoves = stackalloc Move[legalMoves.Count];
             Span<int> candScores = stackalloc int[legalMoves.Count];
             int candCount = 0;
@@ -303,14 +317,14 @@ public sealed class ZapWorkerPool : IDisposable
                 if (move.IsPromotion) score += 20_000;
                 if (move.IsCapture)
                 {
-                    int see = StaticExchangeEvaluator.Evaluate(in board, move);
+                    int see = siblingCapSee[i] != int.MinValue ? siblingCapSee[i] : StaticExchangeEvaluator.Evaluate(in board, move);
                     score += see >= 0 ? 10_000 + see : see;
                 }
                 else
                 {
                     if (move.RawValue == killer0) score += 8_000;
                     else if (move.RawValue == killer1) score += 6_000;
-                    score += Math.Clamp(Volatile.Read(ref _quietHistory[sideIdx, (int)move.From, (int)move.To]), -4_000, 4_000);
+                    score += Math.Clamp((int)Volatile.Read(ref _quietHistory[(sideIdx << 12) | ((int)move.From << 6) | (int)move.To]), -4_000, 4_000);
                     if (nullLoss >= 100) score += Math.Max(0, nullLoss - siblingLoss[i]) * 10;
                     score += ZapPolicy.ScoreQuietCentrality(move);
                 }
@@ -341,6 +355,7 @@ public sealed class ZapWorkerPool : IDisposable
 
         int batchLimit = Math.Max(1, _params.MaxSiblingExploration);
         bool improved = false;
+        int batchSiblingsTraced = 0;
         Span<Move> triedQuiets = stackalloc Move[batchLimit];
         int triedQuietCount = 0;
         for (int count = 0; count < batchLimit && work.Next < work.Moves.Length; count++)
@@ -352,7 +367,7 @@ public sealed class ZapWorkerPool : IDisposable
             int terminalScore = TraceContinuation(in board, parentEval, sibling, remainingHorizon, cp.Ply, policy, evaluator, ref traj);
             ZapTrajectoryStep[] steps = traj.AsSpan().ToArray();
             children.Add(new ZapSpineTree.Child(steps, terminalScore));
-            Interlocked.Increment(ref _siblingsTraced);
+            batchSiblingsTraced++;
 
             if (isOpponentTurn ? terminalScore < work.BestScore : terminalScore > work.BestScore)
             {
@@ -381,6 +396,7 @@ public sealed class ZapWorkerPool : IDisposable
             }
         }
         work.Batches++;
+        if (batchSiblingsTraced > 0) Interlocked.Add(ref _siblingsTraced.Value, batchSiblingsTraced);
         bool completed = work.Next == work.Moves.Length;
 
         if (cp.Generation != _sharedState.Generation || !_isRunning || !_workQueue.IsCurrent(in cp))
@@ -394,7 +410,7 @@ public sealed class ZapWorkerPool : IDisposable
         {
             if (improved)
             {
-                Interlocked.Increment(ref _agentsImproved);
+                Interlocked.Increment(ref _agentsImproved.Value);
                 if (!work.BestMove.IsCapture && (uint)cp.Ply < (uint)_killer0.Length)
                 {
                     int prev0 = Volatile.Read(ref _killer0[cp.Ply]);
@@ -419,7 +435,7 @@ public sealed class ZapWorkerPool : IDisposable
         for (int r = 0; r < candidateCount; r++) scoresBefore[r] = _sharedState.GetScore(r);
         EnsureRootSpines(linkedMask);
         var expanded = _tree.Expand(in cp, !isOpponentTurn, children, out int changedRoots, out List<ZapSpineTree.Edge>? promotedEdges);
-        if (changedRoots > 0) Interlocked.Increment(ref _agentsSpliced);
+        if (changedRoots > 0) Interlocked.Increment(ref _agentsSpliced.Value);
         if (promotedEdges != null)
         {
             foreach (ZapSpineTree.Edge promoted in promotedEdges)
@@ -434,7 +450,7 @@ public sealed class ZapWorkerPool : IDisposable
         {
             offered += _workQueue.EnqueueSubspine(in board, edge, linkedMask, cp.Ply, cp.SpineGap + gap, _engineColor, cp.Generation);
         }
-        Interlocked.Add(ref _subspinePositions, offered);
+        Interlocked.Add(ref _subspinePositions.Value, offered);
 
         for (int r = 0; r < candidateCount; r++)
         {
@@ -447,10 +463,10 @@ public sealed class ZapWorkerPool : IDisposable
         }
         if (completed)
         {
-            Interlocked.Increment(ref _completedCrosspoints);
+            Interlocked.Increment(ref _completedCrosspoints.Value);
             _sharedState.IncrementRootCompletedCrosspoints(cp.RootCandidateIndex);
         }
-        Interlocked.CompareExchange(ref _firstBatchMs, _timeManager?.ElapsedMilliseconds ?? 0, -1);
+        Interlocked.CompareExchange(ref _firstBatchMs.Value, _timeManager?.ElapsedMilliseconds ?? 0, -1);
         BatchCompleted?.Invoke(new ZapBatchTrace(cp.Generation, cp.ZobristKey, cp.Ply, cp.Role,
             remainingHorizon, work.Baseline, work.BestScore, work.Next, work.Moves.Length - work.Next,
             completed, changedRoots, Stopwatch.GetElapsedTime(started).TotalMilliseconds));
@@ -472,10 +488,10 @@ public sealed class ZapWorkerPool : IDisposable
 
     private void UpdateQuietHistory(int side, Move move, int delta)
     {
-        ref int slot = ref _quietHistory[side, (int)move.From, (int)move.To];
+        ref short slot = ref _quietHistory[(side << 12) | ((int)move.From << 6) | (int)move.To];
         int cur = Volatile.Read(ref slot);
         int next = cur + delta - (cur * Math.Abs(delta)) / 4096;
-        Volatile.Write(ref slot, Math.Clamp(next, -4_000, 4_000));
+        Volatile.Write(ref slot, (short)Math.Clamp(next, -4_000, 4_000));
     }
 
     private bool CanContinue() => _isRunning && !_sharedState.IsStopped &&

@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
@@ -40,7 +40,6 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
 {
     private ZapTTCluster* _clusters;
     private ulong _clusterCount;
-    private ulong _mask;
     private byte _currentAge;
 
     public const int DefaultSizeMb = 64;
@@ -74,18 +73,7 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
         if (sizeMb <= 0) sizeMb = DefaultSizeMb;
 
         long targetBytes = (long)sizeMb * 1024 * 1024;
-        long targetClusters = targetBytes / 64;
-
-        if (!BitOperations.IsPow2((ulong)targetClusters))
-        {
-            targetClusters = (long)BitOperations.RoundUpToPowerOf2((ulong)targetClusters);
-            if ((targetClusters * 64) > targetBytes && targetClusters > 1)
-            {
-                targetClusters >>= 1;
-            }
-        }
-
-        if (targetClusters < 1024) targetClusters = 1024;
+        long targetClusters = Math.Max(1024L, targetBytes / 64);
 
         if (_clusters != null)
         {
@@ -94,7 +82,6 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
         }
 
         _clusterCount = (ulong)targetClusters;
-        _mask = _clusterCount - 1;
 
         nuint byteSize = (nuint)(_clusterCount * 64);
         _clusters = (ZapTTCluster*)NativeMemory.AlignedAlloc(byteSize, 64);
@@ -118,11 +105,10 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private ref ZapTTCluster GetCluster(ulong key)
-    {
-        ulong index = key & _mask;
-        return ref _clusters[index];
-    }
+    private ulong GetClusterIndex(ulong key) => Math.BigMul(key, _clusterCount, out _);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ref ZapTTCluster GetCluster(ulong key) => ref _clusters[GetClusterIndex(key)];
 
     /// <summary>
     /// Prefetches the 64-byte TT cluster for the given Zobrist key into CPU L1/L2 cache.
@@ -132,7 +118,7 @@ public sealed unsafe class ZapTranspositionTable : IDisposable
     {
         if (Sse.IsSupported)
         {
-            Sse.Prefetch0(_clusters + (key & _mask));
+            Sse.Prefetch0(_clusters + GetClusterIndex(key));
         }
     }
 

@@ -58,6 +58,7 @@ public sealed class ZapWorkQueue
         Span<int> responsibility = steps.Length <= 256 ? stackalloc int[steps.Length] : new int[steps.Length];
         ComputeResponsibility(steps, engineColor, startingPly, _params, responsibility);
         int maxResponsibilityAbove = 0;
+        int prevBestCaptureGain = -1;
         for (int i = 0; i < steps.Length; i++)
         {
             if (immediateOnly && i > 0) break;
@@ -77,11 +78,16 @@ public sealed class ZapWorkQueue
                 Enqueue(new ZapCrosspoint(board, in nextBoard, hasNext, rootIndex, ply, steps[^1].StaticEval, shock,
                     positionRole == ZapAgentRole.Refutation ? CrosspointKind.AdversarialRefutation : CrosspointKind.Opportunity,
                     Math.Max(1, steps.Length - i), step.Move, _params.CrosspointRootBiasWeight,
-                    generation, positionRole, step.ParentEval, stepPrevCapture, _params));
+                    generation, positionRole, step.ParentEval, stepPrevCapture, _params,
+                    prevBestCaptureGain, out prevBestCaptureGain));
+            }
+            else
+            {
+                prevBestCaptureGain = -1;
             }
             maxResponsibilityAbove = Math.Max(maxResponsibilityAbove, responsibility[i]);
             if (!hasNext) break;
-            board = nextBoard;
+            Board.CopyShallow(in nextBoard, out board);
         }
     }
 
@@ -103,6 +109,7 @@ public sealed class ZapWorkQueue
         Board.CopyShallow(in nodeBoard, out Board board);
         int offered = 0;
         int maxResponsibilityAbove = 0;
+        int prevBestCaptureGain = -1;
         int startIdx = Volatile.Read(ref _entryCount);
         for (int i = 0; i < steps.Length; i++)
         {
@@ -124,14 +131,14 @@ public sealed class ZapWorkQueue
                 short shock = (short)Math.Clamp((long)responsibility[i] + boost - malus, short.MinValue, short.MaxValue);
                 Enqueue(new ZapCrosspoint(board, in nextBoard, hasNext, edge, i, linkedSpinesMask, nodePly + i, baseline, step.ParentEval,
                     shock, gap, Math.Max(1, steps.Length - i), step.Move, generation, role,
-                    steps[i - 1].Move.IsCapture, _params));
+                    steps[i - 1].Move.IsCapture, _params, prevBestCaptureGain, out prevBestCaptureGain));
                 offered++;
             }
             maxResponsibilityAbove = Math.Max(maxResponsibilityAbove, responsibility[i]);
             if (i + 1 < steps.Length)
             {
                 if (!hasNext) break;
-                board = nextBoard;
+                Board.CopyShallow(in nextBoard, out board);
             }
         }
         int endIdx = Volatile.Read(ref _entryCount);

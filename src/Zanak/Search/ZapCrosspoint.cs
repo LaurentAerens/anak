@@ -121,9 +121,36 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         ZapAgentRole role = ZapAgentRole.Refutation,
         short parentEval = 0,
         bool prevWasCapture = false,
-        ZapParams? parameters = null)
+        ZapParams? parameters = null,
+        int precomputedBeforeCaptureGain = -1)
+        : this(in board, in afterBoard, hasAfterBoard, rootCandidateIndex, ply, baselineScore, shockMagnitude, kind,
+            remainingHorizon, originalMove, rootBiasWeight, generation, role, parentEval, prevWasCapture, parameters,
+            precomputedBeforeCaptureGain, out _)
     {
-        Board = board;
+    }
+
+    internal ZapCrosspoint(
+        in Board board,
+        in Board afterBoard,
+        bool hasAfterBoard,
+        int rootCandidateIndex,
+        int ply,
+        short baselineScore,
+        short shockMagnitude,
+        CrosspointKind kind,
+        int remainingHorizon,
+        Move originalMove,
+        int rootBiasWeight,
+        uint generation,
+        ZapAgentRole role,
+        short parentEval,
+        bool prevWasCapture,
+        ZapParams? parameters,
+        int precomputedBeforeCaptureGain,
+        out int afterCaptureGain)
+    {
+        Board.CopyShallow(in board, out Board boxedBoard);
+        _board = new StrongBox<Board>(boxedBoard);
         ZobristKey = board.ZobristKey;
         LinkedSpinesMask = (rootCandidateIndex >= 0 && rootCandidateIndex < 64) ? (1UL << rootCandidateIndex) : 1UL;
         Generation = generation;
@@ -132,7 +159,7 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         BaselineScore = baselineScore;
         ParentEval = parentEval;
         ShockMagnitude = shockMagnitude;
-        TacticalPriority = GetTacticalPriority(in board, in afterBoard, hasAfterBoard, originalMove, ply, prevWasCapture, parameters);
+        TacticalPriority = GetTacticalPriority(in board, in afterBoard, hasAfterBoard, originalMove, ply, prevWasCapture, parameters, precomputedBeforeCaptureGain, out afterCaptureGain);
         Kind = kind;
         RemainingHorizon = remainingHorizon;
         OriginalMove = originalMove;
@@ -194,7 +221,34 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         uint generation,
         ZapAgentRole role,
         bool prevWasCapture = false,
-        ZapParams? parameters = null)
+        ZapParams? parameters = null,
+        int precomputedBeforeCaptureGain = -1)
+        : this(in board, in afterBoard, hasAfterBoard, edge, step, linkedSpinesMask, ply, baselineScore, parentEval,
+            shockMagnitude, spineGap, remainingHorizon, originalMove, generation, role, prevWasCapture, parameters,
+            precomputedBeforeCaptureGain, out _)
+    {
+    }
+
+    internal ZapCrosspoint(
+        in Board board,
+        in Board afterBoard,
+        bool hasAfterBoard,
+        ZapSpineTree.Edge edge,
+        int step,
+        ulong linkedSpinesMask,
+        int ply,
+        short baselineScore,
+        short parentEval,
+        short shockMagnitude,
+        short spineGap,
+        int remainingHorizon,
+        Move originalMove,
+        uint generation,
+        ZapAgentRole role,
+        bool prevWasCapture,
+        ZapParams? parameters,
+        int precomputedBeforeCaptureGain,
+        out int afterCaptureGain)
     {
         _board = null;
         TreeEdge = edge;
@@ -208,7 +262,7 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         BaselineScore = baselineScore;
         ParentEval = parentEval;
         ShockMagnitude = shockMagnitude;
-        TacticalPriority = GetTacticalPriority(in board, in afterBoard, hasAfterBoard, originalMove, ply, prevWasCapture, parameters);
+        TacticalPriority = GetTacticalPriority(in board, in afterBoard, hasAfterBoard, originalMove, ply, prevWasCapture, parameters, precomputedBeforeCaptureGain, out afterCaptureGain);
         Kind = role == ZapAgentRole.Refutation ? CrosspointKind.AdversarialRefutation : CrosspointKind.Opportunity;
         RemainingHorizon = remainingHorizon;
         OriginalMove = originalMove;
@@ -223,10 +277,10 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
 
     private static int GetTacticalPriority(in Board board, Move move, int ply, bool prevWasCapture, ZapParams? parameters)
     {
-        return GetTacticalPriority(in board, default, hasAfterBoard: false, move, ply, prevWasCapture, parameters);
+        return GetTacticalPriority(in board, default, hasAfterBoard: false, move, ply, prevWasCapture, parameters, -1, out _);
     }
 
-    private static int GetTacticalPriority(in Board board, in Board providedAfter, bool hasAfterBoard, Move move, int ply, bool prevWasCapture, ZapParams? parameters)
+    private static int GetTacticalPriority(in Board board, in Board providedAfter, bool hasAfterBoard, Move move, int ply, bool prevWasCapture, ZapParams? parameters, int precomputedBeforeCaptureGain, out int afterCaptureGain)
     {
         ZapParams resolvedParams = parameters ?? ZapParams.Default;
 
@@ -234,17 +288,17 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
         {
             if (hasAfterBoard)
             {
-                return GetTacticalPriorityCore(in board, in providedAfter, hasAfter: true, move, ply, prevWasCapture, resolvedParams);
+                return GetTacticalPriorityCore(in board, in providedAfter, hasAfter: true, move, ply, prevWasCapture, resolvedParams, precomputedBeforeCaptureGain, out afterCaptureGain);
             }
             Board.CopyShallow(in board, out Board after);
             bool hasAfter = after.MakeMove(move, out _);
-            return GetTacticalPriorityCore(in board, in after, hasAfter, move, ply, prevWasCapture, resolvedParams);
+            return GetTacticalPriorityCore(in board, in after, hasAfter, move, ply, prevWasCapture, resolvedParams, precomputedBeforeCaptureGain, out afterCaptureGain);
         }
 
-        return GetTacticalPriorityCore(in board, in board, hasAfter: false, move, ply, prevWasCapture, resolvedParams);
+        return GetTacticalPriorityCore(in board, in board, hasAfter: false, move, ply, prevWasCapture, resolvedParams, precomputedBeforeCaptureGain, out afterCaptureGain);
     }
 
-    private static int GetTacticalPriorityCore(in Board board, in Board after, bool hasAfter, Move move, int ply, bool prevWasCapture, ZapParams resolvedParams)
+    private static int GetTacticalPriorityCore(in Board board, in Board after, bool hasAfter, Move move, int ply, bool prevWasCapture, ZapParams resolvedParams, int precomputedBeforeCaptureGain, out int afterCaptureGain)
     {
 
         int priority = GetMoveRiskPriority(in board, in after, hasAfter, move, ply, prevWasCapture, resolvedParams);
@@ -275,7 +329,7 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
             }
         }
 
-        int materialSignal = GetMaterialSignal(in board, in after, hasAfter, move);
+        int materialSignal = GetMaterialSignal(in board, in after, hasAfter, move, precomputedBeforeCaptureGain, out afterCaptureGain);
         if (ply == 1 && (exposure > 0 || materialSignal > 0))
         {
             priority += resolvedParams.CrosspointPly1CaptureThreatWeight;
@@ -325,22 +379,32 @@ public struct ZapCrosspoint : IComparable<ZapCrosspoint>
     internal static int GetMaterialSignal(in Board board, Move move)
     {
         if (move.IsNull) return 0;
-        Board after = board;
+        Board.CopyShallow(in board, out Board after);
         bool hasAfter = after.MakeMove(move, out _);
-        return GetMaterialSignal(in board, in after, hasAfter, move);
+        return GetMaterialSignal(in board, in after, hasAfter, move, -1, out _);
     }
 
-    private static int GetMaterialSignal(in Board board, in Board after, bool hasAfter, Move move)
+    private static int GetMaterialSignal(in Board board, in Board after, bool hasAfter, Move move, int precomputedBeforeCaptureGain, out int afterCaptureGain)
     {
-        if (move.IsNull) return 0;
+        if (move.IsNull)
+        {
+            afterCaptureGain = -1;
+            return 0;
+        }
         int moveGain = move.IsCapture ? StaticExchangeEvaluator.Evaluate(in board, move) : 0;
-        int missed = Math.Max(0, BestCaptureGain(in board) - Math.Max(0, moveGain));
+        int beforeGain = precomputedBeforeCaptureGain >= 0 ? precomputedBeforeCaptureGain : BestCaptureGain(in board);
+        int missed = Math.Max(0, beforeGain - Math.Max(0, moveGain));
 
         int taken = !move.IsCapture ? 0 : move.Type == MoveType.EnPassant
             ? StaticExchangeEvaluator.GetPieceValue(PieceType.Pawn)
             : StaticExchangeEvaluator.GetPieceValue(board.GetPieceAt(move.To).Type());
-        if (!hasAfter) return missed;
-        int leftHanging = Math.Max(0, BestCaptureGain(in after) - taken);
+        if (!hasAfter)
+        {
+            afterCaptureGain = -1;
+            return missed;
+        }
+        afterCaptureGain = BestCaptureGain(in after);
+        int leftHanging = Math.Max(0, afterCaptureGain - taken);
         return Math.Max(missed, leftHanging);
     }
 

@@ -30,10 +30,11 @@ public static class ZapRootFilter
     /// Never rejects every move; never rejects checks or promotions.
     /// </summary>
     /// <returns>Number of moves rejected.</returns>
-    public static int Filter(in Board root, ReadOnlySpan<Move> moves, Span<bool> keep, int marginCp, Span<int> lossOut, out int nullLossOut)
+    public static int Filter(in Board root, ReadOnlySpan<Move> moves, Span<bool> keep, int marginCp, Span<int> lossOut, out int nullLossOut, Span<int> captureSeeOut = default)
     {
         for (int i = 0; i < moves.Length; i++) keep[i] = true;
         lossOut.Clear();
+        if (!captureSeeOut.IsEmpty) captureSeeOut.Fill(int.MinValue);
         nullLossOut = 0;
         if (marginCp <= 0 || moves.Length <= 1) return 0;
 
@@ -76,6 +77,7 @@ public static class ZapRootFilter
             if (moves[i].IsCapture)
             {
                 int capSee = StaticExchangeEvaluator.Evaluate(in root, moves[i]);
+                if (!captureSeeOut.IsEmpty) captureSeeOut[i] = capSee;
                 if (capSee > bestRootCaptureSee) bestRootCaptureSee = capSee;
             }
         }
@@ -117,7 +119,9 @@ public static class ZapRootFilter
                     continue;
                 }
 
-                int checkSee = StaticExchangeEvaluator.Evaluate(in root, m);
+                int checkSee = m.IsCapture && !captureSeeOut.IsEmpty && captureSeeOut[i] != int.MinValue
+                    ? captureSeeOut[i]
+                    : StaticExchangeEvaluator.Evaluate(in root, m);
                 if (checkSee <= -marginCp * 2)
                 {
                     keep[i] = false;
@@ -132,7 +136,9 @@ public static class ZapRootFilter
             if (m.IsCapture)
             {
                 // For a capture, see if the piece sacrificed on that square loses material net of what it captured
-                int seeOnDestination = StaticExchangeEvaluator.Evaluate(in root, m);
+                int seeOnDestination = !captureSeeOut.IsEmpty && captureSeeOut[i] != int.MinValue
+                    ? captureSeeOut[i]
+                    : StaticExchangeEvaluator.Evaluate(in root, m);
                 if (seeOnDestination < -marginCp / 2)
                 {
                     directSeeLoss = -seeOnDestination;

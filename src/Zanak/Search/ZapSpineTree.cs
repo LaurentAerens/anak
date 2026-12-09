@@ -26,6 +26,9 @@ internal sealed class ZapSpineTree
         public volatile int Gap;
         internal int QueueStartIdx = -1;
         internal int QueueEndIdx = -1;
+        internal bool HasCachedFirst;
+        internal Node? CachedFirstNode;
+        internal int CachedFirstAt = -1;
     }
 
     internal sealed class Node
@@ -49,6 +52,9 @@ internal sealed class ZapSpineTree
     private readonly object _lock = new();
     private readonly Dictionary<ulong, Node> _nodes = new();
     private readonly Dictionary<ulong, List<Edge>> _edgesThrough = new();
+    private readonly List<Edge> _scratchAdded = new(16);
+    private readonly List<int> _scratchChanged = new(16);
+    private readonly Stack<Node> _scratchPending = new(32);
     private Edge?[] _roots = [];
 
     /// <summary>Invoked under the tree lock for every root spine whose backed-up value or line changed.</summary>
@@ -118,7 +124,8 @@ internal sealed class ZapSpineTree
             {
                 node.BoardBox = cp.BoardBox;
             }
-            var added = new List<Edge>(children.Count);
+            bool wasExpanded = node.Expanded;
+            _scratchAdded.Clear();
             foreach (Child child in children)
             {
                 // A resumed pickup adds siblings; it must not discard previously explored branches.
@@ -135,20 +142,27 @@ internal sealed class ZapSpineTree
                 Register(edge);
                 edge.Value = EdgeValue(edge);
                 node.Edges.Add(edge);
-                added.Add(edge);
+                _scratchAdded.Add(edge);
+            }
+            if (!wasExpanded && node.Expanded && _edgesThrough.TryGetValue(key, out List<Edge>? throughEdges))
+            {
+                foreach (Edge throughEdge in throughEdges)
+                {
+                    throughEdge.HasCachedFirst = false;
+                }
             }
             Recompute(node, ref promotedEdges);
 
-            var changed = new List<int>();
-            BackUp(node, changed, ref promotedEdges);
+            _scratchChanged.Clear();
+            BackUp(node, _scratchChanged, ref promotedEdges);
             if (RootChanged is { } publish)
             {
-                foreach (int r in changed) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
+                foreach (int r in _scratchChanged) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
             }
-            changedRoots = changed.Count;
+            changedRoots = _scratchChanged.Count;
 
-            var result = new (Edge, int)[added.Count];
-            for (int i = 0; i < result.Length; i++) result[i] = (added[i], Math.Abs(added[i].Value - node.Value));
+            var result = new (Edge, int)[_scratchAdded.Count];
+            for (int i = 0; i < result.Length; i++) result[i] = (_scratchAdded[i], Math.Abs(_scratchAdded[i].Value - node.Value));
             return result;
         }
     }
@@ -247,6 +261,7 @@ internal sealed class ZapSpineTree
                 Array.Copy(leafEdge.Steps, combined, oldLen);
                 addedSteps.CopyTo(combined.AsSpan(oldLen));
                 leafEdge.Steps = combined;
+                leafEdge.HasCachedFirst = false;
                 RegisterRange(leafEdge, Math.Max(leafEdge.StartIdx, oldLen));
             }
 
@@ -263,15 +278,15 @@ internal sealed class ZapSpineTree
                 return true;
             }
 
-            var changed = new List<int>();
+            _scratchChanged.Clear();
             List<Edge>? promotedEdges = null;
             bool ownerChanged = Recompute(leafEdge.Owner, ref promotedEdges);
             if (ownerChanged || leafEdge.Owner.Best == leafEdge)
             {
-                BackUp(leafEdge.Owner, changed, ref promotedEdges);
+                BackUp(leafEdge.Owner, _scratchChanged, ref promotedEdges);
                 if (RootChanged is { } publish)
                 {
-                    foreach (int r in changed) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
+                    foreach (int r in _scratchChanged) publish(r, _roots[r]!.Value, PrincipalLineLocked(r));
                 }
             }
             return true;
@@ -319,14 +334,25 @@ internal sealed class ZapSpineTree
 
     private Node? FirstExpanded(Edge edge, out int at)
     {
+        if (edge.HasCachedFirst)
+        {
+            at = edge.CachedFirstAt;
+            return edge.CachedFirstNode;
+        }
         for (int j = edge.StartIdx; j < edge.Steps.Length; j++)
         {
             if (_nodes.TryGetValue(Key(edge.Steps[j].ZobristKey, edge.FirstPly + j), out Node? node) && node.Expanded)
             {
+                edge.HasCachedFirst = true;
+                edge.CachedFirstNode = node;
+                edge.CachedFirstAt = j;
                 at = j;
                 return node;
             }
         }
+        edge.HasCachedFirst = true;
+        edge.CachedFirstNode = null;
+        edge.CachedFirstAt = -1;
         at = -1;
         return null;
     }
@@ -361,11 +387,11 @@ internal sealed class ZapSpineTree
 
     private void BackUp(Node start, List<int> changedRoots, ref List<Edge>? promoted)
     {
-        var pending = new Stack<Node>();
-        pending.Push(start);
-        while (pending.Count > 0)
+        _scratchPending.Clear();
+        _scratchPending.Push(start);
+        while (_scratchPending.Count > 0)
         {
-            Node node = pending.Pop();
+            Node node = _scratchPending.Pop();
             if (!_edgesThrough.TryGetValue(node.Key, out List<Edge>? edges)) continue;
             foreach (Edge edge in edges)
             {
@@ -378,7 +404,7 @@ internal sealed class ZapSpineTree
                 }
                 else if (Recompute(edge.Owner, ref promoted))
                 {
-                    pending.Push(edge.Owner);
+                    _scratchPending.Push(edge.Owner);
                 }
             }
         }

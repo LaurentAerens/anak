@@ -209,8 +209,11 @@ public sealed class ZapPolicy
         for (int i = 0; i < evasions.Count; i++)
         {
             Move ev = evasions[i];
-            bool safeDest = HasNonLosingDestination(in board, ev);
-            bool allowsMate = AllowsMateIn1(in board, ev);
+            Board.CopyShallow(in board, out Board after);
+            if (!after.MakeMove(ev, out _)) continue;
+
+            bool safeDest = HasNonLosingDestinationAfter(in board, in after, ev);
+            bool allowsMate = AllowsMateIn1After(in after);
 
             int tier;
             int score;
@@ -223,7 +226,7 @@ public sealed class ZapPolicy
 
                 if (see > 0)
                 {
-                    bool exposesHigher = IntroducesHigherPieceLoss(in board, ev, see);
+                    bool exposesHigher = IntroducesHigherPieceLossAfter(in board, in after, ev, see);
                     tier = exposesHigher ? 2 : 0;
                     score = (see * 20) - attackerVal + recaptureBonus;
                 }
@@ -240,14 +243,14 @@ public sealed class ZapPolicy
             }
             else if (ev.IsPromotion && safeDest)
             {
-                bool exposesHigher = IntroducesHigherPieceLoss(in board, ev, 800);
+                bool exposesHigher = IntroducesHigherPieceLossAfter(in board, in after, ev, 800);
                 tier = exposesHigher ? 2 : 0;
                 score = 16000 + StaticExchangeEvaluator.GetPieceValue(ev.PromotionPieceType);
             }
             else if (safeDest)
             {
-                bool exposesHigher = IntroducesHigherPieceLoss(in board, ev, 0);
-                bool nonTradingSquare = IsDestinationSafe(in board, ev, maxAllowedEnemySee: -1);
+                bool exposesHigher = IntroducesHigherPieceLossAfter(in board, in after, ev, 0);
+                bool nonTradingSquare = IsDestinationSafeAfter(in after, ev, maxAllowedEnemySee: -1);
                 bool isKing = board.GetPieceAt(ev.From).Type() == PieceType.King;
 
                 tier = exposesHigher ? 2 : 1;
@@ -389,7 +392,8 @@ public sealed class ZapPolicy
         }
 
         // 3. Bishop
-        ulong bishopAttackers = MagicBitboards.GetBishopAttacks(targetSq, occ) & board.Bishops & friendly;
+        ulong bishopMask = MagicBitboards.GetBishopAttacks(targetSq, occ);
+        ulong bishopAttackers = bishopMask & board.Bishops & friendly;
         while (bishopAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref bishopAttackers), targetSq, MoveType.Capture);
@@ -397,7 +401,8 @@ public sealed class ZapPolicy
         }
 
         // 4. Rook
-        ulong rookAttackers = MagicBitboards.GetRookAttacks(targetSq, occ) & board.Rooks & friendly;
+        ulong rookMask = MagicBitboards.GetRookAttacks(targetSq, occ);
+        ulong rookAttackers = rookMask & board.Rooks & friendly;
         while (rookAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref rookAttackers), targetSq, MoveType.Capture);
@@ -405,8 +410,7 @@ public sealed class ZapPolicy
         }
 
         // 5. Queen
-        ulong queenAttackers = (MagicBitboards.GetBishopAttacks(targetSq, occ) | MagicBitboards.GetRookAttacks(targetSq, occ))
-            & board.Queens & friendly;
+        ulong queenAttackers = (bishopMask | rookMask) & board.Queens & friendly;
         while (queenAttackers != 0)
         {
             Move m = new Move(Bitboard.PopLsb(ref queenAttackers), targetSq, MoveType.Capture);
@@ -425,7 +429,7 @@ public sealed class ZapPolicy
         return false;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool IsLvaCandidateValid(in Board board, Move m, LvaCaptureMode mode, int victimValue)
     {
         if (!board.IsLegal(in m)) return false;
@@ -437,15 +441,23 @@ public sealed class ZapPolicy
                 return see >= 0;
 
             case LvaCaptureMode.WinningForEvasion:
-                return see > 0 &&
-                    HasNonLosingDestination(in board, m) &&
-                    !IntroducesHigherPieceLoss(in board, m, see);
+            {
+                if (see <= 0) return false;
+                Board.CopyShallow(in board, out Board after);
+                if (!after.MakeMove(m, out _)) return false;
+                return HasNonLosingDestinationAfter(in board, in after, m) &&
+                    !IntroducesHigherPieceLossAfter(in board, in after, m, see);
+            }
 
             case LvaCaptureMode.FreeCapture:
-                return see >= victimValue &&
-                    IsDestinationSafe(in board, m, maxAllowedEnemySee: 0) &&
-                    !AllowsMateIn1(in board, m) &&
-                    !IntroducesHigherPieceLoss(in board, m, victimValue);
+            {
+                if (see < victimValue) return false;
+                Board.CopyShallow(in board, out Board after);
+                if (!after.MakeMove(m, out _)) return false;
+                return IsDestinationSafeAfter(in after, m, maxAllowedEnemySee: 0) &&
+                    !AllowsMateIn1After(in after) &&
+                    !IntroducesHigherPieceLossAfter(in board, in after, m, victimValue);
+            }
 
             default:
                 return false;
@@ -1653,7 +1665,7 @@ public sealed class ZapPolicy
             }
         }
 
-        int currentScore = _centerScoreTable[(byte)kingSq] * 4
+        int currentScore = ZapTables.GetCenterScore(kingSq) * 4
             + (targetPawn != Square.None ? (7 - bestPawnDist) * 3 : 0);
 
         Move bestMove = Move.Null;
@@ -1662,7 +1674,7 @@ public sealed class ZapPolicy
         while (kingTargets != 0)
         {
             Square to = Bitboard.PopLsb(ref kingTargets);
-            int score = _centerScoreTable[(byte)to] * 4
+            int score = ZapTables.GetCenterScore(to) * 4
                 + (targetPawn != Square.None ? (7 - ZapTables.GetChebyshevDistance(to, targetPawn)) * 3 : 0);
             if (score <= bestScore) continue;
 
@@ -1684,22 +1696,10 @@ public sealed class ZapPolicy
         return false;
     }
 
-    private static readonly int[] _centerScoreTable =
-    [
-        0, 1, 2, 3, 3, 2, 1, 0,
-        1, 2, 4, 5, 5, 4, 2, 1,
-        2, 4, 6, 8, 8, 6, 4, 2,
-        3, 5, 8, 10, 10, 8, 5, 3,
-        3, 5, 8, 10, 10, 8, 5, 3,
-        2, 4, 6, 8, 8, 6, 4, 2,
-        1, 2, 4, 5, 5, 4, 2, 1,
-        0, 1, 2, 3, 3, 2, 1, 0
-    ];
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int ScoreQuietCentrality(Move move)
     {
-        return (_centerScoreTable[(byte)move.To] - _centerScoreTable[(byte)move.From]) * 2
+        return (ZapTables.GetCenterScore(move.To) - ZapTables.GetCenterScore(move.From)) * 2
             + (move.IsCastling ? 40 : 0);
     }
 
@@ -1796,6 +1796,11 @@ public sealed class ZapPolicy
     {
         Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return false;
+        return IsDestinationSafeAfter(in after, move, maxAllowedEnemySee);
+    }
+
+    private static bool IsDestinationSafeAfter(in Board after, Move move, int maxAllowedEnemySee)
+    {
 
         ulong enemyPieces = after.SideToMove == Color.White ? after.White : after.Black;
         ulong attackers = StaticExchangeEvaluator.GetAllAttackers(in after, move.To, after.Occupied) & enemyPieces;
@@ -1833,6 +1838,18 @@ public sealed class ZapPolicy
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool HasNonLosingDestination(in Board board, Move move)
     {
+        return IsDestinationSafe(in board, move, GetMoveMaterialGain(in board, move));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HasNonLosingDestinationAfter(in Board board, in Board after, Move move)
+    {
+        return IsDestinationSafeAfter(in after, move, GetMoveMaterialGain(in board, move));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetMoveMaterialGain(in Board board, Move move)
+    {
         Color them = board.SideToMove.Opponent();
         Piece captured = move.Type == MoveType.EnPassant
             ? PieceExtensions.Create(them, PieceType.Pawn)
@@ -1843,8 +1860,7 @@ public sealed class ZapPolicy
         {
             gain += StaticExchangeEvaluator.GetPieceValue(move.PromotionPieceType) - 100;
         }
-
-        return IsDestinationSafe(in board, move, gain);
+        return gain;
     }
 
     /// <summary>
@@ -1858,6 +1874,12 @@ public sealed class ZapPolicy
 
         Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return true;
+        return IntroducesHigherPieceLossAfter(in board, in after, move, netGainCp);
+    }
+
+    private static bool IntroducesHigherPieceLossAfter(in Board board, in Board after, Move move, int netGainCp)
+    {
+        if (netGainCp >= 900) return false;
         if (after.IsInCheck()) return false;
 
         Color us = board.SideToMove;
@@ -2108,6 +2130,12 @@ public sealed class ZapPolicy
     {
         Board.CopyShallow(in board, out Board after);
         if (!after.MakeMove(move, out _)) return false;
+        return AllowsMateIn1After(in after);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static bool AllowsMateIn1After(in Board after)
+    {
 
         MoveList replies = default;
         MoveGenerator.GenerateLegalMoves(in after, ref replies);

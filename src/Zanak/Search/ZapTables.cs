@@ -55,6 +55,21 @@ public static class ZapTables
     /// </summary>
     public static readonly ulong[] PawnForwardSpanMasks = new ulong[2 * 64];
 
+    /// <summary>
+    /// Quiet-move centrality score table indexed by square <c>0..63</c>.
+    /// </summary>
+    public static readonly int[] CenterScoreTable =
+    [
+        0, 1, 2, 3, 3, 2, 1, 0,
+        1, 2, 4, 5, 5, 4, 2, 1,
+        2, 4, 6, 8, 8, 6, 4, 2,
+        3, 5, 8, 10, 10, 8, 5, 3,
+        3, 5, 8, 10, 10, 8, 5, 3,
+        2, 4, 6, 8, 8, 6, 4, 2,
+        1, 2, 4, 5, 5, 4, 2, 1,
+        0, 1, 2, 3, 3, 2, 1, 0
+    ];
+
     static ZapTables()
     {
         for (int rank = 0; rank < 8; rank++)
@@ -179,4 +194,10 @@ public static class ZapTables
         (uint)color <= 1 && (uint)sq < 64
             ? Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(PawnForwardSpanMasks), ((int)color << 6) | (int)sq)
             : 0UL;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int GetCenterScore(Square sq) =>
+        (uint)sq < 64
+            ? Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(CenterScoreTable), (int)sq)
+            : 0;
 }
