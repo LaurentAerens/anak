@@ -202,6 +202,9 @@ public sealed class ZapPolicy
             if (TryGetSafeEndgameKingMove(ref board, out move)) return true;
         }
 
+        // 24.8) Safe pawn fork (pure bitboard; avoids Step 25 move-gen when a fork exists)
+        if (TryGetSafePawnFork(ref board, ourPieces, theirPieces, out move)) return true;
+
         // 25) Fallback
         return TryGetFallbackMove(ref board, isEndgame, out move);
     }
@@ -1807,6 +1810,51 @@ public sealed class ZapPolicy
     {
         return (ZapTables.GetCenterScore(move.To) - ZapTables.GetCenterScore(move.From)) * 2
             + (move.IsCastling ? 40 : 0);
+    }
+
+    /// <summary>
+    /// Step 24.8: Pure bitboard scan for a safe quiet pawn push that forks >= 2 enemy non-pawn pieces.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryGetSafePawnFork(ref Board board, ulong ourPieces, ulong theirPieces, out Move move)
+    {
+        ulong enemyNonPawns = theirPieces & ~board.Pawns & ~board.Kings;
+        if (BitOperations.PopCount(enemyNonPawns) < 2)
+        {
+            move = Move.Null;
+            return false;
+        }
+
+        Color us = board.SideToMove;
+        ulong ourPawns = board.Pawns & ourPieces & ~ZapTables.GetRelativeRankMask(us, 6);
+        ulong occ = board.Occupied;
+        int pushDelta = us == Color.White ? 8 : -8;
+
+        while (ourPawns != 0)
+        {
+            Square from = Bitboard.PopLsb(ref ourPawns);
+            Square to = (Square)((int)from + pushDelta);
+            if ((occ & (1UL << (byte)to)) != 0) continue;
+
+            ulong attacks = us == Color.White
+                ? Bitboard.WhitePawnAttacks[(byte)to]
+                : Bitboard.BlackPawnAttacks[(byte)to];
+            if (BitOperations.PopCount(attacks & enemyNonPawns) >= 2)
+            {
+                Move m = new Move(from, to, MoveType.Quiet);
+                if (board.IsLegal(in m) &&
+                    IsDestinationSafe(ref board, m, maxAllowedEnemySee: -1) &&
+                    !AllowsMateIn1InPlace(ref board, m) &&
+                    !IntroducesHigherPieceLoss(ref board, m, 0))
+                {
+                    move = m;
+                    return true;
+                }
+            }
+        }
+
+        move = Move.Null;
+        return false;
     }
 
     /// <summary>
