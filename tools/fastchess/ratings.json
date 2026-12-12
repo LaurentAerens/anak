@@ -1557,6 +1557,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.3_20261212_010720.pgn",
       "notes": "Shared-FT Dual-Head NNUE (16x768 -> 1024 -> [Skip + 16->32->1]x8, 24.14 MB L3-resident) with branchless NNZ bitmask + AVX-512BW single-register L1 inference, MlpThreshold=350 fast-skip gating, and 1B-position training (10 epochs, WDL 0.15->0.35, SkipAux=0.20, EMA Val Loss 0.004714)."
+    },
+    "v1.3.5": {
+      "version": "v1.3.5",
+      "date": "2026-12-12",
+      "estimated_elo": 3529,
+      "elo_margin": 8,
+      "baseline_opponent": "Anak v1.3.4 (+2.69 nElo / +1.07 fastchess nElo / +0.61 logistic Elo in 4,000 games, 57.74% LOS)",
+      "score": "2003.5 / 4000",
+      "wins": 908,
+      "losses": 901,
+      "draws": 2191,
+      "perf_percent": 50.09,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.4_20261212_103620.pgn",
+      "notes": "1B GPU hard-example mined Dual-Head NNUE fine-tune: added 0x0005 CUDA kernel to mine_hard_examples.cu, mined 30M fresh v1.3.4 hard examples from 516.5M records of v2_train_1b.v2bin, and warm-start fine-tuned on 1B + 30Mx3 (2 epochs, LR 1.2e-4 -> 5e-6, WDL=0.35, SkipAux=0.20, EMA Val Loss 0.004731)."
     }
   }
 }
