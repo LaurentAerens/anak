@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.4` (Estimated Rating: **3526 ± 13 Elo (1T)** — `+50.18 ± 12.44` Elo Shared-FT Dual-Head NNUE trained on 1B positions)  
+> **Current Active Version:** `v1.3.5` (Estimated Rating: **3529 ± 8 Elo (1T)** — `+2.69 ± 7.61` nElo 1B GPU hard-example mined Dual-Head NNUE fine-tune)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,14 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.5` (2026-12-12) — 1B GPU Hard-Example Mined Dual-Head Fine-Tune (+2.69 nElo)
+- **Category:** NNUE Fine-Tuning & Hard-Example Mining Patch Release (Full Notes: [`RELEASE_v1.3.5.md`](RELEASE_v1.3.5.md))
+- **Estimated Elo:** **3529 &plusmn; 8** (**`+2.69 ± 7.61` normalized Elo** / **`+1.07 ± 10.77` fastchess nElo** / **`+0.61 ± 6.10` logistic Elo** vs `v1.3.4` in 4,000 games at `5+0.05`, **`57.74%` LOS**)
+- **Validation (`v1.3.5` vs `v1.3.4`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2003.5 / 4000` (`50.09%`, `908W / 901L / 2191D`, `Ptnml(0-2): [34, 494, 946, 483, 43]`, `LLR: -0.04`). Tier 1 (`3+0.03`, 250g): `141.0 / 250` (`56.40%`, `+44.72 ± 23.83` Elo, `99.99%` LOS).
+- **Highlights:**
+  - **Dual-Head GPU Miner (`mine_hard_examples.cu`):** Added `0x0005` Dual-Head CUDA inference kernel and mined **30M** fresh `v1.3.4` high-error positions (`15.12M` pos / `14.80M` neg, `min_prob_err=0.14`, `max_abs_cp=1200`) from `516.5M` scanned records of the 1B dataset in `85.95s`.
+  - **1B-Anchored Fine-Tune (`networks/anak.nnue`):** Warm-started from `v1.3.4` on `1B` anchor + `30M×3` mined hard examples (`1,088M` records/epoch, 2 epochs, `LR 1.2e-4 -> 5e-6`, `WDL=0.35`, `SkipAux=0.20`, `0.004731` EMA Val Loss).
 
 ### `v1.3.4` (2026-12-12) — Shared-FT Dual-Head NNUE & 1B-Position Training (+50.18 Elo, 100% LOS)
 - **Category:** NNUE Architecture & Training Scale Patch Release (Full Notes: [`RELEASE_v1.3.4.md`](RELEASE_v1.3.4.md))
