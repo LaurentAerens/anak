@@ -111,6 +111,8 @@ public ref struct MovePicker
     private bool _killer0Picked;
     private bool _killer1Picked;
     private bool _counterMovePicked;
+    private ulong _enemyThreats;
+    private bool _threatsComputed;
 
     /// <summary>
     /// Gets the stage in which the current move was picked.
@@ -176,6 +178,8 @@ public ref struct MovePicker
         _picked = default;
         CurrentStage = MovePickerStage.TtMove;
         CurrentSee = int.MinValue;
+        _enemyThreats = 0UL;
+        _threatsComputed = false;
     }
 
     public MovePicker(
@@ -227,6 +231,19 @@ public ref struct MovePicker
         _picked = default;
         CurrentStage = MovePickerStage.TtMove;
         CurrentSee = int.MinValue;
+        _enemyThreats = 0UL;
+        _threatsComputed = false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ulong GetEnemyThreats()
+    {
+        if (!_threatsComputed)
+        {
+            _enemyThreats = HistoryTable.ComputeEnemyPawnThreats(in _board);
+            _threatsComputed = true;
+        }
+        return _enemyThreats;
     }
 
     public MovePicker(
@@ -663,6 +680,7 @@ public ref struct MovePicker
         _quietCursor = 0;
         Color side = _board.SideToMove;
         HistoryTable? history = _history;
+        ulong enemyThreats = history != null ? GetEnemyThreats() : 0UL;
         ContinuationHistory? contHist = (_prev1Offset >= 0 || _prev2Offset >= 0) ? _continuationHistory : null;
         ref byte quietIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _quietIndices);
         ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
@@ -678,7 +696,7 @@ public ref struct MovePicker
                 Move m = _legalMoves[i];
                 if (m.IsTactical) continue;
 
-                int score = history != null ? history.GetScore(side, m) : 0;
+                int score = history != null ? history.GetScore(side, m, enemyThreats) : 0;
                 Piece moved = _board.GetPieceAt(m.From);
                 int idx = ((int)moved << 6) | (int)m.To;
                 score += Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx);
@@ -695,7 +713,7 @@ public ref struct MovePicker
                 Move m = _legalMoves[i];
                 if (m.IsTactical) continue;
 
-                int score = history != null ? history.GetScore(side, m) : 0;
+                int score = history != null ? history.GetScore(side, m, enemyThreats) : 0;
                 int slot = _quietCount++;
                 Unsafe.Add(ref scoresRef, i) = (score << 8) | (255 - slot);
                 Unsafe.Add(ref quietIdxRef, slot) = (byte)i;

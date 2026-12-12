@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.6` (Estimated Rating: **3531 ± 7 Elo (1T)** — `+2.08` Elo / `+4.40` nElo Endgame Openness LMR/NMP Fix)  
+> **Current Active Version:** `v1.3.7` (Estimated Rating: **3532 ± 8 Elo (1T)** — `+0.78` Elo / `+1.38` nElo Pawn-Threat + Dual-Table Quiet History)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.7` (2026-12-12) — Pawn-Threat + Dual-Table Quiet History (+0.78 Elo / +1.38 nElo)
+- **Category:** Move Ordering & History Patch Release (Full Notes: [`RELEASE_v1.3.7.md`](RELEASE_v1.3.7.md))
+- **Estimated Elo:** **3532 &plusmn; 8** (**`+0.78 ± 6.09` logistic Elo** / **`+1.38 ± 10.77` fastchess nElo** / **`+1.09 ± 7.61` normalized Elo** vs `v1.3.6` in 4,000 games at `5+0.05`, **`59.93%` LOS**)
+- **Validation (`v1.3.7` vs `v1.3.6`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2004.5 / 4000` (`50.11%`, `878W / 869L / 2253D`, `Ptnml(0-2): [40, 477, 955, 490, 38]`, `LLR: +0.03`). Tier 1 (`3+0.03`, 250g): `130.5 / 250` (`52.20%`, `+15.30 ± 26.23` Elo, `87.42%` LOS).
+- **Highlights:**
+  - **O(1) Enemy Pawn-Threat History (`HistoryTable.cs`, `MovePicker.cs`, `AlphaBetaEngine.cs`):** Computes enemy pawn attacks in 2 bitshifts (`ComputeEnemyPawnThreats`) and blends the dense `[side][from][to]` table (`16 KB`) with `[side][fromPawnThreat][toPawnThreat][from][to]` (`64 KB`).
 
 ### `v1.3.6` (2026-12-12) — Endgame Openness LMR/NMP Fix (+2.08 Elo / +4.40 nElo)
 - **Category:** Search & Pruning Patch Release (Full Notes: [`RELEASE_v1.3.6.md`](RELEASE_v1.3.6.md))

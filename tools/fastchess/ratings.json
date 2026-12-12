@@ -1587,6 +1587,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.5_20261212_133135.pgn",
       "notes": "Endgame Openness LMR/NMP Fix (+2.08 logistic Elo / +4.40 fastchess nElo, 78.82% LOS)"
+    },
+    "v1.3.7": {
+      "version": "v1.3.7",
+      "date": "2026-12-12",
+      "estimated_elo": 3532,
+      "elo_margin": 8,
+      "baseline_opponent": "Anak v1.3.6 (Known Elo: 3531)",
+      "score": "2004.5 / 4000",
+      "wins": 878,
+      "losses": 869,
+      "draws": 2253,
+      "perf_percent": 50.11,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.6_20261212_164545.pgn",
+      "notes": "Pawn-Threat + Dual-Table Quiet History (+0.78 logistic Elo / +1.38 fastchess nElo, 59.93% LOS)"
     }
   }
 }
