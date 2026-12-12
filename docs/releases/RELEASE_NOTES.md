@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.5` (Estimated Rating: **3529 ± 8 Elo (1T)** — `+2.69 ± 7.61` nElo 1B GPU hard-example mined Dual-Head NNUE fine-tune)  
+> **Current Active Version:** `v1.3.6` (Estimated Rating: **3531 ± 7 Elo (1T)** — `+2.08` Elo / `+4.40` nElo Endgame Openness LMR/NMP Fix)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.6` (2026-12-12) — Endgame Openness LMR/NMP Fix (+2.08 Elo / +4.40 nElo)
+- **Category:** Search & Pruning Patch Release (Full Notes: [`RELEASE_v1.3.6.md`](RELEASE_v1.3.6.md))
+- **Estimated Elo:** **3531 &plusmn; 7** (**`+2.08 ± 5.11` logistic Elo** / **`+4.40 ± 10.77` fastchess nElo** vs `v1.3.5` in 4,000 games at `5+0.05`, **`78.82%` LOS**)
+- **Validation (`v1.3.6` vs `v1.3.5`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2012.0 / 4000` (`50.30%`, `927W / 903L / 2170D`, `Ptnml(0-2): [20, 358, 1220, 382, 20]`, `LLR: +0.29`). Tier 1 (`3+0.03`, 250g): `126.0 / 250` (`50.40%`, `+2.78 ± 22.82` Elo, `59.45%` LOS).
+- **Highlights:**
+  - **Endgame Openness Clamping (`AlphaBetaEngine.cs`):** Clamped `openness` to `0.50f` when `pieceCount <= 16` at root LMR, NMP, and main LMR sites so pawn-depleted endgames stop losing `-1` ply of search reduction.
 
 ### `v1.3.5` (2026-12-12) — 1B GPU Hard-Example Mined Dual-Head Fine-Tune (+2.69 nElo)
 - **Category:** NNUE Fine-Tuning & Hard-Example Mining Patch Release (Full Notes: [`RELEASE_v1.3.5.md`](RELEASE_v1.3.5.md))

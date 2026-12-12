@@ -1387,6 +1387,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             Span<Piece> capturesSearchedVictim = stackalloc Piece[32];
             int capturesCount = 0;
             float rootOpenness = depth >= 3 ? GetOpenness(in board) : 0.5f;
+            if (rootOpenness >= 0.55f && BitOperations.PopCount(board.Occupied) <= 16)
+            {
+                rootOpenness = 0.50f;
+            }
 
             if (Id == 0)
             {
@@ -1805,6 +1809,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 SearchHeuristics.HasNonPawnMaterial(in board, board.SideToMove))
             {
                 openness = GetOpenness(in board);
+                if (openness >= 0.55f && BitOperations.PopCount(board.Occupied) <= 16)
+                {
+                    openness = 0.50f;
+                }
                 int r = SearchHeuristics.GetNmpReduction(depth, eval, beta, openness, _engine.NmpBase);
                 int nullDepth = depth - 1 - r;
 
@@ -1980,6 +1988,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (openness < 0.0f && depth >= 3 && movesSearched > lmrMinMoves && !inCheck && isQuiet)
                 {
                     openness = GetOpenness(in board);
+                    if (openness >= 0.55f && BitOperations.PopCount(board.Occupied) <= 16)
+                    {
+                        openness = 0.50f;
+                    }
                 }
 
                 int extension = (move == ttMove) ? singularExtension : 0;
