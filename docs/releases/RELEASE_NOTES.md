@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.8` (Estimated Rating: **3533 ± 7 Elo (1T)** — `+0.78` Elo / `+1.95` nElo Winning Time-Cut `150 -> 450 cp`)  
+> **Current Active Version:** `v1.3.9` (Estimated Rating: **3536 ± 6 Elo (1T)** — `+3.30` Elo / `+5.94` nElo Prior-Move Malus on Immediate TT Cutoff)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.9` (2026-12-12) — Prior-Move Malus on Immediate TT Cutoff (+3.30 Elo / +5.94 nElo)
+- **Category:** Move Ordering & History Patch Release (Full Notes: [`RELEASE_v1.3.9.md`](RELEASE_v1.3.9.md))
+- **Estimated Elo:** **3536 &plusmn; 6** (**`+3.30 ± 5.98` logistic Elo** / **`+5.94 ± 10.77` fastchess nElo** vs `v1.3.8` in 4,000 games at `5+0.05`, **`86.04%` LOS**)
+- **Validation (`v1.3.9` vs `v1.3.8`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2019.0 / 4000` (`50.48%`, `901W / 863L / 2236D`, `Ptnml(0-2): [36, 456, 976, 498, 34]`, `LLR: +0.33`). Tier 1 (`3+0.03`, 250g): `125.0 / 250` (`50.00%`, `0.00 ± 25.60` Elo, `50.00%` LOS).
+- **Highlights:**
+  - **TT Cutoff Prior-Move Malus (`AlphaBetaEngine.cs`):** Applies `-malus / 2` to the opponent's previous quiet move in `HistoryTable` and 1-ply `ContinuationHistory` whenever a non-PV node immediately cuts off via a TT `LowerBound` (`ttScore >= beta`).
 
 ### `v1.3.8` (2026-12-12) — Winning Time-Cut Threshold `150 -> 450 cp` (+0.78 Elo / +1.95 nElo)
 - **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.8.md`](RELEASE_v1.3.8.md))

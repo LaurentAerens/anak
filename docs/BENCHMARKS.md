@@ -107,8 +107,7 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.3.6**](https://github.com/laerens/anak/releases/tag/v1.3.6) | 2026-12-12 | **3531** | &plusmn;7 | Anak v1.3.5 (Known Elo: 3529) | 2012.0 / 4000 (50.3%) | 927 / 903 / 2170 | 5+0.05 | [`anak_dev_vs_v1.3.5_20261212_133135.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.5_20261212_133135.pgn) |
 | [**v1.3.7**](https://github.com/laerens/anak/releases/tag/v1.3.7) | 2026-12-12 | **3532** | &plusmn;8 | Anak v1.3.6 (Known Elo: 3531) | 2004.5 / 4000 (50.11%) | 878 / 869 / 2253 | 5+0.05 | [`anak_dev_vs_v1.3.6_20261212_164545.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.6_20261212_164545.pgn) |
 | [**v1.3.8**](https://github.com/laerens/anak/releases/tag/v1.3.8) | 2026-12-12 | **3533** | &plusmn;7 | Anak v1.3.7 (Known Elo: 3532) | 2004.5 / 4000 (50.11%) | 878 / 869 / 2253 | 5+0.05 | [`anak_dev_vs_v1.3.7_20261212_194357.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.7_20261212_194357.pgn) |
-To measure improvements or prevent regressions, Anak benchmarks current development builds directly against archived baseline executables stored locally in `tools/fastchess/baselines/`.
-
+| [**v1.3.9**](https://github.com/laerens/anak/releases/tag/v1.3.9) | 2026-12-12 | **3536** | &plusmn;6 | Anak v1.3.8 (Known Elo: 3533) | 2019.0 / 4000 (50.48%) | 901 / 863 / 2236 | 5+0.05 | [`anak_dev_vs_v1.3.8_20261212_211426.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.8_20261212_211426.pgn) |
 ### Run Self-Play Benchmark (Current vs Latest Baseline)
 ```cmd
 # Standard full match (1000 games: 500 opening pairs with color reversal)
