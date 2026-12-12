@@ -1617,6 +1617,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.7_20261212_194357.pgn",
       "notes": "Winning Time-Cut 150 -> 450 cp (+0.78 logistic Elo / +1.95 fastchess nElo, 63.89% LOS)"
+    },
+    "v1.3.9": {
+      "version": "v1.3.9",
+      "date": "2026-12-12",
+      "estimated_elo": 3536,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.8 (Known Elo: 3533)",
+      "score": "2019.0 / 4000",
+      "wins": 901,
+      "losses": 863,
+      "draws": 2236,
+      "perf_percent": 50.48,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.8_20261212_211426.pgn",
+      "notes": "TT Cutoff Prior-Move Malus (+3.30 logistic Elo / +5.94 fastchess nElo, 86.04% LOS)"
     }
   }
 }

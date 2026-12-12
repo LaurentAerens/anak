@@ -1711,7 +1711,21 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             if (!isPv && !hasPriorOccurrence && ttExpertMatch && entry.Depth >= depth && _stack[ply].ExcludedMove.IsNull)
             {
                 if (entry.Flags == TTFlags.Exact) return ttScore;
-                if (entry.Flags == TTFlags.LowerBound && ttScore >= beta) return ttScore;
+                if (entry.Flags == TTFlags.LowerBound && ttScore >= beta)
+                {
+                    if (ply >= 1 && !_stack[ply - 1].CurrentMove.IsNull && !_stack[ply - 1].CurrentMove.IsCapture && !_stack[ply - 1].CurrentMove.IsPromotion)
+                    {
+                        Move prevMove = _stack[ply - 1].CurrentMove;
+                        Piece prevPiece = _stack[ply - 1].MovedPiece;
+                        int malus = HistoryTable.CalculateMalus(depth) >> 1;
+                        _history.Update(board.SideToMove.Opponent(), prevMove, -malus);
+                        if (ply >= 2 && _stack[ply - 2].MovedPiece != Piece.None && !_stack[ply - 2].CurrentMove.IsNull)
+                        {
+                            _continuationHistory.Update1Ply(_stack[ply - 2].MovedPiece, _stack[ply - 2].CurrentMove.To, prevPiece, prevMove.To, -malus);
+                        }
+                    }
+                    return ttScore;
+                }
                 if (entry.Flags == TTFlags.UpperBound && ttScore <= alpha) return ttScore;
             }
 
