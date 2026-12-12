@@ -2084,7 +2084,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     {
                         bool doDeeperSearch = score > bestScore + 50 + 2 * nextDepth;
                         bool doShallowerSearch = score < bestScore + nextDepth;
-                        int reSearchDepth = Math.Max(0, nextDepth + (doDeeperSearch ? 1 : 0) - (doShallowerSearch ? 1 : 0));
+                        int reSearchDepth = Math.Max(0, nextDepth + (doDeeperSearch ? 1 : 0) - (doShallowerSearch ? 1 : 0) - (r >= 5 ? 1 : 0));
                         if (reSearchDepth > searchDepth)
                         {
                             score = -AlphaBeta<NonPvNode>(ref board, reSearchDepth, -alpha - 1, -alpha, ply + 1, cutNode: !cutNode, cancellationToken, givesCheckState);
