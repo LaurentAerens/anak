@@ -24,7 +24,7 @@ public sealed class NnueInferenceTests
         using var evaluator = new MultiTierNnueEvaluator();
         Assert.True(evaluator.IsActive);
         Assert.NotNull(evaluator.ActiveWeights);
-        Assert.True(evaluator.ActiveWeights!.IsV2);
+        Assert.True(evaluator.ActiveWeights!.IsV2 || evaluator.ActiveWeights!.IsDualHead);
 
         Board start = Fen.Parse(Fen.StartPosition);
         Board plusQ = Fen.Parse("rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");

@@ -130,10 +130,12 @@ public sealed unsafe class ZanakNnueEvaluator : IMultiTierEvaluator, IIncrementa
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int EvaluateAccumulators(short* whiteAcc, short* blackAcc, NnueWeights weights, in Board board)
+    private int EvaluateAccumulators(short* whiteAcc, short* blackAcc, NnueWeights weights, in Board board)
     {
         int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
-        int scoreCp = NnueInference.EvaluateV2(whiteAcc, blackAcc, weights, board.SideToMove, bucket);
+        int scoreCp = weights.IsDualHead
+            ? NnueInference.EvaluateDualHead(whiteAcc, blackAcc, weights, board.SideToMove, bucket, _networks.MlpThreshold)
+            : NnueInference.EvaluateV2(whiteAcc, blackAcc, weights, board.SideToMove, bucket);
         return board.HalfmoveClock > 0 ? (scoreCp * Math.Max(0, 200 - board.HalfmoveClock)) / 200 : scoreCp;
     }
 

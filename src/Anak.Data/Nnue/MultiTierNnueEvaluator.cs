@@ -38,7 +38,15 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     private readonly bool _ownsWeights = true;
     private volatile bool _useNnue = true;
     private string _nnueDirectory = "./networks";
+    private int _mlpThreshold = 350;
+    private int _searchMlpThreshold = 350;
     private SyzygyTablebase? _tablebase;
+
+    public int MlpThreshold
+    {
+        get => _parent != null ? _parent.MlpThreshold : _mlpThreshold;
+        set { if (_parent != null) _parent.MlpThreshold = value; else _mlpThreshold = Math.Max(0, value); }
+    }
     private volatile ExpertRouting _routing = ExpertRouting.Default;
 
     private NnueWeights? CurrentWeights => _parent != null ? _parent._weights : _weights;
@@ -253,6 +261,7 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         SetRootTopology(in rootBoard);
         NnueWeights? weights = UseNnue ? CurrentWeights : null;
         _searchWeights = weights;
+        _searchMlpThreshold = MlpThreshold;
         if (weights != null)
         {
             int dim = weights.HiddenDim;
@@ -334,14 +343,16 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int EvaluateWithWeights(in Board board, NnueWeights weights)
+    public static int EvaluateWithWeights(in Board board, NnueWeights weights, int mlpThreshold = 0)
     {
         int dim = weights.HiddenDim;
         short* whiteAcc = stackalloc short[dim];
         short* blackAcc = stackalloc short[dim];
         NnueAccumulator.ComputeFull(in board, weights, whiteAcc, blackAcc);
         int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
-        return NnueInference.EvaluateV2(whiteAcc, blackAcc, weights, board.SideToMove, bucket);
+        return weights.IsDualHead
+            ? NnueInference.EvaluateDualHead(whiteAcc, blackAcc, weights, board.SideToMove, bucket, mlpThreshold)
+            : NnueInference.EvaluateV2(whiteAcc, blackAcc, weights, board.SideToMove, bucket);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -363,7 +374,9 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
                 int dim = weights.HiddenDim;
                 short* whiteAcc = _stackAcc + ((nint)meta.Slot * 2 * dim);
                 int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
-                int scoreCp = NnueInference.EvaluateV2(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket);
+                int scoreCp = weights.IsDualHead
+                    ? NnueInference.EvaluateDualHead(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket, _searchMlpThreshold)
+                    : NnueInference.EvaluateV2(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket);
                 return new Value(ScaleByHalfmoveClock(scoreCp, board.HalfmoveClock));
             }
         }
@@ -375,7 +388,7 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
             }
         }
 
-        int fullCp = EvaluateWithWeights(in board, weights);
+        int fullCp = EvaluateWithWeights(in board, weights, MlpThreshold);
         return new Value(ScaleByHalfmoveClock(fullCp, board.HalfmoveClock));
     }
 

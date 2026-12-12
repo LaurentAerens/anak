@@ -14,9 +14,21 @@ public sealed unsafe class NnueWeights : IDisposable
     private nuint _totalBytes;
     private bool _disposed;
 
+    public struct DualHeadBucket
+    {
+        public sbyte* SkipWeights;   // [HL]
+        public sbyte* L1Weights;     // [HL/4][L1_DIM][4] transposed for sparse NNZ vpdpbusd
+        public int* L1Biases;        // [L1_DIM]
+        public sbyte* L2Weights;     // [L2_DIM * L1_DIM]
+        public int* L2Biases;        // [L2_DIM]
+        public sbyte* MlpOutWeights; // [L2_DIM]
+        public int OutBias;
+    }
+
     private short*[] _bucketOutputWeights = [];
     private int[] _bucketOutputBiases = [];
     private int* _bucketOutputBiasesPtr;
+    private DualHeadBucket[] _dualHeadBuckets = [];
     private int _outputBucketStrideShorts;
 
     public ushort ArchId { get; private set; }
@@ -32,6 +44,14 @@ public sealed unsafe class NnueWeights : IDisposable
 
     public bool IsV2 { get; private set; }
     public bool IsV2Pairwise { get; private set; }
+    public bool IsDualHead { get; private set; }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref readonly DualHeadBucket GetDualHeadBucket(int outputBucket)
+    {
+        int idx = (uint)outputBucket < (uint)_dualHeadBuckets.Length ? outputBucket : 0;
+        return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_dualHeadBuckets), idx);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public short* GetV2OutputWeights(int outputBucket) =>
@@ -95,7 +115,8 @@ public sealed unsafe class NnueWeights : IDisposable
             uint magic = BinaryPrimitives.ReadUInt32LittleEndian(span[0..4]);
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(span[4..8]);
             ushort archId = BinaryPrimitives.ReadUInt16LittleEndian(span[8..10]);
-            if (magic != NnueConstants.MagicHeader || version != NnueConstants.FormatVersion || archId != NnueConstants.ArchV2)
+            if (magic != NnueConstants.MagicHeader || version != NnueConstants.FormatVersion ||
+                (archId != NnueConstants.ArchV2 && archId != NnueConstants.ArchDualHead))
             {
                 return null;
             }
@@ -131,10 +152,17 @@ public sealed unsafe class NnueWeights : IDisposable
     {
         IsV2 = ArchId == NnueConstants.ArchV2;
         IsV2Pairwise = IsV2 && V2ActivationFlags == NnueConstants.V2ActPairwise;
+        IsDualHead = ArchId == NnueConstants.ArchDualHead;
 
         int featureCount = buckets * NnueConstants.RawFeatureCount;
         int ftWeightsBytes = featureCount * hiddenDim * sizeof(short);
         int ftBiasesBytes = hiddenDim * sizeof(short);
+
+        if (IsDualHead)
+        {
+            AllocateAndLoadDualHead(payload, hiddenDim, outputBuckets, ftWeightsBytes, ftBiasesBytes);
+            return;
+        }
         int outWeightsPerBucket = IsV2Pairwise ? hiddenDim : (hiddenDim * 2);
         int perBucketOutWeightsBytes = outWeightsPerBucket * sizeof(short);
         int outBiasBytes = sizeof(int);
@@ -197,6 +225,88 @@ public sealed unsafe class NnueWeights : IDisposable
         Array.Copy(_bucketOutputBiases, pinnedBiases, outputBuckets);
         _bucketOutputBiases = pinnedBiases;
         _bucketOutputBiasesPtr = (int*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(pinnedBiases));
+    }
+
+    private void AllocateAndLoadDualHead(ReadOnlySpan<byte> payload, int hiddenDim, int outputBuckets, int ftWeightsBytes, int ftBiasesBytes)
+    {
+        const int l1Dim = NnueConstants.DualHeadL1Dim;
+        const int l2Dim = NnueConstants.DualHeadL2Dim;
+
+        int skipBytes = hiddenDim;
+        int l1WBytes = hiddenDim * l1Dim;
+        int l1BBytes = l1Dim * sizeof(int);
+        int l2WBytes = l2Dim * l1Dim;
+        int l2BBytes = l2Dim * sizeof(int);
+        int outWBytes = l2Dim;
+
+        int perBucketAligned =
+            Align64(skipBytes) + Align64(l1WBytes) + Align64(l1BBytes) +
+            Align64(l2WBytes) + Align64(l2BBytes) + Align64(outWBytes);
+
+        _totalBytes = (nuint)(Align64(ftWeightsBytes) + Align64(ftBiasesBytes) + (outputBuckets * perBucketAligned) + 256);
+        _memoryBlock = NativeMemory.AlignedAlloc(_totalBytes, 64);
+        NativeMemory.Clear(_memoryBlock, _totalBytes);
+
+        _dualHeadBuckets = new DualHeadBucket[outputBuckets];
+
+        byte* ptr = (byte*)_memoryBlock;
+        int offset = 0;
+
+        static void CopySlice(ReadOnlySpan<byte> src, ref int off, void* dst, int len)
+        {
+            int copyLen = Math.Min(len, Math.Max(0, src.Length - off));
+            if (copyLen > 0)
+            {
+                fixed (byte* pSrc = src.Slice(off, copyLen))
+                    Buffer.MemoryCopy(pSrc, dst, len, copyLen);
+                off += copyLen;
+            }
+        }
+
+        FeatureWeights16 = (short*)ptr;
+        CopySlice(payload, ref offset, FeatureWeights16, ftWeightsBytes);
+        ptr += Align64(ftWeightsBytes);
+
+        FeatureBiases = (short*)ptr;
+        CopySlice(payload, ref offset, FeatureBiases, ftBiasesBytes);
+        ptr += Align64(ftBiasesBytes);
+
+        for (int b = 0; b < outputBuckets; b++)
+        {
+            var bucket = new DualHeadBucket();
+
+            bucket.SkipWeights = (sbyte*)ptr;
+            CopySlice(payload, ref offset, bucket.SkipWeights, skipBytes);
+            ptr += Align64(skipBytes);
+
+            bucket.L1Weights = (sbyte*)ptr;
+            CopySlice(payload, ref offset, bucket.L1Weights, l1WBytes);
+            ptr += Align64(l1WBytes);
+
+            bucket.L1Biases = (int*)ptr;
+            CopySlice(payload, ref offset, bucket.L1Biases, l1BBytes);
+            ptr += Align64(l1BBytes);
+
+            bucket.L2Weights = (sbyte*)ptr;
+            CopySlice(payload, ref offset, bucket.L2Weights, l2WBytes);
+            ptr += Align64(l2WBytes);
+
+            bucket.L2Biases = (int*)ptr;
+            CopySlice(payload, ref offset, bucket.L2Biases, l2BBytes);
+            ptr += Align64(l2BBytes);
+
+            bucket.MlpOutWeights = (sbyte*)ptr;
+            CopySlice(payload, ref offset, bucket.MlpOutWeights, outWBytes);
+            ptr += Align64(outWBytes);
+
+            if (payload.Length >= offset + sizeof(int))
+            {
+                bucket.OutBias = BinaryPrimitives.ReadInt32LittleEndian(payload.Slice(offset, sizeof(int)));
+                offset += sizeof(int);
+            }
+
+            _dualHeadBuckets[b] = bucket;
+        }
     }
 
     private static int Align64(int bytes) => (bytes + 63) & ~63;

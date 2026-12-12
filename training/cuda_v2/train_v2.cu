@@ -872,8 +872,20 @@ int main(int argc, char** argv) {
         else if (a == "--init-nnue" && i + 1 < argc) init_nnue_path = argv[++i];
     }
 
+    if (hidden_dim == 128) {
+        return run_training<128, 64>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
+    }
+    if (hidden_dim == 256) {
+        return run_training<256, 128>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
+    }
     if (hidden_dim == 1536) {
         return run_training<1536, 256>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
+    }
+    if (hidden_dim == 2048) {
+        return run_training<2048, 256>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
+    }
+    if (hidden_dim == 3072) {
+        return run_training<3072, 256>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
     }
     return run_training<1024, 256>(data_path, extra_data_path, extra_repeat, out_path, epochs, batch_size, lr_start, lr_end, wdl_start, wdl_end, eval_scale, loss_power, save_ckpt_path, resume_ckpt_path, init_nnue_path);
 }

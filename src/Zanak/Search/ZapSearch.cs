@@ -143,9 +143,9 @@ public sealed class ZapSearch : IDisposable
 
             string anakPath = Path.Combine(directory, "anak.nnue");
             using var weights = NnueWeights.LoadFromFile(anakPath);
-            if (weights == null || !weights.IsV2)
+            if (weights == null || (!weights.IsV2 && !weights.IsDualHead))
             {
-                throw new InvalidDataException($"Explicit NnuePath requires a valid ArchV2 anak.nnue model: {anakPath}");
+                throw new InvalidDataException($"Explicit NnuePath requires a valid anak.nnue model: {anakPath}");
             }
         }
 

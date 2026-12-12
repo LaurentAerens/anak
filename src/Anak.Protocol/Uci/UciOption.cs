@@ -274,6 +274,7 @@ public sealed class UciOptionRegistry
     public SpinOption SyzygyProbeDepth { get; }
     public CheckOption UseNnue { get; }
     public StringOption NnuePath { get; }
+    public SpinOption MlpThreshold { get; }
     public StringOption SearchTraceFile { get; }
     public SpinOption LmrBase { get; }
     public SpinOption LmrDivision { get; }
@@ -326,6 +327,7 @@ public sealed class UciOptionRegistry
         SyzygyProbeDepth = new SpinOption("SyzygyProbeDepth", defaultValue: 1, min: 1, max: 100);
         UseNnue = new CheckOption("UseNnue", defaultValue: true);
         NnuePath = new StringOption("NnuePath", defaultValue: "./networks");
+        MlpThreshold = new SpinOption("MlpThreshold", defaultValue: 350, min: 0, max: 5000);
         LmrBase = new SpinOption("LmrBase", defaultValue: SearchHeuristics.TunedLmrBase, min: 0, max: 250);
         LmrDivision = new SpinOption("LmrDivision", defaultValue: SearchHeuristics.TunedLmrDivision, min: 50, max: 500);
         RfpMargin = new SpinOption("RfpMargin", defaultValue: SearchHeuristics.TunedRfpMargin, min: 10, max: 300);
@@ -377,6 +379,7 @@ public sealed class UciOptionRegistry
         Register(SyzygyProbeDepth);
         Register(UseNnue);
         Register(NnuePath);
+        Register(MlpThreshold);
         Register(LmrBase);
         Register(LmrDivision);
         Register(RfpMargin);
