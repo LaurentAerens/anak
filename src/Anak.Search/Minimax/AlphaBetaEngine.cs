@@ -1211,10 +1211,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 return softLimitMs;
             }
 
-            // Case 3: Pos is looking great (score >= 150 cp, >= +1.5 pawns)
-            // When winning, target depth is reached, and move has been confirmed stable for >= 3 plies,
+            // Case 3: Pos is decisively won (score >= 450 cp, >= +4.5 pawns)
+            // When decisively ahead, target depth is reached, and move has been confirmed stable for >= 3 plies,
             // comfortably conclude main search at 85% soft limit (saving clock for future moves).
-            if (score >= 150 && _engine._timeManager.StableMoveDepths >= 3)
+            if (score >= 450 && _engine._timeManager.StableMoveDepths >= 3)
             {
                 return (long)(softLimitMs * 0.85f);
             }
