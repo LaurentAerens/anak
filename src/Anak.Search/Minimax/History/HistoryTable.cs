@@ -14,7 +14,9 @@ public sealed class HistoryTable
 {
     public const int MaxHistory = 16384;
     private const int TableSize = 2 * 64 * 64;
+    private const int PawnThreatTableSize = 2 * 4 * 64 * 64;
     private readonly short[] _table = new short[TableSize];
+    private readonly short[] _pawnThreatTable = new short[PawnThreatTableSize];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int GetIndex(Color side, Square from, Square to) =>
@@ -23,6 +25,27 @@ public sealed class HistoryTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int GetIndex(Color side, Move move) =>
         ((int)side << 12) | (move.RawValue & 0xFFF);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetPawnThreatIndex(Color side, Move move, ulong enemyPawnThreats)
+    {
+        int fromT = (int)((enemyPawnThreats >> (int)move.From) & 1UL);
+        int toT = (int)((enemyPawnThreats >> (int)move.To) & 1UL);
+        return ((int)side << 14) | (fromT << 13) | (toT << 12) | (move.RawValue & 0xFFF);
+    }
+
+    /// <summary>
+    /// Computes the bitboard of all squares attacked by enemy pawns in O(1) (two bitshifts, zero loops).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ulong ComputeEnemyPawnThreats(in Board board)
+    {
+        Color enemy = board.SideToMove.Opponent();
+        ulong pawns = board.Pawns & (enemy == Color.White ? board.White : board.Black);
+        return enemy == Color.White
+            ? Bitboard.WhitePawnEastAttacks(pawns) | Bitboard.WhitePawnWestAttacks(pawns)
+            : Bitboard.BlackPawnEastAttacks(pawns) | Bitboard.BlackPawnWestAttacks(pawns);
+    }
 
     /// <summary>
     /// Gets the butterfly history score for a given side, from-square, and to-square.
@@ -40,6 +63,17 @@ public sealed class HistoryTable
     public int GetScore(Color side, Move move)
     {
         return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move));
+    }
+
+    /// <summary>
+    /// Gets the blended base + pawn-threat butterfly history score for a move.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int GetScore(Color side, Move move, ulong enemyPawnThreats)
+    {
+        int baseScore = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move));
+        int threatScore = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_pawnThreatTable), GetPawnThreatIndex(side, move, enemyPawnThreats));
+        return (baseScore + threatScore) >> 1;
     }
 
     /// <summary>
@@ -61,6 +95,20 @@ public sealed class HistoryTable
     {
         ref short val = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move));
         val = (short)(val + bonus - ((val * Math.Abs(bonus)) / MaxHistory));
+    }
+
+    /// <summary>
+    /// Updates both the base and pawn-threat butterfly history scores for a move with gravity damping.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Update(Color side, Move move, ulong enemyPawnThreats, int bonus)
+    {
+        int absBonus = Math.Abs(bonus);
+        ref short baseVal = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndex(side, move));
+        baseVal = (short)(baseVal + bonus - ((baseVal * absBonus) / MaxHistory));
+
+        ref short threatVal = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_pawnThreatTable), GetPawnThreatIndex(side, move, enemyPawnThreats));
+        threatVal = (short)(threatVal + bonus - ((threatVal * absBonus) / MaxHistory));
     }
 
     public static int BonusScale { get; set; } = 16;
@@ -91,5 +139,6 @@ public sealed class HistoryTable
     public void Clear()
     {
         Array.Clear(_table);
+        Array.Clear(_pawnThreatTable);
     }
 }

@@ -1430,7 +1430,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         r = _engine.GetLmrReduction(depth, movesSearched);
                         r = SearchHeuristics.AdjustLmrForTopology(r, rootOpenness, isPv: true, isTactical: false, inCheck: false);
 
-                        int hist = _history.GetScore(movedPiece.Color(), move);
+                        int hist = _history.GetScore(movedPiece.Color(), move, picker.GetEnemyThreats());
                         if (hist < -_engine.HistoryThreshold) r++;
                         else if (hist > _engine.HistoryThreshold) r--;
                         r = Math.Clamp(r, 0, depth - 2);
@@ -1523,7 +1523,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             UpdateHistoriesOnCutoff(in board, move, movedPiece, depth,
                                 quietsSearched[..quietsCount], quietsSearchedPiece[..quietsCount],
                                 capturesSearched[..capturesCount], capturesSearchedPiece[..capturesCount], capturesSearchedVictim[..capturesCount],
-                                prev1Piece: Piece.None, prev1To: Square.None, prev2Piece: Piece.None, prev2To: Square.None);
+                                prev1Piece: Piece.None, prev1To: Square.None, prev2Piece: Piece.None, prev2To: Square.None,
+                                enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL);
                             break;
                         }
                     }
@@ -2044,7 +2045,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 r--;
                             }
 
-                            int hist = _history.GetScore(movedPiece.Color(), move);
+                            int hist = _history.GetScore(movedPiece.Color(), move, picker.GetEnemyThreats());
                             int conthist1 = _continuationHistory.Get1PlyAt(contBase1, movedPiece, move.To);
                             int conthist2 = _continuationHistory.Get2PlyAt(contBase2, movedPiece, move.To);
                             int statScore = hist + conthist1 + conthist2;
@@ -2127,7 +2128,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             UpdateHistoriesOnCutoff(in board, move, movedPiece, depth,
                                 quietsSearched[..quietsCount], quietsSearchedPiece[..quietsCount],
                                 capturesSearched[..capturesCount], capturesSearchedPiece[..capturesCount], capturesSearchedVictim[..capturesCount],
-                                prev1Piece, prev1To, prev2Piece, prev2To);
+                                prev1Piece, prev1To, prev2Piece, prev2To,
+                                enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL);
 
                             // Killer move storage in SearchStack
                             if (!move.IsCapture && !move.IsPromotion)
@@ -2270,15 +2272,16 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             Piece prev1Piece,
             Square prev1To,
             Piece prev2Piece,
-            Square prev2To)
+            Square prev2To,
+            ulong enemyThreats = 0UL)
         {
             int bonus = HistoryTable.CalculateBonus(depth);
             int malus = HistoryTable.CalculateMalus(depth);
 
             if (!move.IsCapture && !move.IsPromotion)
             {
-                // 1. Butterfly history bonus for best quiet move
-                _history.Update(board.SideToMove, move, bonus);
+                // 1. Threat-indexed butterfly history bonus for best quiet move
+                _history.Update(board.SideToMove, move, enemyThreats, bonus);
 
                 // 2. 1-ply and 2-ply continuation history updates
                 _continuationHistory.Update1Ply(prev1Piece, prev1To, movedPiece, move.To, bonus);
@@ -2297,7 +2300,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     if (failed != move)
                     {
                         Piece failedPiece = quietsSearchedPiece[i];
-                        _history.Update(board.SideToMove, failed, -malus);
+                        _history.Update(board.SideToMove, failed, enemyThreats, -malus);
                         _continuationHistory.Update1Ply(prev1Piece, prev1To, failedPiece, failed.To, -malus);
                         _continuationHistory.Update2Ply(prev2Piece, prev2To, failedPiece, failed.To, -malus);
                     }
