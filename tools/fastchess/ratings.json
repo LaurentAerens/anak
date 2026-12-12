@@ -1602,6 +1602,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.6_20261212_164545.pgn",
       "notes": "Pawn-Threat + Dual-Table Quiet History (+0.78 logistic Elo / +1.38 fastchess nElo, 59.93% LOS)"
+    },
+    "v1.3.8": {
+      "version": "v1.3.8",
+      "date": "2026-12-12",
+      "estimated_elo": 3533,
+      "elo_margin": 7,
+      "baseline_opponent": "Anak v1.3.7 (Known Elo: 3532)",
+      "score": "2004.5 / 4000",
+      "wins": 878,
+      "losses": 869,
+      "draws": 2253,
+      "perf_percent": 50.11,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.7_20261212_194357.pgn",
+      "notes": "Winning Time-Cut 150 -> 450 cp (+0.78 logistic Elo / +1.95 fastchess nElo, 63.89% LOS)"
     }
   }
 }

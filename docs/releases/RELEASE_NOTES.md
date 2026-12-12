@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.7` (Estimated Rating: **3532 ± 8 Elo (1T)** — `+0.78` Elo / `+1.38` nElo Pawn-Threat + Dual-Table Quiet History)  
+> **Current Active Version:** `v1.3.8` (Estimated Rating: **3533 ± 7 Elo (1T)** — `+0.78` Elo / `+1.95` nElo Winning Time-Cut `150 -> 450 cp`)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.8` (2026-12-12) — Winning Time-Cut Threshold `150 -> 450 cp` (+0.78 Elo / +1.95 nElo)
+- **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.8.md`](RELEASE_v1.3.8.md))
+- **Estimated Elo:** **3533 &plusmn; 7** (**`+0.78 ± 4.31` logistic Elo** / **`+1.95 ± 10.77` fastchess nElo** vs `v1.3.7` in 4,000 games at `5+0.05`, **`63.89%` LOS**)
+- **Validation (`v1.3.8` vs `v1.3.7`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2004.5 / 4000` (`50.11%`, `878W / 869L / 2253D`, `Ptnml(0-2): [13, 264, 1437, 273, 13]`, `LLR: +0.06`). Tier 1 (`3+0.03`, 250g): `128.0 / 250` (`51.20%`, `+8.34 ± 21.09` Elo, `78.13%` LOS).
+- **Highlights:**
+  - **Winning Early Time-Cut Fix (`AlphaBetaEngine.cs`):** Raised `GetTargetSearchTime` early-exit threshold from `150` cp to `450` cp so `+1.5` to `+4.5` pawn leads receive full soft time for accurate conversion.
 
 ### `v1.3.7` (2026-12-12) — Pawn-Threat + Dual-Table Quiet History (+0.78 Elo / +1.38 nElo)
 - **Category:** Move Ordering & History Patch Release (Full Notes: [`RELEASE_v1.3.7.md`](RELEASE_v1.3.7.md))
