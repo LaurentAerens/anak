@@ -1632,6 +1632,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.8_20261212_211426.pgn",
       "notes": "TT Cutoff Prior-Move Malus (+3.30 logistic Elo / +5.94 fastchess nElo, 86.04% LOS)"
+    },
+    "v1.3.10": {
+      "version": "v1.3.10",
+      "date": "2026-12-12",
+      "estimated_elo": 3538,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.9 (Known Elo: 3536)",
+      "score": "2010.5 / 4000",
+      "wins": 856,
+      "losses": 835,
+      "draws": 2309,
+      "perf_percent": 50.26,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.9_20261212_224549.pgn",
+      "notes": "High-LMR Re-Search Reduction (+1.82 logistic Elo / +3.45 fastchess nElo, 73.49% LOS)"
     }
   }
 }
