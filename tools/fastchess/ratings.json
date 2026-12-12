@@ -549,9 +549,9 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.0.22_20261115_155104.pgn",
       "notes": "Exempt checking moves and mate-threat positions from pre-move pruning (+9.08 Elo / +10.30 nElo over v1.0.22 in 8,000 games, 99.60% LOS)",
-      "nelo": 10.30,
+      "nelo": 10.3,
       "nelo_margin": 7.61,
-      "draw_rate": 0.190
+      "draw_rate": 0.19
     },
     "v1.0.24": {
       "version": "v1.0.24",
@@ -594,7 +594,7 @@
       "notes": "Single-pass SWAR pawn topology classification in MoE evaluation (+0.91 Elo / +1.06 nElo over v1.0.24 in 8,000 games, 60.76% LOS, 100% node equivalence)",
       "nelo": 0.73,
       "nelo_margin": 5.38,
-      "draw_rate": 0.220,
+      "draw_rate": 0.22,
       "pentanomial": [
         242,
         409,
@@ -613,7 +613,7 @@
       "wins": 3271,
       "losses": 3031,
       "draws": 1698,
-      "perf_percent": 51.50,
+      "perf_percent": 51.5,
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.0.25_20261115_195604.pgn",
       "notes": "Transposition table move ordering in Quiescence Search (+10.43 Elo / +12.19 nElo over v1.0.25 in 8,000 games, 99.92% LOS)",
@@ -694,7 +694,7 @@
       "notes": "Improving-aware Late Move Pruning (LMP) (+15.56 Elo / +17.69 nElo over v1.0.28 in 7,352 SPRT games, 100.00% LOS, SPRT [0, 3] H1 accepted)",
       "nelo": 7.83,
       "nelo_margin": 5.62,
-      "draw_rate": 0.200,
+      "draw_rate": 0.2,
       "pentanomial": [
         221,
         326,
@@ -717,7 +717,7 @@
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.0.29_20261116_095257.pgn",
       "notes": "Refine quiescence stand-pat with TT LowerBound (+9.30 Elo / +11.07 nElo over v1.0.29 in 8,000 games, 99.78% LOS)",
-      "nelo": 5.00,
+      "nelo": 5.0,
       "nelo_margin": 5.39,
       "draw_rate": 0.206,
       "pentanomial": [
@@ -1388,7 +1388,7 @@
       "wins": 2574,
       "losses": 2462,
       "draws": 2964,
-      "perf_percent": 50.70,
+      "perf_percent": 50.7,
       "tc": "1+0.01",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.2.16_20261130_202017.pgn",
       "notes": "Weakness-guided NNUE warm-start fine-tune (Exp 1: 3M positions, 0.91% noise-filtered & 1-ply sign-balanced weakness_training_st9.epd, 2 epochs lr 3e-5->5e-6) (+4.86 logistic / +6.39 fastchess nElo over 8,000 games vs v1.2.16, 95.00% LOS)"
@@ -1572,6 +1572,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.4_20261212_103620.pgn",
       "notes": "1B GPU hard-example mined Dual-Head NNUE fine-tune: added 0x0005 CUDA kernel to mine_hard_examples.cu, mined 30M fresh v1.3.4 hard examples from 516.5M records of v2_train_1b.v2bin, and warm-start fine-tuned on 1B + 30Mx3 (2 epochs, LR 1.2e-4 -> 5e-6, WDL=0.35, SkipAux=0.20, EMA Val Loss 0.004731)."
+    },
+    "v1.3.6": {
+      "version": "v1.3.6",
+      "date": "2026-12-12",
+      "estimated_elo": 3531,
+      "elo_margin": 7,
+      "baseline_opponent": "Anak v1.3.5 (Known Elo: 3529)",
+      "score": "2012.0 / 4000",
+      "wins": 927,
+      "losses": 903,
+      "draws": 2170,
+      "perf_percent": 50.3,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.5_20261212_133135.pgn",
+      "notes": "Endgame Openness LMR/NMP Fix (+2.08 logistic Elo / +4.40 fastchess nElo, 78.82% LOS)"
     }
   }
 }
