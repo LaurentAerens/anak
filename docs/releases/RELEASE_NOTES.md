@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.3` (Estimated Rating: **3476 ± 7 Elo (1T)** — `+22.14 ± 6.42` Elo / `+27.4%` pure-NPS overhaul)  
+> **Current Active Version:** `v1.3.4` (Estimated Rating: **3526 ± 13 Elo (1T)** — `+50.18 ± 12.44` Elo Shared-FT Dual-Head NNUE trained on 1B positions)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,15 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.4` (2026-12-12) — Shared-FT Dual-Head NNUE & 1B-Position Training (+50.18 Elo, 100% LOS)
+- **Category:** NNUE Architecture & Training Scale Patch Release (Full Notes: [`RELEASE_v1.3.4.md`](RELEASE_v1.3.4.md))
+- **Estimated Elo:** **3526 &plusmn; 13** (**`+50.18 ± 12.44` logistic Elo** / **`+83.57 ± 17.49` fastchess nElo** vs `v1.3.3` in 1,520 games at `5+0.05`, **`100.00%` LOS**, SPRT `[0.00, 3.00]` H1 accepted)
+- **Validation (`v1.3.4` vs `v1.3.3`, 1,520 games at `5+0.05`, `64 MB` hash, 1T):** `869.0 / 1520` (`57.17%`, `494W / 276L / 750D`, `Ptnml(0-2): [6, 124, 324, 255, 49]`, `LLR: +2.96`).
+- **Highlights:**
+  - **Shared-FT Dual-Head Architecture (`0x0005`, `24.14 MB` L3-resident):** Keeps the `16×768 -> 1024` Feature Transformer inside a single 32 MB L3 cache CCD while attaching two co-calibrated heads: a fast `Skip (1024 -> 1)` head for lopsided/QSearch nodes (`|skipCp| >= MlpThreshold`, default `350`) and a nonlinear residual `MLP (1024 -> 16 -> 32 -> 1)` head for close/critical positions.
+  - **Branchless NNZ + AVX-512BW Single-Register L1 (`NnueInference.cs`):** Computes 16-bit non-zero chunk bitmasks during Pairwise-Mul + Skip, then runs AVX-512BW (`Vector512<int>` holding all 16 L1 outputs in one register) over only non-zero chunks via `TrailingZeroCount` — cutting MLP latency 3× (`+48%` Full-MLP NPS, `+33%` Gated NPS).
+  - **1B-Position Training (`train_v3.cu`):** Trained for 10 epochs (`10B` position-views) on 1,000,000,000 clean positions from all `d11`/`d10`/`d9` binpacks with WDL annealing (`0.15 -> 0.35`) and co-calibrated auxiliary skip-head loss (`0.20`), reaching `0.004714` EMA Val Loss.
 
 ### `v1.3.3` (2026-12-09) — Pure-NPS Engine Optimization Overhaul (+27.4% NPS, +22.14 Elo)
 - **Category:** Throughput & Pure-NPS Patch Release (Full Notes: [`RELEASE_v1.3.3.md`](RELEASE_v1.3.3.md))

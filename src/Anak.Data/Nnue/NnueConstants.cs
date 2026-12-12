@@ -16,6 +16,15 @@ public static class NnueConstants
     /// <summary>Perspective V2 Wide INT16 Single-Layer NNUE architecture ID.</summary>
     public const ushort ArchV2 = 0x0004;
 
+    /// <summary>Shared-FT Dual-Head NNUE architecture ID (Skip 1024->1 + MLP 1024->16->32->1).</summary>
+    public const ushort ArchDualHead = 0x0005;
+
+    /// <summary>Hidden dimension of MLP layer 1 in Dual-Head architecture.</summary>
+    public const int DualHeadL1Dim = 16;
+
+    /// <summary>Hidden dimension of MLP layer 2 in Dual-Head architecture.</summary>
+    public const int DualHeadL2Dim = 32;
+
     /// <summary>Number of king safety zone buckets with true horizontal symmetry (4 rank pairs x 4 files).</summary>
     public const int KingBuckets = 16;
 

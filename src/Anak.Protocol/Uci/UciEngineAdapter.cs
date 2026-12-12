@@ -67,10 +67,12 @@ public sealed class UciEngineAdapter
         if (_evaluator is Anak.Data.Nnue.MultiTierNnueEvaluator nnue)
         {
             nnue.UseNnue = _options.UseNnue.Value;
+            nnue.MlpThreshold = _options.MlpThreshold.Value;
             nnue.NnueDirectory = _options.NnuePath.Value;
             nnue.LoadFromDirectory(_options.NnuePath.Value);
 
             _options.UseNnue.ValueChanged += val => nnue.UseNnue = val;
+            _options.MlpThreshold.ValueChanged += val => nnue.MlpThreshold = val;
             _options.NnuePath.ValueChanged += path =>
             {
                 nnue.NnueDirectory = path;
