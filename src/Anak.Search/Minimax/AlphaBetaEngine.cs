@@ -1969,7 +1969,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         }
 
                         // Late Move Pruning (LMP) for quiet moves
-                        if (depth <= 4 && movesSearched >= lmpThreshold && !GivesCheckCached(in board, move, ref givesCheckState))
+                        if (depth <= 8 && movesSearched >= lmpThreshold && !GivesCheckCached(in board, move, ref givesCheckState))
                         {
                             continue;
                         }

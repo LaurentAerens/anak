@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.10` (Estimated Rating: **3538 ± 6 Elo (1T)** — `+1.82` Elo / `+3.45` nElo High-LMR Re-Search Reduction)  
+> **Current Active Version:** `v1.3.11` (Estimated Rating: **3541 ± 6 Elo (1T)** — `+3.13` Elo / `+5.63` nElo Depth-Scaled LMP `depth <= 8`)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.11` (2026-12-13) — Depth-Scaled LMP up to Depth 8 (+3.13 Elo / +5.63 nElo)
+- **Category:** Search & Pruning Patch Release (Full Notes: [`RELEASE_v1.3.11.md`](RELEASE_v1.3.11.md))
+- **Estimated Elo:** **3541 &plusmn; 6** (**`+3.13 ± 5.98` logistic Elo** / **`+5.63 ± 10.77` fastchess nElo** vs `v1.3.10` in 4,000 games at `5+0.05`, **`84.73%` LOS**)
+- **Validation (`v1.3.11` vs `v1.3.10`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2018.0 / 4000` (`50.45%`, `913W / 877L / 2210D`, `Ptnml(0-2): [37, 450, 991, 484, 38]`, `LLR: +0.31`). Tier 1 (`3+0.03`, 250g): `130.0 / 250` (`52.00%`, `+13.90 ± 23.38` Elo, `87.88%` LOS).
+- **Highlights:**
+  - **Depth-Scaled LMP (`AlphaBetaEngine.cs`):** Extended quiet-move Late Move Pruning from `depth <= 4` to `depth <= 8` using the existing quadratic `lmpThreshold`.
 
 ### `v1.3.10` (2026-12-12) — High-LMR Re-Search Reduction (+1.82 Elo / +3.45 nElo)
 - **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.10.md`](RELEASE_v1.3.10.md))

@@ -108,7 +108,10 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.3.7**](https://github.com/laerens/anak/releases/tag/v1.3.7) | 2026-12-12 | **3532** | &plusmn;8 | Anak v1.3.6 (Known Elo: 3531) | 2004.5 / 4000 (50.11%) | 878 / 869 / 2253 | 5+0.05 | [`anak_dev_vs_v1.3.6_20261212_164545.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.6_20261212_164545.pgn) |
 | [**v1.3.8**](https://github.com/laerens/anak/releases/tag/v1.3.8) | 2026-12-12 | **3533** | &plusmn;7 | Anak v1.3.7 (Known Elo: 3532) | 2004.5 / 4000 (50.11%) | 878 / 869 / 2253 | 5+0.05 | [`anak_dev_vs_v1.3.7_20261212_194357.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.7_20261212_194357.pgn) |
 | [**v1.3.9**](https://github.com/laerens/anak/releases/tag/v1.3.9) | 2026-12-12 | **3536** | &plusmn;6 | Anak v1.3.8 (Known Elo: 3533) | 2019.0 / 4000 (50.48%) | 901 / 863 / 2236 | 5+0.05 | [`anak_dev_vs_v1.3.8_20261212_211426.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.8_20261212_211426.pgn) |
-| [**v1.3.10**](https://github.com/laerens/anak/releases/tag/v1.3.10) | 2026-12-12 | **3538** | &plusmn;6 | Anak v1.3.9 (Known Elo: 3536) | 2010.5 / 4000 (50.26%) | 856 / 835 / 2309 | 5+0.05 | [`anak_dev_vs_v1.3.9_20261212_224549.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.9_20261212_224549.pgn) |### Run Self-Play Benchmark (Current vs Latest Baseline)
+| [**v1.3.10**](https://github.com/laerens/anak/releases/tag/v1.3.10) | 2026-12-12 | **3538** | &plusmn;6 | Anak v1.3.9 (Known Elo: 3536) | 2010.5 / 4000 (50.26%) | 856 / 835 / 2309 | 5+0.05 | [`anak_dev_vs_v1.3.9_20261212_224549.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.9_20261212_224549.pgn) |
+| [**v1.3.11**](https://github.com/laerens/anak/releases/tag/v1.3.11) | 2026-12-13 | **3541** | &plusmn;6 | Anak v1.3.10 (Known Elo: 3538) | 2018.0 / 4000 (50.45%) | 913 / 877 / 2210 | 5+0.05 | [`anak_dev_vs_v1.3.10_20261213_045311.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.10_20261213_045311.pgn) |
+
+### Run Self-Play Benchmark (Current vs Latest Baseline)
 ```cmd
 # Standard full match (1000 games: 500 opening pairs with color reversal)
 .\run_elo_bench.bat
