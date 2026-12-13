@@ -44,3 +44,17 @@ setoption name SyzygyPath value /path/to/syzygy/
 
 - **fast-chess**: Automated tournament runner and SPRT engine test suite ([fast-chess on GitHub](https://github.com/Disservin/fast-chess)).
 - **python-chess**: Python chess library used for dataset validation, verification, and preprocessing ([niklasf/python-chess](https://github.com/niklasf/python-chess)).
+
+---
+
+## 4. Search & Pruning Research Inspirations
+
+Anak's search and pruning pipeline incorporates original ideas alongside techniques inspired by the open-source computer chess community:
+
+- **Stockfish** (Tord Romstad, Marco Costalba, Joona Kiiski, Gary Linscott, and the Stockfish contributors, [official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish)):
+  - **NNUE & Training Data**: Stockfish-style NNUE evaluation architecture (HalfKA-style feature factorization, SCReLU/clipped activations, multi-net / small-big network ideas) and Stockfish depth-9 / depth-11 `.binpack` evaluation datasets used in Anak's training & weakness-finder oracle pipelines.
+  - **Search & Pruning**: Foundational Alpha-Beta PVS techniques including Singular Extensions, ProbCut, Reverse Futility Pruning, Adaptive Null Move Pruning, History-adjusted LMR, Multi-Key Correction History, Continuation/Capture History, Threat-indexed quiet history (`v1.3.7`), and depth-scaled Late Move Pruning (`v1.3.11`).
+- **Obsidian** (Gabriele Lombardo, [gab8192/Obsidian](https://github.com/gab8192/Obsidian)): Prior-move history malus on immediate non-PV transposition table lower-bound cutoffs (`v1.3.9`).
+- **Stormphrax** (Ciekce, [Ciekce/Stormphrax](https://github.com/Ciekce/Stormphrax)): Intermediate re-search depth reduction on high-LMR (`r >= 5`) fail-highs (`v1.3.10`).
+- **PlentyChess** (Yoshie2000, [Yoshie2000/PlentyChess](https://github.com/Yoshie2000/PlentyChess)) & **Viridithas** (cosmobobak, [cosmobobak/viridithas](https://github.com/cosmobobak/viridithas)): Threat-indexed quiet history concepts (`v1.3.7`).
+- **Chess Programming Wiki (CPW)**: Classical alpha-beta move ordering and ProbCut capture-sorting references (`v1.3.12`).
