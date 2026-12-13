@@ -2224,7 +2224,36 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             pcMoves.Clear();
             MoveGenerator.GenerateLegalCaptures(in board, ref pcMoves);
 
-            for (int i = 0; i < pcMoves.Count; i++)
+            int pcCount = pcMoves.Count;
+            if (pcCount > 1)
+            {
+                Span<int> pcScores = stackalloc int[pcCount];
+                for (int i = 0; i < pcCount; i++)
+                {
+                    pcScores[i] = MovePicker.GetMvvLva(in board, pcMoves[i]);
+                }
+
+                for (int i = 0; i < pcCount; i++)
+                {
+                    int bestIdx = i;
+                    int bestScore = pcScores[i];
+                    for (int j = i + 1; j < pcCount; j++)
+                    {
+                        if (pcScores[j] > bestScore)
+                        {
+                            bestScore = pcScores[j];
+                            bestIdx = j;
+                        }
+                    }
+                    if (bestIdx != i)
+                    {
+                        (pcMoves[i], pcMoves[bestIdx]) = (pcMoves[bestIdx], pcMoves[i]);
+                        (pcScores[i], pcScores[bestIdx]) = (pcScores[bestIdx], pcScores[i]);
+                    }
+                }
+            }
+
+            for (int i = 0; i < pcCount; i++)
             {
                 Move pcMove = pcMoves[i];
                 if (!StaticExchangeEvaluator.HasPositiveOrEqualSee(in board, pcMove, seeThreshold))
