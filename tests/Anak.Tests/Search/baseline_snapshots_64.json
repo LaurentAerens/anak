@@ -33,7 +33,7 @@
     "SeeAndLegalityChecksum": 14496754088873316684,
     "BestMoveUci": "b4f4",
     "SearchScoreCp": 142,
-    "SearchNodes": 2141
+    "SearchNodes": 2134
   },
   {
     "Fen": "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
@@ -165,7 +165,7 @@
     "SeeAndLegalityChecksum": 2532290884072657500,
     "BestMoveUci": "d1d3",
     "SearchScoreCp": 126,
-    "SearchNodes": 1664
+    "SearchNodes": 1645
   },
   {
     "Fen": "r1b1kb1r/1pqn1ppp/p2ppn2/8/3NPP2/2N2B2/PPP3PP/R1BQK2R w KQkq - 3 9",
@@ -273,7 +273,7 @@
     "SeeAndLegalityChecksum": 7355085527037252748,
     "BestMoveUci": "e1g1",
     "SearchScoreCp": 51,
-    "SearchNodes": 3013
+    "SearchNodes": 3012
   },
   {
     "Fen": "r1b1k2r/pp1npp1p/3p1np1/q1pP4/2P1PP2/2PB4/P5PP/R1BQK1NR w KQkq - 3 9",
@@ -369,7 +369,7 @@
     "SeeAndLegalityChecksum": 1994001554140611371,
     "BestMoveUci": "g2g3",
     "SearchScoreCp": 108,
-    "SearchNodes": 4892
+    "SearchNodes": 4875
   },
   {
     "Fen": "rnb1k2r/pp1p2pp/4p3/q1p2p2/2PPn3/2PQ1NP1/P2BPP1P/R3KB1R w KQkq f6 0 9",
@@ -452,8 +452,8 @@
     "StaticEval": -911,
     "SeeAndLegalityChecksum": 8619368330865465424,
     "BestMoveUci": "a4b5",
-    "SearchScoreCp": -1111,
-    "SearchNodes": 2578
+    "SearchScoreCp": -1103,
+    "SearchNodes": 2634
   },
   {
     "Fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
@@ -477,7 +477,7 @@
     "SeeAndLegalityChecksum": 5656576832571025562,
     "BestMoveUci": "e6c4",
     "SearchScoreCp": 33,
-    "SearchNodes": 3920
+    "SearchNodes": 3924
   },
   {
     "Fen": "r3k2r/ppp2ppp/2n1bn2/3p4/3P4/2N1BN2/PPP2PPP/R3K2R w KQkq - 0 1",
@@ -633,7 +633,7 @@
     "SeeAndLegalityChecksum": 11437902733335003456,
     "BestMoveUci": "h8h7",
     "SearchScoreCp": 4,
-    "SearchNodes": 2633
+    "SearchNodes": 2640
   },
   {
     "Fen": "r1bq1rk1/ppp2ppp/2nb1n2/3pp3/8/2PP1NP1/PP2PPBP/RNBQ1RK1 b - - 0 6",
@@ -657,7 +657,7 @@
     "SeeAndLegalityChecksum": 7811961565779215627,
     "BestMoveUci": "d4c5",
     "SearchScoreCp": 543,
-    "SearchNodes": 6669
+    "SearchNodes": 6654
   },
   {
     "Fen": "r4rk1/1bq1bppp/p1n1pn2/1p1p4/3P1B2/1B2PN2/PPQN1PPP/R4RK1 w - - 2 12",
@@ -693,7 +693,7 @@
     "SeeAndLegalityChecksum": 15067858705876616417,
     "BestMoveUci": "d5f4",
     "SearchScoreCp": -282,
-    "SearchNodes": 3707
+    "SearchNodes": 3706
   },
   {
     "Fen": "4k3/8/4r3/8/4N3/8/4K3/8 w - - 0 1",

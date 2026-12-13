@@ -50,6 +50,11 @@ public struct SearchStack
     public bool InCheck;
 
     /// <summary>
+    /// LMR reduction applied to the current move at this ply (for hindsight adjustments).
+    /// </summary>
+    public byte LmrReduction;
+
+    /// <summary>
     /// Resets all fields in the stack frame.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
