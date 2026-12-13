@@ -1606,6 +1606,16 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
             }
 
+            // Upcoming repetition detection (Cuckoo hashing): prove 1-move repetition draw early
+            if (alpha < 0 && board.HalfmoveClock >= 3 && board.HasUpcomingRepetition(ply))
+            {
+                alpha = 0;
+                if (alpha >= beta)
+                {
+                    return alpha;
+                }
+            }
+
             // Check detection & check extension
             bool inCheck = knownInCheck >= 0 ? knownInCheck != 0 : board.IsInCheck();
             _stack[ply].InCheck = inCheck;

@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.14` (Estimated Rating: **3544 ± 6 Elo (1T)** — `+0.87` Elo / `+1.60` nElo 2-Ply Continuation Correction History)  
+> **Current Active Version:** `v1.3.15` (Estimated Rating: **3546 ± 6 Elo (1T)** — `+1.65` Elo / `+2.96` nElo Cuckoo Hashing Upcoming Repetition Detection)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.15` (2026-12-13) — Cuckoo Hashing Upcoming Repetition Detection (+1.65 Elo / +2.96 nElo)
+- **Category:** Endgame & Search Patch Release (Full Notes: [`RELEASE_v1.3.15.md`](RELEASE_v1.3.15.md))
+- **Estimated Elo:** **3546 &plusmn; 6** (**`+1.65 ± 6.01` logistic Elo** / **`+2.96 ± 10.77` fastchess nElo** vs `v1.3.14` in 4,000 games at `5+0.05`, **`70.49%` LOS**)
+- **Validation (`v1.3.15` vs `v1.3.14`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2009.5 / 4000` (`50.24%`, `854W / 835L / 2311D`, `Ptnml(0-2): [28, 495, 941, 502, 34]`, `LLR: +0.13`). Tier 1 (`3+0.03`, 250g): `129.5 / 250` (`51.80%`, `+12.51 ± 24.49` Elo, `84.23%` LOS).
+- **Highlights:**
+  - **Upcoming Repetition Detection (`CuckooRepetition.cs`, `Board.cs`, `AlphaBetaEngine.cs`):** 8,192-entry cuckoo hash table proving 1-move repetition draws 1 ply earlier when `alpha < 0` and `HalfmoveClock >= 3`.
 
 ### `v1.3.14` (2026-12-13) — 2-Ply Continuation Correction History (+0.87 Elo / +1.60 nElo)
 - **Category:** Evaluation & Search Patch Release (Full Notes: [`RELEASE_v1.3.14.md`](RELEASE_v1.3.14.md))
