@@ -1692,6 +1692,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.12_20261213_122618.pgn",
       "notes": "Hindsight Reductions & Extensions (+1.22 logistic Elo / +2.17 fastchess nElo, 65.37% LOS)"
+    },
+    "v1.3.14": {
+      "version": "v1.3.14",
+      "date": "2026-12-13",
+      "estimated_elo": 3544,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.13 (Known Elo: 3543)",
+      "score": "2005.0 / 4000",
+      "wins": 865,
+      "losses": 855,
+      "draws": 2280,
+      "perf_percent": 50.12,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.13_20261213_140917.pgn",
+      "notes": "2-Ply Continuation Correction History (+0.87 logistic Elo / +1.60 fastchess nElo, 61.48% LOS)"
     }
   }
 }

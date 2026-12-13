@@ -22,6 +22,7 @@ public sealed class CorrectionHistory
     private readonly short[] _whiteNonPawnTable = new short[TotalTableSize];
     private readonly short[] _blackNonPawnTable = new short[TotalTableSize];
     private readonly short[] _contTable = new short[2 * 16 * 64];
+    private readonly short[] _cont2Table = new short[2 * 16 * 64];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int GetContIndex(Color side, Piece prev1Piece, Square prev1To) =>
@@ -93,7 +94,7 @@ public sealed class CorrectionHistory
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public int GetCorrection(in Board board, Piece prev1Piece, Square prev1To)
+    public int GetCorrection(in Board board, Piece prev1Piece, Square prev1To, Piece prev2Piece = Piece.None, Square prev2To = Square.None)
     {
         Color side = board.SideToMove;
         int sideOffset = (int)side << 14;
@@ -103,8 +104,11 @@ public sealed class CorrectionHistory
         int contCorr = (prev1Piece != Piece.None && prev1To != Square.None)
             ? Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To))
             : 0;
+        int cont2Corr = (prev2Piece != Piece.None && prev2To != Square.None)
+            ? Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_cont2Table), GetContIndex(side, prev2Piece, prev2To))
+            : 0;
 
-        return (pawnCorr + whiteNpCorr + blackNpCorr + contCorr) / (ScaleFactor * 2);
+        return (pawnCorr + whiteNpCorr + blackNpCorr + contCorr + (cont2Corr >> 1)) / (ScaleFactor * 2);
     }
 
     /// <summary>
@@ -114,6 +118,15 @@ public sealed class CorrectionHistory
     public int GetAdjustedEval(in Board board, Piece prev1Piece, Square prev1To, int staticEval)
     {
         return staticEval + GetCorrection(in board, prev1Piece, prev1To);
+    }
+
+    /// <summary>
+    /// Gets the adjusted static evaluation offset including 2-ply continuation correction history.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int GetAdjustedEval(in Board board, Piece prev1Piece, Square prev1To, Piece prev2Piece, Square prev2To, int staticEval)
+    {
+        return staticEval + GetCorrection(in board, prev1Piece, prev1To, prev2Piece, prev2To);
     }
 
     /// <summary>
@@ -158,7 +171,7 @@ public sealed class CorrectionHistory
     /// Updates pawn, white/black non-pawn, and continuation correction histories weighted by search depth.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Update(in Board board, Piece prev1Piece, Square prev1To, int depth, int searchScore, int rawEval)
+    public void Update(in Board board, Piece prev1Piece, Square prev1To, int depth, int searchScore, int rawEval, Piece prev2Piece = Piece.None, Square prev2To = Square.None)
     {
         int diff = Math.Clamp(searchScore - rawEval, -MaxCorrection, MaxCorrection);
         int target = diff * ScaleFactor;
@@ -174,6 +187,11 @@ public sealed class CorrectionHistory
         if (prev1Piece != Piece.None && prev1To != Square.None)
         {
             UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To)), target, weight, div);
+        }
+
+        if (prev2Piece != Piece.None && prev2To != Square.None)
+        {
+            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_cont2Table), GetContIndex(side, prev2Piece, prev2To)), target, weight >> 1, div);
         }
     }
 
@@ -246,5 +264,6 @@ public sealed class CorrectionHistory
         Array.Clear(_whiteNonPawnTable);
         Array.Clear(_blackNonPawnTable);
         Array.Clear(_contTable);
+        Array.Clear(_cont2Table);
     }
 }
