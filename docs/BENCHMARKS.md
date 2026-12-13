@@ -110,7 +110,7 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.3.9**](https://github.com/laerens/anak/releases/tag/v1.3.9) | 2026-12-12 | **3536** | &plusmn;6 | Anak v1.3.8 (Known Elo: 3533) | 2019.0 / 4000 (50.48%) | 901 / 863 / 2236 | 5+0.05 | [`anak_dev_vs_v1.3.8_20261212_211426.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.8_20261212_211426.pgn) |
 | [**v1.3.10**](https://github.com/laerens/anak/releases/tag/v1.3.10) | 2026-12-12 | **3538** | &plusmn;6 | Anak v1.3.9 (Known Elo: 3536) | 2010.5 / 4000 (50.26%) | 856 / 835 / 2309 | 5+0.05 | [`anak_dev_vs_v1.3.9_20261212_224549.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.9_20261212_224549.pgn) |
 | [**v1.3.11**](https://github.com/laerens/anak/releases/tag/v1.3.11) | 2026-12-13 | **3541** | &plusmn;6 | Anak v1.3.10 (Known Elo: 3538) | 2018.0 / 4000 (50.45%) | 913 / 877 / 2210 | 5+0.05 | [`anak_dev_vs_v1.3.10_20261213_045311.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.10_20261213_045311.pgn) |
-
+| [**v1.3.12**](https://github.com/laerens/anak/releases/tag/v1.3.12) | 2026-12-13 | **3542** | &plusmn;6 | Anak v1.3.11 (Known Elo: 3541) | 2007.5 / 4000 (50.19%) | 892 / 877 / 2231 | 5+0.05 | [`anak_dev_vs_v1.3.11_20261213_062634.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.11_20261213_062634.pgn) |
 ### Run Self-Play Benchmark (Current vs Latest Baseline)
 ```cmd
 # Standard full match (1000 games: 500 opening pairs with color reversal)

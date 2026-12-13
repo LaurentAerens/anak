@@ -33,7 +33,7 @@
     "SeeAndLegalityChecksum": 14496754088873316684,
     "BestMoveUci": "b4f4",
     "SearchScoreCp": 142,
-    "SearchNodes": 2142
+    "SearchNodes": 2141
   },
   {
     "Fen": "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
@@ -81,7 +81,7 @@
     "SeeAndLegalityChecksum": 11838905069993374791,
     "BestMoveUci": "c1e3",
     "SearchScoreCp": 81,
-    "SearchNodes": 3179
+    "SearchNodes": 3183
   },
   {
     "Fen": "rq2kb1r/pb1p1ppp/1pn1pn2/8/2PpP3/2N2NP1/PP3PBP/R1BQ1RK1 w kq - 0 9",

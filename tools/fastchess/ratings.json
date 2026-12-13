@@ -1662,6 +1662,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.10_20261213_045311.pgn",
       "notes": "Depth-Scaled LMP up to Depth 8 (+3.13 logistic Elo / +5.63 fastchess nElo, 84.73% LOS)"
+    },
+    "v1.3.12": {
+      "version": "v1.3.12",
+      "date": "2026-12-13",
+      "estimated_elo": 3542,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.11 (Known Elo: 3541)",
+      "score": "2007.5 / 4000",
+      "wins": 892,
+      "losses": 877,
+      "draws": 2231,
+      "perf_percent": 50.19,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.11_20261213_062634.pgn",
+      "notes": "ProbCut MVV-LVA Capture Sorting (+1.30 logistic Elo / +2.34 fastchess nElo, 66.50% LOS)"
     }
   }
 }
