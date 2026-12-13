@@ -1767,6 +1767,22 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
             _stack[ply].StaticEval = staticEval;
 
+            // Hindsight Reductions & Extensions (Parent-Child Eval Jump)
+            if (!inCheck && ply >= 1 && _stack[ply - 1].LmrReduction >= 2 &&
+                !_stack[ply - 1].InCheck && _stack[ply - 1].StaticEval != -Value.InfiniteValue &&
+                staticEval != -Value.InfiniteValue)
+            {
+                int evalSum = staticEval + _stack[ply - 1].StaticEval;
+                if (_stack[ply - 1].LmrReduction >= 3 && evalSum <= -50)
+                {
+                    depth++;
+                }
+                else if (depth >= 2 && evalSum >= 120)
+                {
+                    depth--;
+                }
+            }
+
             // Improving heuristic: position is improving if static eval is higher than 2 plies ago for the same side
             bool improving = false;
             if (!inCheck)
@@ -2078,7 +2094,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     }
 
                     int searchDepth = Math.Max(0, nextDepth - r);
+                    _stack[ply].LmrReduction = (byte)r;
                     score = -AlphaBeta<NonPvNode>(ref board, searchDepth, -alpha - 1, -alpha, ply + 1, cutNode: true, cancellationToken, givesCheckState);
+                    _stack[ply].LmrReduction = 0;
 
                     if (!_engine._stopped && score > alpha && searchDepth < nextDepth)
                     {
