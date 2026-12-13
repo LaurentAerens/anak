@@ -620,6 +620,76 @@ public struct Board : IEquatable<Board>
         return false;
     }
 
+    /// <summary>
+    /// Detects whether the current position can repeat a prior search-tree position in 1 reversible move
+    /// using Marcel van Kervinck's Cuckoo hash table.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly bool HasUpcomingRepetition(int searchPly)
+    {
+        if (HalfmoveClock < 3 || searchPly < 3) return false;
+
+        int end = Math.Max(0, (_gamePly - 1) - HalfmoveClock);
+        int rootIndex = (_gamePly - 1) - searchPly;
+        int start = Math.Max(end, rootIndex);
+
+        int firstCheck = _gamePly - 4;
+        if (firstCheck >= 1024)
+        {
+            firstCheck -= ((firstCheck - 1023 + 1) & ~1);
+        }
+
+        ulong key = ZobristKey;
+        ulong occ = Occupied;
+        Color side = SideToMove;
+        ref ulong hist = ref Unsafe.As<RepetitionTable, ulong>(ref Unsafe.AsRef(in _history));
+
+        for (int i = firstCheck; i >= start; i -= 2)
+        {
+            ulong diff = key ^ Unsafe.Add(ref hist, i);
+            int slot = CuckooRepetition.H1(diff);
+            if (CuckooRepetition.Keys[slot] != diff)
+            {
+                slot = CuckooRepetition.H2(diff);
+                if (CuckooRepetition.Keys[slot] != diff)
+                {
+                    continue;
+                }
+            }
+
+            ushort packed = CuckooRepetition.Moves[slot];
+            int s1 = packed >> 6;
+            int s2 = packed & 63;
+            if ((Bitboard.Between[s1, s2] & occ) != 0)
+            {
+                continue;
+            }
+
+            Piece p1 = GetPieceAt((Square)s1);
+            Piece p2 = GetPieceAt((Square)s2);
+            Move candidate;
+            if (p1 != Piece.None && p2 == Piece.None && p1.Color() == side)
+            {
+                candidate = new Move((Square)s1, (Square)s2);
+            }
+            else if (p2 != Piece.None && p1 == Piece.None && p2.Color() == side)
+            {
+                candidate = new Move((Square)s2, (Square)s1);
+            }
+            else
+            {
+                continue;
+            }
+
+            if (IsLegal(candidate))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool IsFiftyMoveRule() => HalfmoveClock >= 100;
 

@@ -1707,6 +1707,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.13_20261213_140917.pgn",
       "notes": "2-Ply Continuation Correction History (+0.87 logistic Elo / +1.60 fastchess nElo, 61.48% LOS)"
+    },
+    "v1.3.15": {
+      "version": "v1.3.15",
+      "date": "2026-12-13",
+      "estimated_elo": 3546,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.14 (Known Elo: 3544)",
+      "score": "2009.5 / 4000",
+      "wins": 854,
+      "losses": 835,
+      "draws": 2311,
+      "perf_percent": 50.24,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.14_20261213_200722.pgn",
+      "notes": "Cuckoo Hashing Upcoming Repetition Detection (+1.65 logistic Elo / +2.96 fastchess nElo, 70.49% LOS)"
     }
   }
 }
