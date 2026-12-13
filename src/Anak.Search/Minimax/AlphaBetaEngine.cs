@@ -1733,6 +1733,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             Square prev1To = ply >= 1 && !_stack[ply - 1].CurrentMove.IsNull ? _stack[ply - 1].CurrentMove.To : Square.None;
 
             // 5. Static Evaluation
+            Piece prev2Piece = ply >= 2 ? _stack[ply - 2].MovedPiece : Piece.None;
+            Square prev2To = ply >= 2 && !_stack[ply - 2].CurrentMove.IsNull ? _stack[ply - 2].CurrentMove.To : Square.None;
             int staticEval = -Value.InfiniteValue;
             int rawEval = -Value.InfiniteValue;
             int eval = -Value.InfiniteValue;
@@ -1746,7 +1748,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 {
                     rawEval = _evaluator.Evaluate(in board).Raw;
                 }
-                staticEval = _correctionHistory.GetAdjustedEval(in board, prev1Piece, prev1To, rawEval);
+                staticEval = _correctionHistory.GetAdjustedEval(in board, prev1Piece, prev1To, prev2Piece, prev2To, rawEval);
                 eval = staticEval;
 
                 if (ttExpertMatch)
@@ -1914,9 +1916,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             // 11. Move Ordering with staged MovePicker
-            Piece prev2Piece = ply >= 2 ? _stack[ply - 2].MovedPiece : Piece.None;
-            Square prev2To = ply >= 2 && !_stack[ply - 2].CurrentMove.IsNull ? _stack[ply - 2].CurrentMove.To : Square.None;
-
             Move counterMove = (prev1Piece != Piece.None && prev1To != Square.None)
                 ? _counterMoves[(ContinuationHistory.PieceToIndex(prev1Piece) << 6) | (int)prev1To]
                 : Move.Null;
@@ -2173,7 +2172,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             if (!inCheck && !move.IsCapture && !move.IsPromotion &&
                                 rawEval != -Value.InfiniteValue && score > staticEval && Math.Abs(score) < TTEntry.MateBound)
                             {
-                                _correctionHistory.Update(in board, prev1Piece, prev1To, depth, score, rawEval);
+                                _correctionHistory.Update(in board, prev1Piece, prev1To, depth, score, rawEval, prev2Piece, prev2To);
                             }
 
                             // Transposition Table LowerBound store
@@ -2207,7 +2206,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             {
                 if (bestScore > alphaOrig || bestScore < staticEval)
                 {
-                    _correctionHistory.Update(in board, prev1Piece, prev1To, depth, bestScore, rawEval);
+                    _correctionHistory.Update(in board, prev1Piece, prev1To, depth, bestScore, rawEval, prev2Piece, prev2To);
                 }
             }
 

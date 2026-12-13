@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.13` (Estimated Rating: **3543 ± 6 Elo (1T)** — `+1.22` Elo / `+2.17` nElo Hindsight Reductions & Extensions)  
+> **Current Active Version:** `v1.3.14` (Estimated Rating: **3544 ± 6 Elo (1T)** — `+0.87` Elo / `+1.60` nElo 2-Ply Continuation Correction History)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.14` (2026-12-13) — 2-Ply Continuation Correction History (+0.87 Elo / +1.60 nElo)
+- **Category:** Evaluation & Search Patch Release (Full Notes: [`RELEASE_v1.3.14.md`](RELEASE_v1.3.14.md))
+- **Estimated Elo:** **3544 &plusmn; 6** (**`+0.87 ± 5.83` logistic Elo** / **`+1.60 ± 10.77` fastchess nElo** / **`+0.95 ± 7.61` normalized Elo** vs `v1.3.13` in 4,000 games at `5+0.05`, **`61.48%` LOS**)
+- **Validation (`v1.3.14` vs `v1.3.13`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2005.0 / 4000` (`50.12%`, `865W / 855L / 2280D`, `Ptnml(0-2): [37, 444, 1018, 474, 27]`, `LLR: +0.04`). Tier 1 (`3+0.03`, 250g): `126.0 / 250` (`50.40%`, `+2.78 ± 28.63` Elo, `57.56%` LOS).
+- **Highlights:**
+  - **2-Ply ContCorrHist (`CorrectionHistory.cs`, `AlphaBetaEngine.cs`):** Added `_cont2Table` (4 KB) keyed by `(prev2Piece, prev2To)` with half-weight blending and EMA updates.
 
 ### `v1.3.13` (2026-12-13) — Hindsight Reductions & Extensions (+1.22 Elo / +2.17 nElo)
 - **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.13.md`](RELEASE_v1.3.13.md))
