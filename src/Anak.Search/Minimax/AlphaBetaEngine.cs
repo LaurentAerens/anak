@@ -1745,6 +1745,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             // 5. Static Evaluation
             Piece prev2Piece = ply >= 2 ? _stack[ply - 2].MovedPiece : Piece.None;
             Square prev2To = ply >= 2 && !_stack[ply - 2].CurrentMove.IsNull ? _stack[ply - 2].CurrentMove.To : Square.None;
+            Piece prev4Piece = ply >= 4 ? _stack[ply - 4].MovedPiece : Piece.None;
+            Square prev4To = ply >= 4 && !_stack[ply - 4].CurrentMove.IsNull ? _stack[ply - 4].CurrentMove.To : Square.None;
             int staticEval = -Value.InfiniteValue;
             int rawEval = -Value.InfiniteValue;
             int eval = -Value.InfiniteValue;
@@ -1932,6 +1934,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             int contBase1 = ContinuationHistory.GetBaseOffset(prev1Piece, prev1To);
             int contBase2 = ContinuationHistory.GetBaseOffset(prev2Piece, prev2To);
+            int contBase4 = ContinuationHistory.GetBaseOffset(prev4Piece, prev4To);
 
             var picker = new MovePicker(
                 in board,
@@ -1944,7 +1947,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _continuationHistory,
                 contBase1,
                 contBase2,
-                inCheck);
+                inCheck,
+                contBase4);
 
             int bestScore = -Value.InfiniteValue;
             Move bestMove = Move.Null;
@@ -2087,7 +2091,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             int hist = _history.GetScore(movedPiece.Color(), move, picker.GetEnemyThreats());
                             int conthist1 = _continuationHistory.Get1PlyAt(contBase1, movedPiece, move.To);
                             int conthist2 = _continuationHistory.Get2PlyAt(contBase2, movedPiece, move.To);
-                            int statScore = hist + conthist1 + conthist2;
+                            int conthist4 = _continuationHistory.Get4PlyAt(contBase4, movedPiece, move.To);
+                            int statScore = hist + conthist1 + conthist2 + (conthist4 >> 1);
                             r -= statScore / 8192;
 
                             r = Math.Clamp(r, 0, depth - 2);
@@ -2170,7 +2175,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 quietsSearched[..quietsCount], quietsSearchedPiece[..quietsCount],
                                 capturesSearched[..capturesCount], capturesSearchedPiece[..capturesCount], capturesSearchedVictim[..capturesCount],
                                 prev1Piece, prev1To, prev2Piece, prev2To,
-                                enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL);
+                                enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL,
+                                prev4Piece, prev4To);
 
                             // Killer move storage in SearchStack
                             if (!move.IsCapture && !move.IsPromotion)
@@ -2343,7 +2349,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             Square prev1To,
             Piece prev2Piece,
             Square prev2To,
-            ulong enemyThreats = 0UL)
+            ulong enemyThreats = 0UL,
+            Piece prev4Piece = Piece.None,
+            Square prev4To = Square.None)
         {
             int bonus = HistoryTable.CalculateBonus(depth);
             int malus = HistoryTable.CalculateMalus(depth);
@@ -2353,9 +2361,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 // 1. Threat-indexed butterfly history bonus for best quiet move
                 _history.Update(board.SideToMove, move, enemyThreats, bonus);
 
-                // 2. 1-ply and 2-ply continuation history updates
+                // 2. 1-ply, 2-ply, and 4-ply continuation history updates
                 _continuationHistory.Update1Ply(prev1Piece, prev1To, movedPiece, move.To, bonus);
                 _continuationHistory.Update2Ply(prev2Piece, prev2To, movedPiece, move.To, bonus);
+                _continuationHistory.Update4Ply(prev4Piece, prev4To, movedPiece, move.To, bonus);
 
                 // 3. Countermove table
                 if (prev1Piece != Piece.None && prev1To != Square.None)
@@ -2373,6 +2382,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         _history.Update(board.SideToMove, failed, enemyThreats, -malus);
                         _continuationHistory.Update1Ply(prev1Piece, prev1To, failedPiece, failed.To, -malus);
                         _continuationHistory.Update2Ply(prev2Piece, prev2To, failedPiece, failed.To, -malus);
+                        _continuationHistory.Update4Ply(prev4Piece, prev4To, failedPiece, failed.To, -malus);
                     }
                 }
             }
