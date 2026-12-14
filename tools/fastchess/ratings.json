@@ -1767,6 +1767,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.17_20261214_194220.pgn",
       "notes": "Squared-Score Aspiration Windows (+4.08 logistic Elo / +7.10 fastchess nElo, 90.18% LOS)"
+    },
+    "v1.3.19": {
+      "version": "v1.3.19",
+      "date": "2026-12-14",
+      "estimated_elo": 3560,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.18 (Known Elo: 3556)",
+      "score": "2022.5 / 4000",
+      "wins": 930,
+      "losses": 885,
+      "draws": 2185,
+      "perf_percent": 50.56,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.18_20261214_211300.pgn",
+      "notes": "Extended LMR-Depth Futility Pruning depth 4..8 (+3.91 logistic Elo / +7.22 fastchess nElo, 90.57% LOS)"
     }
   }
 }

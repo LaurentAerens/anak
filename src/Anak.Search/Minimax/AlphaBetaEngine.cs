@@ -1998,6 +1998,16 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             continue;
                         }
 
+                        // Extended LMR-Depth Futility Pruning (depth 4..8)
+                        if (movesSearched > 0 && depth >= 4 && depth <= 8)
+                        {
+                            int lmrDepth = Math.Max(0, depth - _engine.GetLmrReduction(depth, movesSearched));
+                            if (lmrDepth <= 6 && eval + 120 + (90 * lmrDepth) <= alpha && !GivesCheckCached(in board, move, ref givesCheckState))
+                            {
+                                continue;
+                            }
+                        }
+
                         // Late Move Pruning (LMP) for quiet moves
                         if (depth <= 8 && movesSearched >= lmpThreshold && !GivesCheckCached(in board, move, ref givesCheckState))
                         {
