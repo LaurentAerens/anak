@@ -998,7 +998,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 // Aspiration Windows for depth >= 6
                 if (currentDepth >= 6)
                 {
-                    int delta = _engine.AspirationDelta;
+                    int clampedPrev = Math.Clamp(prevScore, -3000, 3000);
+                    int delta = 8 + (clampedPrev * clampedPrev) / 16384;
                     int alpha = Math.Max(-Value.InfiniteValue, prevScore - delta);
                     int beta = Math.Min(Value.InfiniteValue, prevScore + delta);
                     int failHighCount = 0;
