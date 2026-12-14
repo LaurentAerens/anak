@@ -502,32 +502,32 @@ public sealed class ZapPolicy
                 return see >= 0;
 
             case LvaCaptureMode.WinningForEvasion:
-            {
-                if (see <= 0) return false;
-                Color us = board.SideToMove;
-                Color them = us.Opponent();
-                int moveGain = GetMoveMaterialGain(in board, m);
-                Piece movedPiece = board.GetPieceAt(m.From);
-                if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
-                bool ok = IsDestinationSafeAfter(in board, m, moveGain);
-                ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, see) : 0UL;
-                board.UnmakeMove(m, in st, movedPiece);
-                return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
-            }
+                {
+                    if (see <= 0) return false;
+                    Color us = board.SideToMove;
+                    Color them = us.Opponent();
+                    int moveGain = GetMoveMaterialGain(in board, m);
+                    Piece movedPiece = board.GetPieceAt(m.From);
+                    if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+                    bool ok = IsDestinationSafeAfter(in board, m, moveGain);
+                    ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, see) : 0UL;
+                    board.UnmakeMove(m, in st, movedPiece);
+                    return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
+                }
 
             case LvaCaptureMode.FreeCapture:
-            {
-                if (see < victimValue) return false;
-                Color us = board.SideToMove;
-                Color them = us.Opponent();
-                Piece movedPiece = board.GetPieceAt(m.From);
-                if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
-                bool ok = IsDestinationSafeAfter(in board, m, maxAllowedEnemySee: 0) &&
-                    !AllowsMateIn1After(ref board);
-                ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, victimValue) : 0UL;
-                board.UnmakeMove(m, in st, movedPiece);
-                return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
-            }
+                {
+                    if (see < victimValue) return false;
+                    Color us = board.SideToMove;
+                    Color them = us.Opponent();
+                    Piece movedPiece = board.GetPieceAt(m.From);
+                    if (!board.MakeMove(m, out BoardState st, movedPiece)) return false;
+                    bool ok = IsDestinationSafeAfter(in board, m, maxAllowedEnemySee: 0) &&
+                        !AllowsMateIn1After(ref board);
+                    ulong threatenedAfter = ok ? CollectThreatenedAfterMask(in board, us, them, m.To, victimValue) : 0UL;
+                    board.UnmakeMove(m, in st, movedPiece);
+                    return ok && (threatenedAfter == 0 || !HasAnyNotThreatenedBefore(in board, threatenedAfter, us, them));
+                }
 
             default:
                 return false;
@@ -2000,13 +2000,13 @@ public sealed class ZapPolicy
                 break;
 
             case PieceType.Rook:
-            {
-                ulong fileMask = ZapTables.FileMasks[(int)candidate.To & 7];
-                if ((fileMask & board.Pawns) == 0) score += 18;
-                else if ((fileMask & ourPawns) == 0) score += 10;
-                if (toRelRank == 6) score += 15;
-                break;
-            }
+                {
+                    ulong fileMask = ZapTables.FileMasks[(int)candidate.To & 7];
+                    if ((fileMask & board.Pawns) == 0) score += 18;
+                    else if ((fileMask & ourPawns) == 0) score += 10;
+                    if (toRelRank == 6) score += 15;
+                    break;
+                }
 
             case PieceType.Knight:
             case PieceType.Bishop:
