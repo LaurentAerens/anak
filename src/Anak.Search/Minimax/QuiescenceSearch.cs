@@ -22,6 +22,9 @@ public sealed class QuiescenceSearch
     private readonly IIncrementalEvaluator? _incEval;
     private readonly Func<bool>? _isTimeUp;
     private readonly AlphaBetaEngine? _engine;
+    private readonly HistoryTable? _history;
+    private readonly CaptureHistory? _captureHistory;
+    private readonly ContinuationHistory? _continuationHistory;
     private ulong _qsNodes;
     private bool _aborted;
     public ulong Nodes { get => _qsNodes; set => _qsNodes = value; }
@@ -44,7 +47,10 @@ public sealed class QuiescenceSearch
         CorrectionHistory? correctionHistory = null,
         IIncrementalEvaluator? incEval = null,
         Func<bool>? isTimeUp = null,
-        AlphaBetaEngine? engine = null)
+        AlphaBetaEngine? engine = null,
+        HistoryTable? history = null,
+        CaptureHistory? captureHistory = null,
+        ContinuationHistory? continuationHistory = null)
     {
         _evaluator = evaluator;
         _tt = tt;
@@ -52,6 +58,9 @@ public sealed class QuiescenceSearch
         _incEval = incEval ?? (evaluator as IIncrementalEvaluator);
         _isTimeUp = isTimeUp;
         _engine = engine;
+        _history = history;
+        _captureHistory = captureHistory;
+        _continuationHistory = continuationHistory;
     }
 
     /// <summary>
@@ -304,8 +313,25 @@ public sealed class QuiescenceSearch
             }
             else
             {
-                // In check: search all legal evasions, prioritizing captures
-                moveScore = m.IsCapture ? MovePicker.GetMvvLva(in board, m) + 10000 : 0;
+                // In check: search all legal evasions, ordering captures by MVV-LVA + CaptureHistory
+                // and quiet evasions by Butterfly + 1-ply Continuation History.
+                Piece moved = board.GetPieceAt(m.From);
+                if (m.IsCapture)
+                {
+                    Piece captured = m.Type == MoveType.EnPassant
+                        ? PieceExtensions.Create(board.SideToMove.Opponent(), PieceType.Pawn)
+                        : board.GetPieceAt(m.To);
+                    int capHist = _captureHistory != null ? _captureHistory.GetScore(moved, m.To, captured) : 0;
+                    moveScore = MovePicker.GetMvvLva(moved, captured, m) + 50_000 + capHist;
+                }
+                else
+                {
+                    int hist = _history != null ? _history.GetScore(board.SideToMove, m, 0UL) : 0;
+                    int cont = (_continuationHistory != null && prev1Piece != Piece.None && prev1To != Square.None)
+                        ? _continuationHistory.Get1PlyAt(ContinuationHistory.GetBaseOffset(prev1Piece, prev1To), moved, m.To)
+                        : 0;
+                    moveScore = hist + cont;
+                }
             }
 
             if (m == ttMove)

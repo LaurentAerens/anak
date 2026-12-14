@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.15` (Estimated Rating: **3546 ± 6 Elo (1T)** — `+1.65` Elo / `+2.96` nElo Cuckoo Hashing Upcoming Repetition Detection)  
+> **Current Active Version:** `v1.3.16` (Estimated Rating: **3550 ± 6 Elo (1T)** — `+4.26` Elo / `+7.82` nElo Check-Evasion History Ordering in Quiescence Search)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.16` (2026-12-14) — Check-Evasion History Ordering in Quiescence Search (+4.26 Elo / +7.82 nElo)
+- **Category:** Move Ordering & Tactical Search Patch Release (Full Notes: [`RELEASE_v1.3.16.md`](RELEASE_v1.3.16.md))
+- **Estimated Elo:** **3550 &plusmn; 6** (**`+4.26 ± 5.86` logistic Elo** / **`+7.82 ± 10.77` fastchess nElo** vs `v1.3.15` in 4,000 games at `5+0.05`, **`92.28%` LOS**)
+- **Validation (`v1.3.16` vs `v1.3.15`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2024.5 / 4000` (`50.61%`, `911W / 862L / 2227D`, `Ptnml(0-2): [27, 452, 1001, 485, 35]`, `LLR: +0.45`). Tier 1 (`3+0.03`, 250g): `133.0 / 250` (`53.20%`, `+22.27 ± 24.19` Elo, `96.50%` LOS).
+- **Highlights:**
+  - **QS Check-Evasion Ordering (`QuiescenceSearch.cs`, `AlphaBetaEngine.cs`):** Ordered quiet check evasions by Butterfly + 1-ply Continuation History and capture evasions by MVV-LVA + `CaptureHistory`.
 
 ### `v1.3.15` (2026-12-13) — Cuckoo Hashing Upcoming Repetition Detection (+1.65 Elo / +2.96 nElo)
 - **Category:** Endgame & Search Patch Release (Full Notes: [`RELEASE_v1.3.15.md`](RELEASE_v1.3.15.md))

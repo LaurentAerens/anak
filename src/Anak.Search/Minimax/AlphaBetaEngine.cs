@@ -821,7 +821,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _continuationHistory = new ContinuationHistory();
             _correctionHistory = new CorrectionHistory();
             _counterMoves = new Move[16 * 64];
-            _qsearch = new QuiescenceSearch(_evaluator, tt, _correctionHistory, _incEval, engine.IsTimeUp, engine);
+            _qsearch = new QuiescenceSearch(_evaluator, tt, _correctionHistory, _incEval, engine.IsTimeUp, engine, _history, _captureHistory, _continuationHistory);
             _qsearch.DeltaSafetyMargin = engine.QsDeltaMargin;
             _qsearch.EnableQsChecks = engine.EnableQsChecks;
         }
