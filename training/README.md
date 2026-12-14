@@ -1,185 +1,107 @@
 # Anak NNUE Training Pipeline
 
-High-performance, pure-Python PyTorch training pipeline for Anak's Multi-Tier Neural Evaluation Architecture, supporting multi-source data ingestion (Stockfish, Generated, TCEC, Leela, Lichess), metric queries ("boards with less pieces or no queen"), one-time preprocessing, and blazing-fast memory-mapped binary packs (`.binpack`).
+Training tooling for Anak's single production network, `networks/anak.nnue`.
+
+> [!IMPORTANT]
+> The multi-expert MoE (open/closed/endgame/queenless/imbalance/attack) and the micro/volatility watchdog nets were **removed in `v1.2.0`**. The engine only loads a single net, and the current production training path is the native CUDA trainer `cuda_v2/train_v3.cu` (see below). The older Python/PyTorch scripts are kept for reference; see [Legacy scripts](#legacy-scripts).
 
 ---
 
-## Architecture Overview
+## Current Architecture: Shared-FT Dual-Head NNUE (`ArchDualHead = 0x0005`)
 
-Anak utilizes three specialized quantized neural networks:
-1. **Open-NNUE** (`StandardNNUE`, 768 $\to$ 256x2 $\to$ 32 $\to$ 1): Trained on positions with open pawn topologies ($\ge 0.50$ openness score, active diagonals, open files).
-2. **Closed-NNUE** (`StandardNNUE`, 768 $\to$ 256x2 $\to$ 32 $\to$ 1): Trained on closed pawn structures (locked pawn chains, maneuvering, outpost control).
-3. **Micro-NNUE / Minimal** (`MicroNNUE`, 768 $\to$ 16x2 $\to$ 1): Ultra-fast 1-SIMD register network trained as a tactical watchdog for blunder and trap verification.
+Defined in `src/Anak.Data/Nnue/NnueConstants.cs` and trained by `cuda_v2/train_v3.cu`:
 
----
+```
+(16 king buckets x 768 features [true horizontal mirroring] -> HL = 1024) x 2 perspectives
+    -> pairwise clipped-ReLU multiply (1024)
+    -> 8 material-phase output buckets, ((pieceCount - 2) / 4), each with two heads:
+         Skip head: 1024 -> 1
+         MLP head : 1024 -> 16 -> 32 -> 1
+```
 
-## High-Speed Pure-Python Pipeline (>1,000,000 pos/sec)
-
-Unlike slow streaming text PGN parsers that re-decode chess games on every epoch, Anak's training pipeline uses a **two-stage architecture**:
-1. **One-Time Preprocessing (`preprocess.py`)**:
-   - Parses multi-source raw files once across all CPU cores.
-   - Computes pawn openness, piece counts, queen presence, material imbalance, and HalfKP feature indices.
-   - Automatically pre-splits into `open.binpack`, `closed.binpack`, and `micro.binpack` (minimal model).
-2. **Zero-Copy Memory-Mapped Training (`train.py` & `fast_loader.py`)**:
-   - Employs 144-byte contiguous binary records with zero text parsing and zero Python GC overhead.
-   - Maps datasets directly from disk with `numpy.memmap`.
-   - Uses **GPU-accelerated sparse scatter** (`scatter_` directly in CUDA VRAM) to convert sparse piece indices to 768-dim input tensors in microseconds, achieving over **1,000,000 positions/sec** in 100% pure Python!
+- Feature transformer: INT16, `QA = 255`; output layer `QB = 64`; output scale `200` (the trainer exports from a factorized FT, `ft_bucket + ft_base`, folded at export time, so there is no runtime cost).
+- The ~24 MB net (`networks/anak.nnue`) stays L3-resident.
+- At runtime (`MultiTierNnueEvaluator`, `NnueInference.EvaluateDualHead`) the skip head is always computed; if `|skip cp| >= MlpThreshold` (default `350`) its score is returned immediately, otherwise the MLP head is evaluated (`MlpThreshold = 0` always runs the MLP).
+- `ArchV2` (`0x0004`, single-layer pairwise/SCReLU, output buckets only) is still a loadable format in `NnueConstants`/`NnueWeights`; `train_v2.cu` / `train_v2.py` produce it.
 
 ---
 
-## Setup & Installation
+## Pipeline Overview (`v1.3.x`)
+
+1. **Source data:** Stockfish `.binpack` self-play/eval data (depth 9/10/11 archives).
+2. **Convert to `.v2bin`** with `cpp_binpack/sf_binpack_to_v2.cpp` (multi-threaded C++20). It writes a 64-byte header followed by 136-byte records with pre-computed horizontal mirroring, 16-king-bucket feature indices, raw Stockfish score, raw game WDL, and the pre-computed output bucket. Filters: `ply >= 16`, not in check, not a capture/en-passant/promotion, `|score| <= 3000`.
+3. **Train** with `cuda_v2/train_v3.cu` (RTX 4090 / sm_89 target).
+4. **Mine hard examples** with `cuda_v2/mine_hard_examples.cu` and **fine-tune** on them (optional).
+5. **Deploy:** the trainer writes a `.nnue` file directly; copy it to `networks/anak.nnue`. Then follow the SPRT/benchmark policy in `AGENTS.md`.
+
+The 1B-position dataset used for `v1.3.4`/`v1.3.5` was unpacked from `d11`/`d10`/`d9` binpacks (see `docs/releases/RELEASE_v1.3.4.md` and `RELEASE_v1.3.5.md`).
+
+### 1. Training (`cuda_v2/train_v3.cu`)
+
+Features: factorized FT, GPU-side EMA (decay `0.999`) used for validation and export, power-scaled WDL sigmoid loss (default power `2.5`), WDL annealing, an auxiliary skip-head loss, warm start from an existing `.nnue`, and extra-data mixing.
+
+Options (from the source, defaults in parentheses):
+
+| Flag | Meaning |
+| :--- | :--- |
+| `--data` | Training `.v2bin` (`training/data/v2_train_300m.v2bin`) |
+| `--extra-data`, `--extra-repeat` | Extra `.v2bin` (e.g. mined hard examples) and how many times to repeat it per epoch (`1`) |
+| `--init-nnue` | Warm-start from an existing `.nnue` |
+| `--output` | Output `.nnue` (`networks/dual_head/anak.nnue`) |
+| `--epochs`, `--batch-size` | (`12`, `16384`) |
+| `--lr`, `--lr-min` | (`1e-3`, `1e-5`) |
+| `--wdl`, `--wdl-start`, `--wdl-end` | WDL blend (`0.15` -> `0.35`) |
+| `--scale` | Eval scale (`400`) |
+| `--loss-power` | (`2.5`) |
+| `--skip-aux` | Skip-head auxiliary loss weight (`0.20`) |
+
+Example (as used for the `v1.3.4` recipe, see its release notes for the exact dataset):
+
+```bash
+cuda_v2/train_v3.exe --data training/data/v2_train_1b.v2bin --epochs 10 --skip-aux 0.20 --wdl-start 0.15 --wdl-end 0.35 --output networks/dual_head_1b/anak.nnue
+```
+
+Build with `nvcc` (the committed `.exe` files are Windows builds).
+
+### 2. GPU Hard-Example Mining (`cuda_v2/mine_hard_examples.cu`)
+
+Scores a `.v2bin` with a given net on the GPU and writes the positions whose predicted win-probability error is large to a new `.v2bin`:
+
+| Flag | Meaning |
+| :--- | :--- |
+| `--nnue` | Net used to score the data |
+| `--data` | Input `.v2bin` |
+| `--output` | Output `.v2bin` of mined positions |
+| `--scan` | Max records to scan |
+| `--max-out` | Max records to write |
+| `--min-prob-err` | Minimum `|pred_prob - eval_prob|` (`0.14`) |
+| `--max-abs-cp` | Skip positions with `|score| >` this (`1200`) |
+
+Mined sets are mixed back into training via `--extra-data` / `--extra-repeat` (e.g. `v1.3.5` used 30M mined examples repeated 3x on top of the 1B anchor set, warm-started from `v1.3.4`).
+
+### 3. Older CUDA trainer (`cuda_v2/train_v2.cu`)
+
+ArchV2 (`0x0004`) trainer, SCReLU or pairwise; used for the `v1.2.x` nets, including `--init-nnue` warm-start fine-tuning.
+
+---
+
+## Legacy Scripts
+
+These predate `v1.2.0` and are **not** the production path. Several (`model.py`'s `StandardNNUE`/`SharedMoENNUE`, `train.py --model` choices, `train_all.py`, `preprocess.py`'s open/closed/micro pre-splitting, `export.py`) target the removed MoE/micro architecture, and `training/networks/` contains leftover expert `.nnue` files (`open`, `closed`, `endgame`, `queenless`, `imbalance`, `attack`, `moe`) that the engine no longer loads.
+
+| Script | Purpose / status |
+| :--- | :--- |
+| `train_v2.py` | PyTorch ArchV2 (`0x0004`) trainer/exporter (reference implementation) |
+| `train.py`, `train_all.py`, `preprocess.py`, `fast_loader.py`, `binpack.py`, `dataset.py`, `model.py`, `export.py`, `deploy_best.py` | Legacy multi-expert pipeline (HalfKP `144-byte` `.binpack`) |
+| `download_data.py`, `download_tcec.py`, `generate_data.py`, `generate_synthetic.py`, `query.py` | Data acquisition / query-steered generation helpers (may still be useful for raw data) |
+| `data_prep/` | `ingest_puzzles.py`, `build_weakness_finetune.py`, `build_exp2_duckdb_finetune.py` - weakness/puzzle fine-tune set builders (used in the `v1.2.17`/`v1.2.18` research) |
+| `experiments/experiments.json`, `recipes/sample_recipe.json` | Experiment/recipe definitions for the legacy runner |
+
+Setup for the Python tooling:
 
 ```bash
 cd training
 python -m venv .venv
-# On Windows:
-.venv\Scripts\activate
-# On Linux/macOS:
-source .venv/bin/activate
-
+.venv\Scripts\activate        # Windows
 pip install -r requirements.txt
-```
-
----
-
-## Quickstart: All-in-One Training Pipeline (`train_all.py`)
-
-To run the entire pipeline end-to-end (sensible data gathering $\to$ one-time preprocessing $\to$ training Open, Closed & Micro models for 30 epochs $\to$ auto-exporting quantized `.nnue` files to `networks/`):
-
-```bash
-python train_all.py --epochs 30 --batch-size 8192
-```
-
----
-
-## 1. Multi-Source Training Data Hub (`download_data.py`)
-
-Anak supports combining data from 5 major sources:
-- **ST / Stockfish**: High-depth engine evaluations and self-play test matches.
-- **Generated**: Query-guided self-play generated on your CPU cores with local Stockfish.
-- **TCEC**: Grandmaster engine tournament seasons and Cup archives.
-- **Leela (Lc0)**: Deep neural network self-play archives and Superfinal games.
-- **Lichess**: Evaluated broadcast master games and tactical blunder puzzles.
-
-```bash
-# Download TCEC Season 25:
-python download_data.py --source tcec --season 25 --division all
-
-# Download curated Stockfish evaluations:
-python download_data.py --source stockfish
-
-# Download Leela Chess Zero (Lc0) tournament games:
-python download_data.py --source leela
-
-# Download Lichess master games with Stockfish evals:
-python download_data.py --source lichess
-
-# Download a curated combo across all sources:
-python download_data.py --source all
-```
-
----
-
-## 2. Query Metric Engine & Steered Data Generation
-
-You can generate custom data or filter existing datasets using an expressive query DSL and metric constraints:
-
-### Available Query Metrics:
-- **Piece counts**: `pieces` / `piece_count` (e.g. `pieces <= 16`, `pieces <= 10`)
-- **Queens**: `has_queens`, `no_queens` / `queens == 0`, `queens_count`
-- **Topology**: `openness` (0.0 to 1.0), `is_open` ($\ge 0.50$), `is_closed` ($< 0.50$)
-- **Tactics & Blunders**: `is_blunder` ($\Delta \text{eval} \ge 1.5$ or severe swing), `abs_eval`, `material_imbalance`
-- **Source**: `source == 'stockfish'`, `source == 'tcec'`, `source == 'leela'`, `source == 'generated'`
-
-### Generating Query-Steered Data (`generate_data.py`):
-```bash
-# Generate 50,000 queenless positions (no queen):
-python generate_data.py --no-queens --positions 50000
-
-# Generate 50,000 endgame positions with 16 or fewer pieces:
-python generate_data.py --max-pieces 16 --positions 50000
-
-# Combined query: queenless endgames directly to binary pack:
-python generate_data.py --query "pieces <= 16 and not has_queens" --positions 50000 --format binpack
-
-# Tactical blunder data for the Micro/Minimal model:
-python generate_data.py --mode blunders --positions 50000
-```
-
----
-
-## 3. One-Time Preprocessing & Pre-Splitting (`preprocess.py`)
-
-Run this once over your raw data directory (`training/data/`). It parses all files in parallel and produces pre-split binary packs:
-
-```bash
-# Pre-split all raw data into open.binpack, closed.binpack, and micro.binpack:
-python preprocess.py --input ./data --output ./data/preprocessed
-
-# Preprocess with a custom query filter:
-python preprocess.py --input ./data --query "pieces <= 16 and not has_queens"
-
-# Preprocess using a multi-slice recipe specifying quotas ('how much of what'):
-python preprocess.py --input ./data --recipe recipes/sample_recipe.json
-```
-
-### Dataset Recipe Specification (`how much of what`):
-Example `recipes/sample_recipe.json`:
-```json
-{
-  "open_middlegame": {
-    "query": "openness >= 0.50 and pieces > 16 and has_queens",
-    "ratio": 0.35
-  },
-  "queenless_endgame": {
-    "query": "no_queens and pieces <= 16",
-    "ratio": 0.25
-  },
-  "deep_endgame": {
-    "query": "pieces <= 10",
-    "ratio": 0.15
-  },
-  "tactical_blunders": {
-    "query": "is_blunder or abs_eval >= 2.0",
-    "ratio": 0.15
-  },
-  "closed_chains": {
-    "query": "openness < 0.45",
-    "ratio": 0.10
-  }
-}
-```
-
----
-
-## 4. Training the Models at Maximum Speed (`train.py`)
-
-When `training/data/preprocessed/<model>.binpack` is present, `train.py` automatically enables the high-speed memory-mapped loader:
-
-```bash
-# 1. Train Open-NNUE on preprocessed binary pack:
-python train.py --model open --epochs 40 --batch-size 8192
-
-# 2. Train Closed-NNUE:
-python train.py --model closed --epochs 40 --batch-size 8192
-
-# 3. Train Micro-NNUE (Tactical Blunder Watchdog / Minimal model):
-python train.py --model micro --epochs 30 --batch-size 8192 --lr 2e-3
-
-# Or explicitly specify the binary pack:
-python train.py --model open --binpack ./data/preprocessed/open.binpack
-```
-
-> [!TIP]
-> With the memory-mapped binpack, an epoch of 1,000,000 positions completes in just a few seconds on a modern GPU, with zero CPU throttling.
-
----
-
-## 5. Model Deployment to Anak
-
-When training finishes, `train.py` **automatically** quantizes the best checkpoint and deploys it directly into `networks/` (`open.nnue`, `closed.nnue`, or `micro.nnue`).
-
-To manually batch deploy all best checkpoints at any time:
-```bash
-python deploy_best.py
 ```

@@ -1,7 +1,26 @@
-# Anak Multi-Expert NNUE ("Nets Per Position") — Training & Experiment Roadmap
+﻿# Anak NNUE Training & Experiment Roadmap
 
-This document captures the architectural audit, data-generation upgrades, weakness-analysis feedback loops, tactical puzzle integration, and the design for a **Single-Argument Experiment Runner** (`--experiment`) prior to the next major NNUE training run.
+> [!IMPORTANT]
+> **Status (as of `v1.3.14`):** This roadmap was written for the old **6-expert MoE + micro/volatility** design. That design was **removed in `v1.2.0`**; the engine now ships one network, the **Shared-FT Dual-Head NNUE (`0x0005`)**: `(16 king buckets x 768, horizontal mirroring) -> 1024 x2 -> pairwise mul -> 8 material-phase output buckets`, each with a Skip head (`1024 -> 1`) and an MLP head (`1024 -> 16 -> 32 -> 1`), `MlpThreshold = 350`. It is trained with `training/cuda_v2/train_v3.cu` on 1B positions and refined with GPU hard-example mining (`training/cuda_v2/mine_hard_examples.cu`). See [`training/README.md`](../training/README.md) for the current pipeline.
+>
+> Sections 1-5 below are kept as **historical design record**. Each is annotated with its status; the multi-expert items are **obsolete**.
 
+## Current Pipeline & Status Summary
+
+| Topic | Status |
+| :--- | :--- |
+| Multi-expert routing, handoff/boundary overlap (old §4), per-expert binpacks, expert retrain after `ClassifyExpert` changes | **Obsolete** - replaced in `v1.2.0` by 8 smooth material-phase output buckets (`(pieceCount - 2) / 4`) |
+| `MicroNNUE` king-bucket fix, `micro.binpack` capture/check inclusion, puzzle-driven watchdog loss (old §1, §3) | **Obsolete** - micro/volatility nets removed in `v1.2.0` |
+| `--experiment` runner in `train_all.py` (old §5) | **Not implemented as designed / obsolete** - `train_all.py` is a legacy MoE script; experiments are now run as manual `train_v3.cu` / `train_v2.cu` runs benchmarked per `AGENTS.md` (`training/experiments/experiments.json` and `training/data_prep/` hold earlier experiment definitions and fine-tune set builders) |
+| Hard-example mining / weakness-guided fine-tuning (old §2) | **Done in a different form** - weakness-guided fine-tunes (ST9, DuckDB) were validated in `v1.2.17`/`v1.2.18` (`+4.86` / `+7.25` Elo); GPU hard-example mining (`mine_hard_examples.cu`) shipped in `v1.2.19`/`v1.2.21` and was ported to the dual-head net in `v1.3.5` |
+| Longer/larger training | **Done** - 300M x3 epochs converged `ArchV2` (`v1.2.20`); 1B-position, 10-epoch `train_v3.cu` run produced the dual-head net (`v1.3.4`, `+50.18 ± 12.44` logistic Elo vs `v1.3.3`); `v1.3.5` fine-tuned it on 30M mined examples (`+0.61 ± 6.10` logistic Elo vs `v1.3.4` in 4,000 games, `57.74%` LOS - see its release notes) |
+| Dataset format | **Done** - `.v2bin` (136-byte records, pre-mirrored, pre-bucketed) via `training/cpp_binpack/sf_binpack_to_v2.cpp` replaced the legacy 144-byte `.binpack` |
+
+Possible remaining ideas from this document that still make sense for the single net: Black-side "cracked defense" and endgame (piece-count stratified) data oversampling (old §2.3, §4.2), mate-score filtering when building weakness fine-tune sets (old §2.2), and Lichess-puzzle tactical positions as an `--extra-data` source. These have **not** been verified as implemented or tested.
+
+---
+
+# Historical Design Record (pre-`v1.2.0` MoE)
 ---
 
 ## 1. Pre-Training Verification Checklist (`MicroNNUE` & Data Filters)
@@ -181,3 +200,5 @@ Below is a structured progression of **8 experiments**—ranging from single-net
 - The `--experiment` runner can default to a **2-Stage Protocol**:
   1. **Stage A (Screening via Warm-Start Fine-Tuning):** Load `checkpoints/<model>_best.pt`, train for `15` epochs on the experiment's data mix at `lr = 2e-4`, export to `networks/experiments/<exp_id>/`, and run a `250`-game fixed-node match (`--nodes 50000`).
   2. **Stage B (Full Training of Winners):** Any experiment recipe that passes Stage A is automatically queued for a full `80–100` epoch run from scratch (or merged into `exp08_grand_combined`).
+
+

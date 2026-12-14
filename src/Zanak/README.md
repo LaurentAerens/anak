@@ -62,7 +62,7 @@ Every recorded trajectory position is eligible for agent work:
 
 ### Phase 3: Dual-Role Worker Exploration (Refutation & Promotion Squads)
 A pool of asynchronous background threads pops crosspoints from a prioritized `ZapWorkQueue`:
-- **Resumable batches:** `MaxSiblingExploration` (default 6) limits new sibling spines per pickup, not the total number of alternatives. The original continuation is traced once per work revision. Deferred siblings return to the queue; subsequent batches merge their children into the tree without deleting earlier siblings or their descendants. A longer horizon or back-credit revision waits for the current batch to release its lease before fresh work can start.
+- **Resumable batches:** `MaxSiblingExploration` (default 2) limits new sibling spines per pickup, not the total number of alternatives. The original continuation is traced once per work revision. Deferred siblings return to the queue; subsequent batches merge their children into the tree without deleting earlier siblings or their descendants. A longer horizon or back-credit revision waits for the current batch to release its lease before fresh work can start.
 - **Refutation Squads (`isOpponentTurn == true`):**
   - Search for opponent sibling moves at ply $k$ that disprove the engine's line.
   - If any sibling achieves a worse score for the engine than the baseline spine, the line is **refuted**.
@@ -91,7 +91,7 @@ src/Zanak/
 ├── README.md                      # Architecture and component documentation
 ├── Zanak.csproj                   # Project configuration and AOT settings
 ├── Search/
-│   ├── ZanakNnueEvaluator.cs      # ArchV2 Pairwise-1024 NNUE evaluator, Finny table, and accumulator
+│   ├── ZanakNnueEvaluator.cs      # Shared-FT Dual-Head NNUE evaluator (arch 0x0005), Finny table, and accumulator
 │   ├── ZapCrosspoint.cs           # Crosspoint struct (board, ply, shock, kind, role)
 │   ├── ZapDiagnosticsWriter.cs    # JSON diagnostics writer for search/pickup traces
 │   ├── ZapParams.cs               # Search hyper-parameters and tunable margins
@@ -166,8 +166,8 @@ These are trajectory bookkeeping bounds, not game-theoretic proofs about all pos
 ### 4.4. NNUE Activation and Diagnostics
 
 - Production search requires an active shared NNUE; it no longer silently substitutes the bare heuristic evaluator. An evaluator can still be explicitly injected for diagnostics.
-- UCI advertises and honours `NnuePath`, reports the active directory and root expert, and refuses search after a failed network configuration until a valid configuration is supplied.
-- An explicit `NnuePath` requires all six valid full expert files; corrupt files cannot silently select embedded replacements. This intentionally makes strength-run overrides stricter than the shared loader's partial-directory fallback. The default embedded/discovered model configuration remains available.
+- UCI advertises and honours `NnuePath`, reports the active directory (plus the root pawn-topology class, informational only since a single network is used), and refuses search after a failed network configuration until a valid configuration is supplied.
+- An explicit `NnuePath` must be an existing directory containing a valid `anak.nnue` (Shared-FT Dual-Head, arch `0x0005`, or ArchV2); a missing or corrupt file cannot silently select the embedded network. This intentionally makes strength-run overrides stricter than the shared loader's fallback. Pass `<embedded>` to restore the embedded model. The default embedded/discovered model configuration remains available.
 - NNUE workers share immutable weights, not accumulator stacks. Other injected evaluators are retained rather than replaced by the heuristic.
 - NNUE parity tests require active models and compare master, worker and full-refresh evaluations, including both colours, castling, en passant and promotion.
 - `ZapSharedState.AgentTraced` optionally reports agent baselines, alternatives, completion and applied-root counts with their trajectories. `ZapWorkQueue.Snapshot()` distinguishes eligible/picked positions; picked does not mean completed. These diagnostics allocate trace arrays only when subscribed.

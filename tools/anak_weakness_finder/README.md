@@ -1,4 +1,4 @@
-# Anak Weakness Finder
+﻿# Anak Weakness Finder
 
 The **Anak Weakness Finder** is an automated diagnostic and big-data failure analytics toolkit for the Anak Chess Engine. It identifies why Anak plays at ~2700+ strength from `startpos` but drops to ~2000 Elo when tested against opening book suites.
 
@@ -50,12 +50,31 @@ To run the entire end-to-end pipeline in a single command:
 6. **State Persistence**: If interrupted or crashed, simply running the exact same command resumes seamlessly from the current tier and unanalyzed positions.
 
 ```powershell
-# Full campaign (Plays matches -> streams to DuckDB -> Oracle -> Reports -> Datagen):
-.\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --start-elo 1600 --step-elo 200 --games 10000 --concurrency 12
+# Full campaign (Default hyperbullet 1+0.01 ladder -> DuckDB -> Oracle -> Reports -> Datagen):
+.\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --start-elo 2000 --games 10000 --concurrency 12
 
-# Reprocess existing data ONLY (Skips playing games; re-enriches features, runs Oracle, re-generates reports, and exports datagen):
+# Blitz Search-Audit Mode (10+0.1, 400 games/tier, 128 MB hash, Oracle d24, isolated DB/reports):
+.\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --preset blitz
+
+# Blitz Search-Audit with custom Elo band around Anak's strength (throws-only focus):
+.\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --preset blitz --elo-schedule 3300,3350,3400,3450 --games 300 --only-throws
+
+# Deep CCRL-style Blitz Mode (60+0.6, 200 games/tier, 256 MB hash, Oracle d26, isolated DB/reports):
+.\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --preset blitz-long
+
+# Reprocess existing data ONLY (Skips playing games; works with --preset blitz / blitz-long too):
 .\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --reprocess-only
+.\.venv\Scripts\python -m tools.anak_weakness_finder.main run-all --preset blitz --reprocess-only
 ```
+
+### Campaign Presets (`--preset`)
+| Preset | TC | Games/Tier | Hash | Concurrency | Default Schedule | Halt | Oracle Depth / Limit | Isolated DB & Reports |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `bullet` *(default)* | `1+0.01` | 10,000 | 32 MB | 12 | 2000–3750 ladder | `< 50%` | d20 / unlimited | `weakness_finder.duckdb`, `weakness_report.*` |
+| `blitz` | `10+0.1` | 400 | 128 MB | 8 | `3300,3350,3400,3450` | None (plays all) | d24 / 150 | `weakness_finder_blitz.duckdb`, `weakness_report_blitz.*` |
+| `blitz-long` | `60+0.6` | 200 | 256 MB | 6 | `3300,3350,3400,3450` | None (plays all) | d26 / 100 | `weakness_finder_blitz_long.duckdb`, `weakness_report_blitz_long.*` |
+
+All explicit CLI flags (`--tc`, `--games`, `--hash`, `--elo-schedule`, `--oracle-analysis-depth`, `--oracle-limit`, `--db`, etc.) override the chosen preset, and PGN archives are automatically TC-prefixed so blitz runs never collide with hyperbullet archives on `--resume`.
 
 ---
 
@@ -91,7 +110,7 @@ Runs full-power Stockfish at depth 20 on the highest evaluation disagreements to
 ```
 
 ### 5. Export Targeted Positions for Neural Network Retraining
-Export positions specifically from Black defense losses or specific NNUE experts:
+Export positions specifically from Black defense losses or by pawn-topology class (`--expert`; this is a position filter only - the engine no longer has separate expert networks):
 ```powershell
 .\.venv\Scripts\python -m tools.anak_weakness_finder.main export-fens --color black --expert Closed --out training/data/black_closed_weakness.epd
 ```

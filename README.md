@@ -4,9 +4,9 @@
 [![Release](https://github.com/LaurentAerens/anak/actions/workflows/release.yml/badge.svg)](https://github.com/LaurentAerens/anak/actions/workflows/release.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-11.0-512BD4.svg)](https://dotnet.microsoft.com/)
-[![Elo Rating](https://img.shields.io/badge/CCRL%20%2F%20SPRT%20Elo-2754%2B-brightgreen.svg)](docs/BENCHMARKS.md)
+[![Elo Rating](https://img.shields.io/badge/Self--play%20Anchored%20Elo-3533-brightgreen.svg)](docs/BENCHMARKS.md)
 
-**Anak** is a high-performance UCI chess engine authored by **Laurent Aerens** (Belgium), architected for `.NET 11` (`net11.0`) and compiled with NativeAOT. It combines hardware SIMD intrinsics, zero-GC allocation discipline, Magic Bitboards, an **Alpha-Beta (Negamax / PVS)** search engine with Lazy SMP, pure managed **Syzygy endgame tablebase probing**, a **PolyGlot opening book reader**, and a **Unified Shared-FT Mixture-of-Experts (MoE) NNUE** evaluation pipeline.
+**Anak** is a high-performance UCI chess engine authored by **Laurent Aerens** (Belgium), architected for `.NET 11` (`net11.0`) and compiled with NativeAOT. It combines hardware SIMD intrinsics, zero-GC allocation discipline, Magic Bitboards, an **Alpha-Beta (Negamax / PVS)** search engine with Lazy SMP, pure managed **Syzygy endgame tablebase probing**, a **PolyGlot opening book reader**, and a **Shared-FT Dual-Head NNUE** evaluation pipeline.
 
 ---
 
@@ -16,7 +16,7 @@
 flowchart TD
     Protocol["Anak.Protocol<br/><i>UCI Loop · Bench · Analysis CLI</i>"]
     Search["Anak.Search<br/><i>Alpha-Beta PVS · Lazy SMP · 20-byte TTEntry</i>"]
-    Data["Anak.Data<br/><i>Shared-FT MoE NNUE · Syzygy EGTB · PolyGlot Book</i>"]
+    Data["Anak.Data<br/><i>Shared-FT Dual-Head NNUE · Syzygy EGTB · PolyGlot Book</i>"]
     Core["Anak.Core<br/><i>Bitboards · Magic MoveGen · SEE · Zobrist · Pawn Topology</i>"]
 
     Protocol --> Search
@@ -26,7 +26,7 @@ flowchart TD
 ```
 
 - **Alpha-Beta (Negamax / PVS) Search**: Fail-soft Negamax with Iterative Deepening, Aspiration Windows, Reverse Futility Pruning (RFP), Null Move Pruning (NMP), Singular/Check Extensions, Late Move Reductions (LMR), staged MovePicker with SEE, Continuation History, compact 20-byte `TTEntry` (3 entries per cluster), and lock-free Lazy SMP.
-- **Unified Shared-FT MoE NNUE (`anak.nnue`)**: Shared feature-transformer Mixture-of-Experts neural network with 6 specialized expert heads (`Open`, `Closed`, `Endgame`, `Queenless`, `Imbalance`, `Attack`), smooth `Open`/`Closed` blend-zone interpolation, and AVX2 / AVX-512 SIMD dot products.
+- **Shared-FT Dual-Head NNUE (`anak.nnue`, arch `0x0005`)**: `(16 king buckets × 768 mirrored) -> 1024×2` feature transformer with pairwise multiplication and 8 material-phase output buckets. Each bucket has two co-calibrated heads: a fast `Skip (1024 -> 1)` head for lopsided/QSearch positions (`|skipCp| >= 350`) and a residual `MLP (1024 -> 16 -> 32 -> 1)` head for close/critical positions. About 24 MB (L3-resident), trained on 1B positions, with AVX2 / AVX-512 SIMD inference. Replaced the earlier 6-expert MoE (`Open`/`Closed`/`Endgame`/`Queenless`/`Imbalance`/`Attack`) in v1.2.0.
 - **Zero-GC Allocation Discipline**: Move generation and search loops run with zero heap allocations, leveraging C# `InlineArray`, compact 16-bit structs, and pre-allocated arenas.
 - **Pure Managed Syzygy Tablebases**: Probing of 3-to-6 piece Syzygy WDL and DTZ tablebases implemented in 100% pure managed C# without native C/C++ dependencies. Shipped with complete 3-piece and 4-piece tables.
 - **PolyGlot Opening Book Support**: Built-in `.bin` opening book reader with weighted-random, best-move, and uniform-random selection modes. Shipped with `book.bin` (based on `Performance.bin`).
@@ -59,8 +59,8 @@ Anak communicates using the standard Universal Chess Interface (UCI) protocol an
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `Hash` | spin | `64` | Transposition Table size in megabytes (1 to 65,536 MB). |
-| `Threads` | spin | `1` | Number of concurrent search worker threads (1 to 256). |
-| `UseNnue` | check | `true` | Enables Unified Shared-FT MoE NNUE neural network evaluation. |
+| `Threads` | spin | `1` | Number of concurrent search worker threads (1 to 128). |
+| `UseNnue` | check | `true` | Enables Shared-FT Dual-Head NNUE neural network evaluation. |
 | `NnuePath` | string | `"./networks"` | Directory containing NNUE network files. |
 | `OwnBook` | check | `true` | Enables PolyGlot opening book probing. |
 | `BookFile` | string | `"book.bin"` | Path to PolyGlot `.bin` opening book file. |
@@ -135,7 +135,6 @@ For full attribution and licenses, see [CREDITS.md](CREDITS.md).
 ## Developer Tooling & Documentation
 
 - **[Elo Benchmarks & Rating Progression](docs/BENCHMARKS.md)**: Full rating history, SPRT regression benchmarks, and automated match runner instructions (`run_elo_bench.bat`).
-- **[Benchmarking & Testing Policy](docs/BENCHMARKING_POLICY.md)**: 3-Tier Testing Pyramid (Sanity Gate &rarr; SPRT Validation &rarr; Moderate Time Control) and fixed-node testing guidelines.
 - **[NNUE Training Pipeline](training/README.md)**: High-speed PyTorch pipeline (>1,000,000 pos/sec), zero-copy `.binpack` memory mapping, and auto-export tools.
 - **[SPSA Search Tuner](tools/tuning/README.md)**: Automated Simultaneous Perturbation Stochastic Approximation tool for search margins and heuristic tuning.
 - **[Developer UI & Visualizer](tools/Anak.UI/README.md)**: Interactive desktop board visualizer with real-time search telemetry and self-play inspection (`dotnet run --project tools/Anak.UI -c Release`).

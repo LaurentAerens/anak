@@ -7,6 +7,8 @@ This plan tracks the next wave of improvements for **Zanak** (ZAP — Zero-branc
 
 > **Baseline Note:** `zanak-v1.3.0` (`+131 Elo` at `1+0.01`, `+35 Elo` at `5+0.05`, `~1439 nElo` vs calibrated Stockfish). `anak v1.2.20` NNUE tested near-flat in Zanak; `v1.2.21` (slightly tuned weights) is now in the tree as well (expected minimal impact on Zanak). Primary goal for `v1.4.0` is closing the **bullet → blitz (`5+0.05` / `10+0.1`) scaling gap** and increasing **NPS throughput**.
 
+> **Status (`zanak-v1.3.11`, Anak NNUE `v1.3.14` tree):** Phase 1 (dead-edge eviction, atomic queue counters, `AllowsMateIn1` pre-check) and items 2.1–2.3 (principal-line pickup, 2-slot killers + quiet history in `ZapWorkerPool`, `HintMove` preservation) have landed (v1.3.9/v1.3.10); `MaxSiblingExploration` is now `2` (SPSA-tuned in v1.3.10). Item 2.4 and Phase 3 remain open. The Zanak NNUE evaluator now uses Anak's Shared-FT Dual-Head `anak.nnue` (arch `0x0005`).
+
 ---
 
 ## Phase 1: Throughput & Queue Hygiene (`v1.3.1` — Patch)
@@ -41,7 +43,7 @@ This plan tracks the next wave of improvements for **Zanak** (ZAP — Zero-branc
 
 ### 2.2 Sibling Ordering Upgrade in `ProcessBatch`
 - **Files:** `src/Zanak/Search/ZapWorkerPool.cs`
-- **Problem:** `ProcessBatch` only traces `MaxSiblingExploration = 4` siblings per batch and breaks early on leader refutations (`work.BestScore < secondBestScore - 30`), but quiet sibling ordering only uses a 1-slot `_killerMoves[ply]` + static centrality.
+- **Problem:** `ProcessBatch` only traces `MaxSiblingExploration = 2` siblings per batch (was 4 when this plan was written) and breaks early on leader refutations (`work.BestScore < secondBestScore - 30`), but quiet sibling ordering only uses a 1-slot `_killerMoves[ply]` + static centrality.
 - **Change (100% ZAP-native, does not touch `ZapPolicy`):**
   - Upgrade `_killerMoves` to **2 slots per ply**.
   - Add a zero-allocation per-search **quiet history table** (`int[2, 64, 64]`, cleared in `ResetDiagnostics`) rewarding quiet siblings that beat `work.BestScore` by `remainingHorizon * remainingHorizon` (and mildly penalizing earlier quiet siblings in the same batch that failed to improve).
@@ -64,10 +66,10 @@ This plan tracks the next wave of improvements for **Zanak** (ZAP — Zero-branc
 
 ### 3.2 Multi-TC SPSA Retune
 - **Tools/Files:** `tools/tuning/spsa.py`, `src/Zanak/Search/ZapParams.cs`, `src/Zanak/Time/TimeParams.cs`
-- **Change:** Run multi-TC (`1+0.01,3+0.03`) SPSA tuning on `zanak_search` and `zanak_curve` once Phase 1–2 land to rebalance deepening vs sibling batches.
+- **Change:** Run multi-TC (`1+0.01,3+0.03`) SPSA tuning via `python tools/tuning/spsa.py --engine zanak --batch zanak_search` (also `zanak_curve`, `zanak_pickup`, `zanak_time`) once Phase 1–2 land to rebalance deepening vs sibling batches.
 
 ---
 
 ## Validation Protocol (per `AGENTS.md`)
-- **Phase 1 (Category A — Speed/Hygiene):** `dotnet test -c Release`, `pytest`, NPS/node check, and Tier 1 (`1+0.01`, 250 games) sanity gate.
-- **Phase 2 & 3 (Category B — Search/Scaling):** Tier 1 (`1+0.01`, 250 games) → Tier 2 SPRT `[0.0, 3.0]` + Tier 3 blitz check (`5+0.05` or `nodes 100000`).
+- **Phase 1 (Category A — Speed/Hygiene):** `dotnet test -c Release`, `pytest`, NPS/node check, and Tier 1 (`3+0.03`, 250 games) sanity gate.
+- **Phase 2 & 3 (Category B — Search/Scaling):** Tier 1 (`3+0.03`, 250 games) → Tier 2 blitz SPRT `[0.0, 2.0]` at `5+0.05` → Tier 3 LTC (`20+0.2` / `30+0.3` or `nodes 100000`).

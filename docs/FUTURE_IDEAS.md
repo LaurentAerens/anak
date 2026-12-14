@@ -1,12 +1,16 @@
-# Anak Engine — Future Ideas & Improvement Backlog
+﻿# Anak Engine — Future Ideas & Improvement Backlog
 
 This document maintains a living backlog of concrete architectural experiments, neural network enhancements, search optimizations, and parameter tuning initiatives for future Anak iterations.
 
 ---
 
-## 🧠 Category 1: Neural Networks & Multi-Tier NNUE (Eval & Datagen)
+## 🧠 Category 1: Neural Networks & NNUE (Eval & Datagen)
+
+> [!IMPORTANT]
+> **Status (as of `v1.3.14`):** The multi-expert MoE (open/closed/endgame/queenless/imbalance/attack) and the micro/volatility nets were **removed in `v1.2.0`**. Anak now ships a single **Shared-FT Dual-Head NNUE (`0x0005`)**: `(16 king buckets x 768, mirrored) -> 1024 x2 -> pairwise mul -> 8 material-phase output buckets`, each with a Skip head (`1024 -> 1`) + MLP head (`1024 -> 16 -> 32 -> 1`, `MlpThreshold = 350`), trained on 1B positions via `training/cuda_v2/train_v3.cu` plus GPU hard-example mining (`mine_hard_examples.cu`). Items below that refer to experts/micro nets are marked **OBSOLETE** and kept for history. See `training/README.md`.
 
 ### 1. In-Engine Self-Play Training Data Flywheel (Self-Generated Datagen)
+- **Status: PARTIALLY OUTDATED / still open.** The native datagen exists (`anak datagen`, `src/Anak.Protocol/Datagen/DatagenRunner.cs`), but current nets are trained on Stockfish-labelled data (`.v2bin` converted from SF binpacks via `training/cpp_binpack/sf_binpack_to_v2.cpp`), not engine self-play data. Self-generated data for the dual-head net remains unexplored; the 6-way expert stratification in step 3 and `train_all.py` in step 4 no longer apply (trainer is `train_v3.cu`).
 - **Background & Context:**
   - In earlier versions, Anak's NNUE models were trained on external heterogeneous datasets (Stockfish evaluations, TCEC championship games, Leela Chess Zero self-play, and Lichess master archives).
   - While external data provided initial bootstrapping, it introduces severe **domain shift**: Anak's internal Alpha-Beta PVS search tree, move ordering heuristics, singular extensions, and dynamic time management explore positions and evaluate branches very differently from Stockfish or Leela.
@@ -22,6 +26,7 @@ This document maintains a living backlog of concrete architectural experiments, 
 ---
 
 ### 2. Targeted Fine-Tuning on Misevaluated Positions (Weakness Finder & Oracle Auditor)
+- **Status: PARTIALLY DONE.** Weakness-guided fine-tunes (ST9, multi-opponent DuckDB) were validated in `v1.2.17`/`v1.2.18`; the project then moved to pure Stockfish convergence + GPU hard-example mining (`v1.2.19`, `v1.2.21`, and for the dual-head net `v1.3.5`). Expert-specific exports (`--expert Closed`) are obsolete.
 - **Background & Context:**
   - The `tools/anak_weakness_finder` automated diagnostic pipeline runs extensive ladder matches against calibrated Stockfish tiers (1600–2400) and ingests game plies into an embedded **DuckDB** database.
   - In a 50,000-game audit, the tool identified systematic blind spots:
@@ -42,6 +47,7 @@ This document maintains a living backlog of concrete architectural experiments, 
 ---
 
 ### 3. Tactical Micro-Model: Tactical Puzzle Augmentation & Coarse Eval Quantization (Blunder Detector)
+- **Status: OBSOLETE** - `micro.nnue` was removed in `v1.2.0`; the engine loads no micro net.
 - **Background & Context:**
   - `micro.nnue` is an ultra-compact neural network ($768 \to 16\times 2 \to 1$) intended to run at 20M+ NPS as a rapid watchdog for leaf nodes, QSearch stand-pat evaluation, and pruning validation.
   - In earlier iterations, `micro.nnue` was trained on continuous floating-point centipawn values identical to standard networks. Because a 16-hidden-dim network lacks the parameter capacity to accurately grade subtle positional differences (e.g., $+15\text{ cp}$ vs. $+35\text{ cp}$), it became noisy and ineffective for pruning decisions.
@@ -57,6 +63,7 @@ This document maintains a living backlog of concrete architectural experiments, 
 ---
 
 ### 4. Re-introducing Micro-NNUE Accumulators with a Specialized Watchdog Architecture
+- **Status: OBSOLETE / not planned** - the micro net no longer exists; a tactical watchdog would be a new design, not a restoration.
 - **Background & Context:**
   - In `v1.0.3`, we removed the per-node incremental accumulator updates for the existing Micro-NNUE (`768 -> 16x2 -> 1`) during search.
   - In the earlier design, copying the micro accumulator at *every single node* throughout the minimax search tree introduced unnecessary memory bandwidth overhead, while the existing general-purpose micro model had negligible impact on pruning.
@@ -69,6 +76,7 @@ This document maintains a living backlog of concrete architectural experiments, 
 ---
 
 ### 5. Retrain Models Post-Selector / Topology Boundary Refactoring
+- **Status: OBSOLETE** - expert routing (`ClassifyExpert`) is gone; the 6 expert nets were deleted in `v1.2.0`.
 - **Background & Context:**
   - In commit `64e10f4`, the position classification boundaries in `PawnTopology.ClassifyExpert` (C#) and `classify_expert` (`training/query.py`) were refined based on tournament analytics:
     - **Endgame piece count threshold:** Increased from $\le 14$ pieces to $\le 16$ pieces.
@@ -89,6 +97,7 @@ This document maintains a living backlog of concrete architectural experiments, 
 ---
 
 ### 6. Multi-Net Specialization & Expert Fine-Tuning
+- **Status: OBSOLETE (superseded)** - replaced by 8 material-phase output buckets and the dual-head (Skip + MLP) output on a shared feature transformer.
 - Further specialize sub-networks for high-frequency game phases:
   - **Sharp Tactical / King Attack Net:** Specialized for open king shelters, pawn storms, and heavy piece attacks.
   - **Endgame Specialist:** Dedicated sub-net for $\le 6$ piece positions operating directly alongside Syzygy tablebase probing.
@@ -99,13 +108,16 @@ This document maintains a living backlog of concrete architectural experiments, 
 ## ⚡ Category 2: Search Heuristics & Advanced Pruning Research
 
 ### 1. Refined ProbCut (Probability Cutoff) with SEE Safeguards
+- **Status: LARGELY DONE** - `TryProbCut` exists in `AlphaBetaEngine.cs` (`!cutNode` gating in `v1.3.1`, MVV-LVA capture ordering in `v1.3.12`). The SEE-gating refinement below was not verified as implemented.
 - **Context:** A naive ProbCut experiment was reverted in `v0.0.5` due to search instability when elevated QSearch cutoffs pruned critical defensive tactics.
 - **Direction:** Re-investigate ProbCut gated by strict Static Exchange Evaluation ($\text{SEE} \ge 0$) and limited to non-quiet moves when static eval exceeds $\beta + 200\text{ cp}$.
 
 ### 2. Comprehensive SPSA Re-Tuning Post-Engine Changes
+- **Status: PARTIALLY DONE** - 15-parameter search SPSA (`v1.2.22`) and multi-TC time-management SPSA (`v1.2.23`) were run; many search changes landed since (`v1.3.6`-`v1.3.14`), so another full re-tune remains a reasonable item.
 - **Context:** Multiple foundational search, data structure, and evaluation changes landed in Anak (`v1.0.1`, `v1.0.2`, `v1.0.3`, Syzygy probing, unified TT). Once all structural search features in the active plan are implemented, a comprehensive long-running SPSA re-tune across all pruning thresholds and time management parameters should be executed.
 
 ### 3. Dedicated Tactical Move Generator Scoped to Blunder Checking
+- **Status: OBSOLETE** - the root Blunder Checker / micro watchdog it targeted was removed with the micro net.
 - **Context:** An experimental dedicated `GenerateLegalTacticalMoves` (generating only captures and promotions) was evaluated in Quiescence Search (Step 1.9). While it provided +5.4% raw NPS speedup, in general QSearch it altered move ordering ties and yielded -6.4 Elo in match play against v1.0.3 across 1,029 games.
 - **Direction:** Repurpose the dedicated tactical move generator specifically for the root/candidate **Blunder Checker** and shallow tactical watchdog screens. In blunder check routines, the engine only cares about immediate counter-tactics, hanging pieces, and tactical threats. Generating solely tactical moves there eliminates generating quiet non-threats without risking QSearch move-ordering side effects.
 
@@ -122,5 +134,7 @@ This document maintains a living backlog of concrete architectural experiments, 
 ## 🚀 Category 3: Low-Level Hardware Research
 
 ### 1. Memory Prefetching in Transposition Table & History Probing
+- **Status: partly present** - prefetch calls exist in `AlphaBetaEngine.cs`; their coverage (TT vs. history tables) was not audited.
 - **Context:** Probing the Transposition Table and butterfly history tables accounts for a notable fraction of L3 cache misses in deep searches.
 - **Direction:** Issue hardware prefetch instructions (`_mm_prefetch` via C# `System.Runtime.Intrinsics.X86.Sse.Prefetch0`) for target TT cluster addresses during move generation and candidate move unpacking.
+
