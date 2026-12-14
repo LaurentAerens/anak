@@ -1722,6 +1722,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.14_20261213_200722.pgn",
       "notes": "Cuckoo Hashing Upcoming Repetition Detection (+1.65 logistic Elo / +2.96 fastchess nElo, 70.49% LOS)"
+    },
+    "v1.3.16": {
+      "version": "v1.3.16",
+      "date": "2026-12-14",
+      "estimated_elo": 3550,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.15 (Known Elo: 3546)",
+      "score": "2024.5 / 4000",
+      "wins": 911,
+      "losses": 862,
+      "draws": 2227,
+      "perf_percent": 50.61,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.15_20261214_125929.pgn",
+      "notes": "Check-Evasion History Ordering in Quiescence Search (+4.26 logistic Elo / +7.82 fastchess nElo, 92.28% LOS)"
     }
   }
 }

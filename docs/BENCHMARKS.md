@@ -114,9 +114,7 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.3.13**](https://github.com/laerens/anak/releases/tag/v1.3.13) | 2026-12-13 | **3543** | &plusmn;6 | Anak v1.3.12 (Known Elo: 3542) | 2007.0 / 4000 (50.18%) | 874 / 860 / 2266 | 5+0.05 | [`anak_dev_vs_v1.3.12_20261213_122618.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.12_20261213_122618.pgn) |
 | [**v1.3.14**](https://github.com/laerens/anak/releases/tag/v1.3.14) | 2026-12-13 | **3544** | &plusmn;6 | Anak v1.3.13 (Known Elo: 3543) | 2005.0 / 4000 (50.12%) | 865 / 855 / 2280 | 5+0.05 | [`anak_dev_vs_v1.3.13_20261213_140917.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.13_20261213_140917.pgn) |
 | [**v1.3.15**](https://github.com/laerens/anak/releases/tag/v1.3.15) | 2026-12-13 | **3546** | &plusmn;6 | Anak v1.3.14 (Known Elo: 3544) | 2009.5 / 4000 (50.24%) | 854 / 835 / 2311 | 5+0.05 | [`anak_dev_vs_v1.3.14_20261213_200722.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.14_20261213_200722.pgn) |
-# Quick smoke test (50 games at 3+0.05)
-.\run_elo_bench.bat --quick
-
+| [**v1.3.16**](https://github.com/laerens/anak/releases/tag/v1.3.16) | 2026-12-14 | **3550** | &plusmn;6 | Anak v1.3.15 (Known Elo: 3546) | 2024.5 / 4000 (50.61%) | 911 / 862 / 2227 | 5+0.05 | [`anak_dev_vs_v1.3.15_20261214_125929.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.15_20261214_125929.pgn) |
 # Custom game count and baseline
 .\run_elo_bench.bat --baseline v0.0.1 --games 1000 --tc 3+0.05
 ```
