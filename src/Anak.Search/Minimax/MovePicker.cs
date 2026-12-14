@@ -87,6 +87,7 @@ public ref struct MovePicker
     private readonly ContinuationHistory? _continuationHistory;
     private readonly int _prev1Offset;
     private readonly int _prev2Offset;
+    private readonly int _prev4Offset;
     private readonly bool _inCheck;
 
     private MoveList _legalMoves;
@@ -152,6 +153,7 @@ public ref struct MovePicker
         _continuationHistory = continuationHistory;
         _prev1Offset = ContinuationHistory.GetBaseOffset(prev1Piece, prev1To);
         _prev2Offset = ContinuationHistory.GetBaseOffset(prev2Piece, prev2To);
+        _prev4Offset = -1;
         _inCheck = inCheck ?? board.IsInCheck();
 
         Unsafe.SkipInit(out _legalMoves);
@@ -193,7 +195,8 @@ public ref struct MovePicker
         ContinuationHistory? continuationHistory,
         int prev1Offset,
         int prev2Offset,
-        bool inCheck)
+        bool inCheck,
+        int prev4Offset = -1)
     {
         _board = ref board;
         _ttMove = ttMove;
@@ -205,6 +208,7 @@ public ref struct MovePicker
         _continuationHistory = continuationHistory;
         _prev1Offset = prev1Offset;
         _prev2Offset = prev2Offset;
+        _prev4Offset = prev4Offset;
         _inCheck = inCheck;
 
         Unsafe.SkipInit(out _legalMoves);
@@ -610,7 +614,7 @@ public ref struct MovePicker
     private int PickBestContinuationMove()
     {
         ContinuationHistory? contHist = _continuationHistory;
-        if (contHist == null || (_prev1Offset < 0 && _prev2Offset < 0))
+        if (contHist == null || (_prev1Offset < 0 && _prev2Offset < 0 && _prev4Offset < 0))
         {
             return -1;
         }
@@ -625,6 +629,7 @@ public ref struct MovePicker
             _quietCursor = 0;
             ref short s1 = ref contHist.Get1PlySliceOrZero(_prev1Offset);
             ref short s2 = ref contHist.Get2PlySliceOrZero(_prev2Offset);
+            ref short s4 = ref contHist.Get4PlySliceOrZero(_prev4Offset);
             int count = _legalMoves.Count;
             for (int i = 0; i < count; i++)
             {
@@ -634,7 +639,7 @@ public ref struct MovePicker
 
                 Piece moved = _board.GetPieceAt(m.From);
                 int idx = ((int)moved << 6) | (int)m.To;
-                int contScore = Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx);
+                int contScore = Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx) + (Unsafe.Add(ref s4, idx) >> 1);
                 if (contScore > 0)
                 {
                     int slot = _quietCount++;
@@ -681,7 +686,7 @@ public ref struct MovePicker
         Color side = _board.SideToMove;
         HistoryTable? history = _history;
         ulong enemyThreats = history != null ? GetEnemyThreats() : 0UL;
-        ContinuationHistory? contHist = (_prev1Offset >= 0 || _prev2Offset >= 0) ? _continuationHistory : null;
+        ContinuationHistory? contHist = (_prev1Offset >= 0 || _prev2Offset >= 0 || _prev4Offset >= 0) ? _continuationHistory : null;
         ref byte quietIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _quietIndices);
         ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
         int count = _legalMoves.Count;
@@ -690,6 +695,7 @@ public ref struct MovePicker
         {
             ref short s1 = ref contHist.Get1PlySliceOrZero(_prev1Offset);
             ref short s2 = ref contHist.Get2PlySliceOrZero(_prev2Offset);
+            ref short s4 = ref contHist.Get4PlySliceOrZero(_prev4Offset);
             for (int i = 0; i < count; i++)
             {
                 if (IsPicked(i)) continue;
@@ -699,7 +705,7 @@ public ref struct MovePicker
                 int score = history != null ? history.GetScore(side, m, enemyThreats) : 0;
                 Piece moved = _board.GetPieceAt(m.From);
                 int idx = ((int)moved << 6) | (int)m.To;
-                score += Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx);
+                score += Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx) + (Unsafe.Add(ref s4, idx) >> 1);
                 int slot = _quietCount++;
                 Unsafe.Add(ref scoresRef, i) = (score << 8) | (255 - slot);
                 Unsafe.Add(ref quietIdxRef, slot) = (byte)i;

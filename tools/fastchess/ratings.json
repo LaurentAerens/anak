@@ -1737,6 +1737,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.15_20261214_125929.pgn",
       "notes": "Check-Evasion History Ordering in Quiescence Search (+4.26 logistic Elo / +7.82 fastchess nElo, 92.28% LOS)"
+    },
+    "v1.3.17": {
+      "version": "v1.3.17",
+      "date": "2026-12-14",
+      "estimated_elo": 3552,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.16 (Known Elo: 3550)",
+      "score": "2011.0 / 4000",
+      "wins": 916,
+      "losses": 894,
+      "draws": 2190,
+      "perf_percent": 50.28,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.16_20261214_142959.pgn",
+      "notes": "4-Ply Continuation History (+1.91 logistic Elo / +3.45 fastchess nElo, 73.48% LOS)"
     }
   }
 }

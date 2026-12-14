@@ -17,6 +17,7 @@ public sealed class ContinuationHistory
 
     private readonly short[] _table1Ply = new short[TableSize];
     private readonly short[] _table2Ply = new short[TableSize];
+    private readonly short[] _table4Ply = new short[TableSize];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int GetBaseOffset(Piece prevPiece, Square prevTo)
@@ -34,6 +35,10 @@ public sealed class ContinuationHistory
         ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table2Ply), baseOffset >= 0 ? baseOffset : 0);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref short Get4PlySliceOrZero(int baseOffset) =>
+        ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table4Ply), baseOffset >= 0 ? baseOffset : 0);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Get1PlyAt(int baseOffset, Piece currPiece, Square currTo)
     {
         if (baseOffset < 0 || currPiece == Piece.None || currTo == Square.None) return 0;
@@ -45,6 +50,13 @@ public sealed class ContinuationHistory
     {
         if (baseOffset < 0 || currPiece == Piece.None || currTo == Square.None) return 0;
         return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table2Ply), baseOffset | ((int)currPiece << 6) | (int)currTo);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int Get4PlyAt(int baseOffset, Piece currPiece, Square currTo)
+    {
+        if (baseOffset < 0 || currPiece == Piece.None || currTo == Square.None) return 0;
+        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table4Ply), baseOffset | ((int)currPiece << 6) | (int)currTo);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -126,11 +138,26 @@ public sealed class ContinuationHistory
     }
 
     /// <summary>
-    /// Clears both 1-ply and 2-ply continuation tables.
+    /// Updates the 4-ply continuation history entry with gravity damping.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Update4Ply(Piece prevPiece, Square prevTo, Piece currPiece, Square currTo, int bonus)
+    {
+        if (prevPiece == Piece.None || prevTo == Square.None || currPiece == Piece.None || currTo == Square.None)
+            return;
+
+        int idx = GetIndex(prevPiece, prevTo, currPiece, currTo);
+        ref short val = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table4Ply), idx);
+        val = (short)(val + bonus - ((val * Math.Abs(bonus)) / MaxHistory));
+    }
+
+    /// <summary>
+    /// Clears all continuation history tables.
     /// </summary>
     public void Clear()
     {
         Array.Clear(_table1Ply);
         Array.Clear(_table2Ply);
+        Array.Clear(_table4Ply);
     }
 }
