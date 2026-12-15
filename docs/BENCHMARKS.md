@@ -118,8 +118,7 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.3.17**](https://github.com/laerens/anak/releases/tag/v1.3.17) | 2026-12-14 | **3552** | &plusmn;6 | Anak v1.3.16 (Known Elo: 3550) | 2011.0 / 4000 (50.28%) | 916 / 894 / 2190 | 5+0.05 | [`anak_dev_vs_v1.3.16_20261214_142959.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.16_20261214_142959.pgn) |
 | [**v1.3.18**](https://github.com/laerens/anak/releases/tag/v1.3.18) | 2026-12-14 | **3556** | &plusmn;6 | Anak v1.3.17 (Known Elo: 3552) | 2023.5 / 4000 (50.59%) | 928 / 881 / 2191 | 5+0.05 | [`anak_dev_vs_v1.3.17_20261214_194220.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.17_20261214_194220.pgn) |
 | [**v1.3.19**](https://github.com/laerens/anak/releases/tag/v1.3.19) | 2026-12-14 | **3560** | &plusmn;6 | Anak v1.3.18 (Known Elo: 3556) | 2022.5 / 4000 (50.56%) | 930 / 885 / 2185 | 5+0.05 | [`anak_dev_vs_v1.3.18_20261214_211300.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.18_20261214_211300.pgn) |
----
-
+| [**v1.3.20**](https://github.com/laerens/anak/releases/tag/v1.3.20) | 2026-12-15 | **3563** | &plusmn;6 | Anak v1.3.19 (Known Elo: 3560) | 2018.5 / 4000 (50.46%) | 918 / 881 / 2201 | 5+0.05 | [`anak_dev_vs_v1.3.19_20261214_235739.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.19_20261214_235739.pgn) |
 ## 📦 Archiving a New Baseline
 
 When releasing a new version or significant milestone, archive the build as a baseline:

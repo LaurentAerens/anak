@@ -33,7 +33,7 @@
     "SeeAndLegalityChecksum": 14496754088873316684,
     "BestMoveUci": "b4f4",
     "SearchScoreCp": 149,
-    "SearchNodes": 2219
+    "SearchNodes": 2222
   },
   {
     "Fen": "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
@@ -43,9 +43,9 @@
     "ExpertId": 0,
     "StaticEval": 32,
     "SeeAndLegalityChecksum": 3620022792754345828,
-    "BestMoveUci": "d2d4",
-    "SearchScoreCp": -506,
-    "SearchNodes": 4048
+    "BestMoveUci": "c4c5",
+    "SearchScoreCp": -518,
+    "SearchNodes": 3174
   },
   {
     "Fen": "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
@@ -140,8 +140,8 @@
     "StaticEval": 65,
     "SeeAndLegalityChecksum": 14285718455838144056,
     "BestMoveUci": "h2h4",
-    "SearchScoreCp": 76,
-    "SearchNodes": 5549
+    "SearchScoreCp": 75,
+    "SearchNodes": 5599
   },
   {
     "Fen": "r1bq1rk1/pp2nppp/2n1p3/2ppP3/3P2Q1/P1P2N2/2P2PPP/R1B1KB1R w KQ - 5 9",
@@ -320,8 +320,8 @@
     "StaticEval": 96,
     "SeeAndLegalityChecksum": 8619329046396631402,
     "BestMoveUci": "a1b1",
-    "SearchScoreCp": 79,
-    "SearchNodes": 9517
+    "SearchScoreCp": 80,
+    "SearchNodes": 9542
   },
   {
     "Fen": "1rbq1rk1/pp1nbppp/2pp1n2/4p3/2PP4/2N2NP1/PPQ1PPBP/R1B2RK1 w - - 6 9",
@@ -357,7 +357,7 @@
     "SeeAndLegalityChecksum": 6644729759160722602,
     "BestMoveUci": "c1g5",
     "SearchScoreCp": 62,
-    "SearchNodes": 2787
+    "SearchNodes": 2767
   },
   {
     "Fen": "rn1qkb1r/pp1n1ppp/2p5/4p2b/P1NP4/2N2P2/1P2P1PP/R1BQKB1R w KQkq e6 0 9",
@@ -369,7 +369,7 @@
     "SeeAndLegalityChecksum": 1994001554140611371,
     "BestMoveUci": "g2g3",
     "SearchScoreCp": 98,
-    "SearchNodes": 4184
+    "SearchNodes": 4200
   },
   {
     "Fen": "rnb1k2r/pp1p2pp/4p3/q1p2p2/2PPn3/2PQ1NP1/P2BPP1P/R3KB1R w KQkq f6 0 9",
@@ -501,7 +501,7 @@
     "SeeAndLegalityChecksum": 13305525244649152154,
     "BestMoveUci": "h7h6",
     "SearchScoreCp": 606,
-    "SearchNodes": 4148
+    "SearchNodes": 4154
   },
   {
     "Fen": "r1bq1rk1/ppp2ppp/2n2n2/3p4/3P4/2PB1N2/PP3PPP/R1BQR1K1 w - - 0 1",
@@ -585,7 +585,7 @@
     "SeeAndLegalityChecksum": 1141680836973530412,
     "BestMoveUci": "f2f3",
     "SearchScoreCp": 763,
-    "SearchNodes": 3166
+    "SearchNodes": 3226
   },
   {
     "Fen": "8/5pk1/6p1/8/3R4/6P1/5PK1/2r5 w - - 0 1",
@@ -596,8 +596,8 @@
     "StaticEval": 5,
     "SeeAndLegalityChecksum": 4860228355863814159,
     "BestMoveUci": "d4a4",
-    "SearchScoreCp": -1,
-    "SearchNodes": 3198
+    "SearchScoreCp": 0,
+    "SearchNodes": 2827
   },
   {
     "Fen": "8/2k5/8/2n5/4B3/8/2K5/8 b - - 0 1",
@@ -609,7 +609,7 @@
     "SeeAndLegalityChecksum": 13154045126669143196,
     "BestMoveUci": "c7d6",
     "SearchScoreCp": 2,
-    "SearchNodes": 1631
+    "SearchNodes": 1633
   },
   {
     "Fen": "4k3/P7/8/8/8/8/7p/4K3 w - - 0 1",
@@ -620,8 +620,8 @@
     "StaticEval": 108,
     "SeeAndLegalityChecksum": 7101477822152929934,
     "BestMoveUci": "a7a8q",
-    "SearchScoreCp": 681,
-    "SearchNodes": 15225
+    "SearchScoreCp": 661,
+    "SearchNodes": 12116
   },
   {
     "Fen": "r3k2r/P6P/8/8/8/8/p6p/R3K2R b KQkq - 0 1",
@@ -655,9 +655,9 @@
     "ExpertId": 1,
     "StaticEval": 447,
     "SeeAndLegalityChecksum": 7811961565779215627,
-    "BestMoveUci": "d4c5",
-    "SearchScoreCp": 543,
-    "SearchNodes": 7039
+    "BestMoveUci": "g1h1",
+    "SearchScoreCp": 497,
+    "SearchNodes": 4002
   },
   {
     "Fen": "r4rk1/1bq1bppp/p1n1pn2/1p1p4/3P1B2/1B2PN2/PPQN1PPP/R4RK1 w - - 2 12",

@@ -2131,6 +2131,14 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         if (reSearchDepth > searchDepth)
                         {
                             score = -AlphaBeta<NonPvNode>(ref board, reSearchDepth, -alpha - 1, -alpha, ply + 1, cutNode: !cutNode, cancellationToken, givesCheckState);
+
+                            // Post-LMR false fail-high: penalize continuation history when reduced fail-high fails low on re-search
+                            if (!_engine._stopped && score <= alpha && !move.IsCapture && !move.IsPromotion)
+                            {
+                                int lmrMalus = HistoryTable.CalculateMalus(nextDepth) >> 1;
+                                _continuationHistory.Update1Ply(prev1Piece, prev1To, movedPiece, move.To, -lmrMalus);
+                                _continuationHistory.Update2Ply(prev2Piece, prev2To, movedPiece, move.To, -lmrMalus);
+                            }
                         }
                     }
 

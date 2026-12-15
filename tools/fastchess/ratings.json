@@ -1782,6 +1782,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.18_20261214_211300.pgn",
       "notes": "Extended LMR-Depth Futility Pruning depth 4..8 (+3.91 logistic Elo / +7.22 fastchess nElo, 90.57% LOS)"
+    },
+    "v1.3.20": {
+      "version": "v1.3.20",
+      "date": "2026-12-15",
+      "estimated_elo": 3563,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.19 (Known Elo: 3560)",
+      "score": "2018.5 / 4000",
+      "wins": 918,
+      "losses": 881,
+      "draws": 2201,
+      "perf_percent": 50.46,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.19_20261214_235739.pgn",
+      "notes": "Post-LMR False Fail-High Continuation History Malus (+3.21 logistic Elo / +5.62 fastchess nElo, 84.66% LOS)"
     }
   }
 }
