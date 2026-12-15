@@ -981,6 +981,27 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     {
                         double bestMoveFraction = (double)_rootMoveNodes[((int)bestMove.From << 6) | (int)bestMove.To] / _totalRootNodesThisSearch;
                         double nodeScale = Math.Clamp((1.5 - bestMoveFraction) * 1.35, 0.55, 1.65);
+
+                        double entropy = 0.0;
+                        int activeMoves = 0;
+                        for (int i = 0; i < _rootCandidates.Count; i++)
+                        {
+                            Move rm = _rootCandidates[i].Move;
+                            ulong n = _rootMoveNodes[((int)rm.From << 6) | (int)rm.To];
+                            if (n > 0)
+                            {
+                                double p = (double)n / _totalRootNodesThisSearch;
+                                entropy -= p * Math.Log(p);
+                                activeMoves++;
+                            }
+                        }
+                        if (activeMoves > 1)
+                        {
+                            double normEntropy = entropy / Math.Log(activeMoves);
+                            double entropyScale = Math.Clamp(0.85 + normEntropy * 0.45, 0.85, 1.30);
+                            nodeScale = Math.Clamp(nodeScale * entropyScale, 0.50, 1.80);
+                        }
+
                         targetTime = Math.Min(Math.Max(1, _engine._timeManager.HardLimitMs - 1), (long)(targetTime * nodeScale));
                     }
                     // Minimum-depth guard: avoid aborting at depth <= 4 while >= 30% of hard time remains
@@ -1336,6 +1357,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             return val;
         }
 
+        /// <summary>
         /// <summary>
         /// Root search with PVS move ordering and TT update.
         /// </summary>

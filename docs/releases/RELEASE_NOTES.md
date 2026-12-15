@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.22` (Estimated Rating: **3566 ± 6 Elo (1T)** — `+1.74` Elo / `+4.38` nElo Phase-Aware Time Allocation Curve)  
+> **Current Active Version:** `v1.3.23` (Estimated Rating: **3569 ± 6 Elo (1T)** — `+2.87` Elo / `+7.49` nElo Root Node-Distribution Shannon Entropy Time Management)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.23` (2026-12-15) — Root Node-Distribution Shannon Entropy Time Management (+2.87 Elo / +7.49 nElo)
+- **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.23.md`](RELEASE_v1.3.23.md))
+- **Estimated Elo:** **3569 &plusmn; 6** (**`+2.87 ± 4.12` logistic Elo** / **`+7.49 ± 10.77` fastchess nElo** vs `v1.3.22` in 4,000 games at `5+0.05`, **`91.35%` LOS**)
+- **Validation (`v1.3.23` vs `v1.3.22`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2016.5 / 4000` (`50.41%`, `862W / 829L / 2309D`, `Ptnml(0-2): [14, 220, 1500, 251, 15]`, `LLR: +0.43`). Tier 1 (`3+0.03`, 250g): `131.5 / 250` (`52.60%`, `+18.08 ± 20.76` Elo, `95.66%` LOS).
+- **Highlights:**
+  - **Root Shannon Entropy TM (`AlphaBetaEngine.cs`):** Computes normalized Shannon entropy of `_rootMoveNodes` across root candidates at `depth >= 6` and scales `nodeScale` by `Clamp(0.85 + normEntropy * 0.45, 0.85, 1.30)`.
 
 ### `v1.3.22` (2026-12-15) — Phase-Aware Time Allocation Curve (+1.74 Elo / +4.38 nElo)
 - **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.22.md`](RELEASE_v1.3.22.md))

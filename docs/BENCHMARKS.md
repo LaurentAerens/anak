@@ -121,8 +121,4 @@ This document tracks the estimated Elo rating progression of Anak releases and p
 | [**v1.3.20**](https://github.com/laerens/anak/releases/tag/v1.3.20) | 2026-12-15 | **3563** | &plusmn;6 | Anak v1.3.19 (Known Elo: 3560) | 2018.5 / 4000 (50.46%) | 918 / 881 / 2201 | 5+0.05 | [`anak_dev_vs_v1.3.19_20261214_235739.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.19_20261214_235739.pgn) |
 | [**v1.3.21**](https://github.com/laerens/anak/releases/tag/v1.3.21) | 2026-12-15 | **3564** | &plusmn;6 | Anak v1.3.20 (Known Elo: 3563) | 2003.5 / 4000 (50.09%) | 899 / 892 / 2209 | 5+0.05 | [`anak_dev_vs_v1.3.20_20261215_025931.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.20_20261215_025931.pgn) |
 | [**v1.3.22**](https://github.com/laerens/anak/releases/tag/v1.3.22) | 2026-12-15 | **3566** | &plusmn;6 | Anak v1.3.21 (Known Elo: 3564) | 2010.0 / 4000 (50.25%) | 892 / 872 / 2236 | 5+0.05 | [`anak_dev_vs_v1.3.21_20261215_060103.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.21_20261215_060103.pgn) |
-When releasing a new version or significant milestone, archive the build as a baseline:
-```cmd
-# Build, store in tools/fastchess/baselines/<version>, and register in ratings.json & BENCHMARKS.md:
-python tools\fastchess\run_elo_bench.py --archive-baseline v0.0.2
-```
+| [**v1.3.23**](https://github.com/laerens/anak/releases/tag/v1.3.23) | 2026-12-15 | **3569** | &plusmn;6 | Anak v1.3.22 (Known Elo: 3566) | 2016.5 / 4000 (50.41%) | 862 / 829 / 2309 | 5+0.05 | [`anak_dev_vs_v1.3.22_20261215_204038.pgn`](tools/fastchess/results/anak_dev_vs_v1.3.22_20261215_204038.pgn) |
