@@ -148,13 +148,10 @@ public sealed class UciHandler : IDisposable
         SendLine($"option name ShockThreshold type spin default {_params.ShockThresholdCp} min 10 max 500");
         SendLine($"option name DeadStemMargin type spin default {_params.DeadStemPruneMarginCp} min 50 max 1000");
         SendLine($"option name HardAspirationMargin type spin default {_params.HardAspirationMarginCp} min 20 max 500");
-        SendLine($"option name ContenderPromotionMargin type spin default {_params.ContenderPromotionMarginCp} min 10 max 300");
-        SendLine($"option name WorkerPruneMargin type spin default {_params.WorkerPruneMarginCp} min 50 max 1000");
         SendLine($"option name AdaptiveShockBase type spin default {_params.AdaptiveShockBaseCp} min 10 max 200");
         SendLine($"option name AdaptiveShockSlope type spin default {_params.AdaptiveShockSlopeCp} min 0 max 50");
         SendLine($"option name RecaptureBonus type spin default {_params.RecaptureBonus} min 0 max 10000");
         SendLine($"option name EnPriseThreatPenalty type spin default {_params.EnPriseThreatPenalty} min 0 max 15000");
-        SendLine($"option name SpineAbandonThreshold type spin default {_params.SpineAbandonThresholdCp} min 50 max 1000");
         SendLine($"option name CrosspointRootBiasWeight type spin default {_params.CrosspointRootBiasWeight} min 0 max 100");
         SendLine($"option name CrosspointDeltaWeight type spin default {_params.CrosspointDeltaWeight} min 0 max 300");
         SendLine($"option name CrosspointSpineEvalWeight type spin default {_params.CrosspointSpineEvalWeight} min 0 max 200");
@@ -278,13 +275,10 @@ public sealed class UciHandler : IDisposable
             ["ShockThreshold"] = IntOpt(x => _params.ShockThresholdCp = x),
             ["DeadStemMargin"] = IntOpt(x => _params.DeadStemPruneMarginCp = x),
             ["HardAspirationMargin"] = IntOpt(x => _params.HardAspirationMarginCp = x),
-            ["ContenderPromotionMargin"] = IntOpt(x => _params.ContenderPromotionMarginCp = x),
-            ["WorkerPruneMargin"] = IntOpt(x => _params.WorkerPruneMarginCp = x),
             ["AdaptiveShockBase"] = IntOpt(x => _params.AdaptiveShockBaseCp = x),
             ["AdaptiveShockSlope"] = IntOpt(x => _params.AdaptiveShockSlopeCp = x),
             ["RecaptureBonus"] = IntOpt(x => _params.RecaptureBonus = x),
             ["EnPriseThreatPenalty"] = IntOpt(x => _params.EnPriseThreatPenalty = x),
-            ["SpineAbandonThreshold"] = IntOpt(x => _params.SpineAbandonThresholdCp = x),
             ["CrosspointRootBiasWeight"] = IntOpt(x => _params.CrosspointRootBiasWeight = x),
             ["CrosspointDeltaWeight"] = ClampedIntOpt(x => _params.CrosspointDeltaWeight = x, 0, 300),
             ["CrosspointSpineEvalWeight"] = ClampedIntOpt(x => _params.CrosspointSpineEvalWeight = x, 0, 200),

@@ -432,6 +432,23 @@ public sealed class ZapSearchTests
         Assert.Contains("option name PickupTraceFile type string", output.ToString());
     }
 
+    [Fact]
+    public void Uci_NoOpSearchParametersAreNotAdvertised()
+    {
+        using var output = new StringWriter();
+        using var uci = new UciHandler(new StringReader(""), output);
+
+        uci.HandleCommand("setoption name ContenderPromotionMargin value 999");
+        uci.HandleCommand("setoption name WorkerPruneMargin value 999");
+        uci.HandleCommand("setoption name SpineAbandonThreshold value 999");
+        uci.HandleCommand("uci");
+
+        string protocol = output.ToString();
+        Assert.DoesNotContain("option name ContenderPromotionMargin", protocol);
+        Assert.DoesNotContain("option name WorkerPruneMargin", protocol);
+        Assert.DoesNotContain("option name SpineAbandonThreshold", protocol);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(4)]
