@@ -1,0 +1,665 @@
+plan_id: adhoc-zanak-architecture
+objective: Read-only architecture investigation of Zanak and its direct shared dependencies
+focus_area: zanak_architecture
+created_at: "2026-12-15T13:47:27+01:00"
+created_by: researcher
+status: completed
+tldr: |
+  - Zanak is a standalone UCI executable whose search entrypoint is UciHandler -> ZapSearch -> ZapProbe + ZapWorkerPool.
+  - Every root-spine and accepted agent-subspine position is represented as a queueable crosspoint; shock/material/responsibility signals rank pickup and do not define eligibility.
+  - ZapPolicy remains a single-move, direct bitboard/rules ladder. Agent workers, not the spine policy, enumerate filtered one-ply siblings and trace bounded continuations that are integrated through ZapSpineTree.
+  - Existing and proposal paths are separated below. The highest-risk gaps are the 64-root bitmask limit, linked-root completion accounting, stale/dead configuration and score APIs, and incomplete NNUE ownership at the MultiTierNnueEvaluator boundary.
+  - No source or runtime files were executed or modified for this report.
+research_metadata:
+  methodology: AGENTS and Zanak-specific documentation review; source discovery; symbol and dependency tracing; detailed examination of search, scheduling, policy, NNUE, UCI, time, and tests
+  scope: src/Zanak plus directly referenced Anak.Core, Anak.Data, and Anak.Search contracts/types; Zanak-specific docs, tools, and tests
+  confidence: high
+  coverage: 94
+  decision_blockers: 2
+  research_blockers: 0
+files_analyzed:
+  - file: AGENTS.md
+    path: AGENTS.md
+    purpose: repository constraints and required validation protocol
+    key_elements:
+      - element: read-only Git constraints and test/benchmark gates
+        type: pattern
+        location: AGENTS.md:1-87
+        description: forbids state-modifying Git operations and defines testing plus Elo validation gates
+        language: markdown
+    lines: 87
+  - file: Zanak README
+    path: src/Zanak/README.md
+    purpose: primary Zanak architecture intent and component contract
+    key_elements:
+      - element: ZAP philosophy and phases
+        type: pattern
+        location: src/Zanak/README.md:7-79
+        description: linear greedy spines, prioritized crosspoints, refutation/promotion agents, and anytime root choice
+        language: markdown
+      - element: direct policy contract
+        type: pattern
+        location: src/Zanak/README.md:98-148
+        description: one direct bitboard/rules move per spine step; scheduling signals are not eligibility filters
+        language: markdown
+      - element: Zanak-owned evaluator diagnostics
+        type: pattern
+        location: src/Zanak/README.md:158-180
+        description: active NNUE requirement, worker accumulator isolation, and tracing behavior
+        language: markdown
+    lines: 210
+  - file: Zanak project
+    path: src/Zanak/Zanak.csproj
+    purpose: executable and direct project/reference boundary
+    key_elements:
+      - element: ProjectReference
+        type: pattern
+        location: src/Zanak/Zanak.csproj:27-31
+        description: references Anak.Core, Anak.Search, and Anak.Data while containing the executable and all Zanak algorithms locally
+        language: xml
+      - element: NNUE assets
+        type: pattern
+        location: src/Zanak/Zanak.csproj:33-35
+        description: copies repository NNUE assets to Zanak output
+        language: xml
+    lines: 37
+  - file: ZapSearch
+    path: src/Zanak/Search/ZapSearch.cs
+    purpose: search orchestration, root seeding, deepening, draining, and final selection
+    key_elements:
+      - element: SearchCore
+        type: function
+        location: src/Zanak/Search/ZapSearch.cs:316
+        description: root generation, filtering, linear seeding, queue extraction, worker execution, deepening, and final root choice
+        language: csharp
+      - element: Phase 1 seeding
+        type: pattern
+        location: src/Zanak/Search/ZapSearch.cs:438-646
+        description: traces a root spine for every surviving root and gives every surviving trajectory position crosspoint eligibility
+        language: csharp
+      - element: TryExtendPrincipalLeaf
+        type: function
+        location: src/Zanak/Search/ZapSearch.cs:1068
+        description: extends a verified tree leaf instead of retracing all parent edges
+        language: csharp
+    lines: 1224
+  - file: ZapProbe
+    path: src/Zanak/Search/ZapProbe.cs
+    purpose: single-move linear spine tracing
+    key_elements:
+      - element: Trace
+        type: function
+        location: src/Zanak/Search/ZapProbe.cs:27
+        description: repeatedly asks ZapPolicy for one move, evaluates incrementally, records trajectory steps, and performs bounded tactical quiescence
+        language: csharp
+      - element: TT move override
+        type: pattern
+        location: src/Zanak/Search/ZapProbe.cs:92-105
+        description: a flags-greater-than-or-equal-to-2 TT move replaces the policy-selected move without checking TT depth or age
+        language: csharp
+    lines: 272
+  - file: ZapPolicy
+    path: src/Zanak/Search/ZapPolicy.cs
+    purpose: direct greedy spine move-selection policy
+    key_elements:
+      - element: TryGetQuickMoveInPlace
+        type: function
+        location: src/Zanak/Search/ZapPolicy.cs:94
+        description: 32-step ladder selecting exactly one move through checks, threats, captures, evasions, phase rules, and fallback
+        language: csharp
+      - element: TryGetFallbackMove
+        type: function
+        location: src/Zanak/Search/ZapPolicy.cs:1872
+        description: only full legal-move fallback; heuristically sorts candidates and returns one move
+        language: csharp
+      - element: CheckOpponentThreats
+        type: function
+        location: src/Zanak/Search/ZapPolicy.cs:2202
+        description: local one-ply/reply safety helper used by fallback and policy safeguards
+        language: csharp
+    lines: 2821
+  - file: ZapCrosspoint
+    path: src/Zanak/Search/ZapCrosspoint.cs
+    purpose: crosspoint state and tactical scheduling features
+    key_elements:
+      - element: ZapCrosspoint
+        type: class
+        location: src/Zanak/Search/ZapCrosspoint.cs:43
+        description: stores board/tree location, linked roots, role, generation, horizon, original move, and pickup state
+        language: csharp
+      - element: FinalizeTacticalPriority
+        type: function
+        location: src/Zanak/Search/ZapCrosspoint.cs:441
+        description: converts local material/tactical features into a scheduling priority only
+        language: csharp
+      - element: GetMaterialSignal
+        type: function
+        location: src/Zanak/Search/ZapCrosspoint.cs:583
+        description: detects missed capture or hanging material as a heuristic pickup hint, not proof
+        language: csharp
+    lines: 628
+  - file: ZapWorkQueue
+    path: src/Zanak/Search/ZapWorkQueue.cs
+    purpose: deduplication, all-position eligibility, ranking, leases, reopens, and back credit
+    key_elements:
+      - element: EnqueueTrajectory
+        type: function
+        location: src/Zanak/Search/ZapWorkQueue.cs:56
+        description: enqueues every trajectory position selected by role; low responsibility or tactical score never excludes it
+        language: csharp
+      - element: ComputeResponsibility
+        type: function
+        location: src/Zanak/Search/ZapWorkQueue.cs:232
+        description: attributes evaluation swings to allowing and unpaid-response decisions for pickup ranking
+        language: csharp
+      - element: FindBestFromHeaps
+        type: function
+        location: src/Zanak/Search/ZapWorkQueue.cs:634
+        description: compares up to 64 roots and two role heaps using static priority, live root score, principal-line status, and diversity
+        language: csharp
+    lines: 821
+  - file: ZapWorkerPool
+    path: src/Zanak/Search/ZapWorkerPool.cs
+    purpose: persistent workers and agent sibling/refutation processing
+    key_elements:
+      - element: ProcessBatch
+        type: function
+        location: src/Zanak/Search/ZapWorkerPool.cs:278
+        description: traces the original continuation, root-filtered sibling continuations, compares refutation with lower-is-better or promotion with higher-is-better, and splices children into the tree
+        language: csharp
+      - element: TraceContinuation
+        type: function
+        location: src/Zanak/Search/ZapWorkerPool.cs:510
+        description: one sibling junction move followed by a bounded greedy probe and complete replay trajectory
+        language: csharp
+      - element: CreditEarlierDecisions
+        type: function
+        location: src/Zanak/Search/ZapWorkerPool.cs:557
+        description: reranks earlier opposite-side decisions after a changed descendant score without directly changing scores
+        language: csharp
+    lines: 626
+  - file: ZapSpineTree
+    path: src/Zanak/Search/ZapSpineTree.cs
+    purpose: accepted agent-continuation storage and incremental value backup
+    key_elements:
+      - element: Expand
+        type: function
+        location: src/Zanak/Search/ZapSpineTree.cs:100
+        description: adds resumed sibling edges, keeps earlier descendants, and backs current accepted values to roots
+        language: csharp
+      - element: Recompute
+        type: function
+        location: src/Zanak/Search/ZapSpineTree.cs:362
+        description: chooses the max edge on engine turns and min edge on opponent turns inside the agent-expanded tree
+        language: csharp
+    lines: 412
+  - file: ZapSharedState
+    path: src/Zanak/Search/ZapSharedState.cs
+    purpose: root scores, active status, counters, cancellation, and production bridge from tree to candidates
+    key_elements:
+      - element: SetTreeResult
+        type: function
+        location: src/Zanak/Search/ZapSharedState.cs:349
+        description: publishes an expanded spine tree value and principal line into a root candidate
+        language: csharp
+      - element: SortCandidatesAndPrune
+        type: function
+        location: src/Zanak/Search/ZapSharedState.cs:383
+        description: only kills a root when both spine and an available independent screen are poor
+        language: csharp
+      - element: legacy explicit agent bound APIs
+        type: class
+        location: src/Zanak/Search/ZapSharedState.cs:473-678
+        description: exposes ApplyAgentRefutation, leader/promotion methods, and SpliceTrajectoryTail alongside the current tree publication path
+        language: csharp
+    lines: 699
+  - file: ZanakNnueEvaluator
+    path: src/Zanak/Search/ZanakNnueEvaluator.cs
+    purpose: Zanak-specific accumulator stack and evaluator facade
+    key_elements:
+      - element: ZanakNnueEvaluator
+        type: class
+        location: src/Zanak/Search/ZanakNnueEvaluator.cs:13
+        description: owns aligned worker/master accumulator storage, Finny table, rollback, and evaluation math
+        language: csharp
+      - element: MultiTierNnueEvaluator delegation
+        type: pattern
+        location: src/Zanak/Search/ZanakNnueEvaluator.cs:29-76
+        description: delegates weight loading, model activation, directory state, topology classification, and fallback evaluation to Anak.Data
+        language: csharp
+    lines: 170
+  - file: ZapSearchEngine
+    path: src/Zanak/Search/ZapSearchEngine.cs
+    purpose: compatibility adapter to Anak.Search.ISearchEngine
+    key_elements:
+      - element: Threads setter
+        type: function
+        location: src/Zanak/Search/ZapSearchEngine.cs:23-28
+        description: mutates ZapParams only and does not rebuild the already-created ZapWorkerPool
+        language: csharp
+      - element: Search
+        type: function
+        location: src/Zanak/Search/ZapSearchEngine.cs:45
+        description: maps SearchLimits and SearchStatistics between Anak.Search and ZapSearch
+        language: csharp
+    lines: 117
+  - file: TimeManager
+    path: src/Zanak/Time/TimeManager.cs
+    purpose: time, depth, early-stop, and panic allocation
+    key_elements:
+      - element: AllocateBudget
+        type: function
+        location: src/Zanak/Time/TimeManager.cs:64
+        description: derives soft/hard clocks and depth horizons from UCI limits
+        language: csharp
+      - element: CheckStableDominance
+        type: function
+        location: src/Zanak/Time/TimeManager.cs:188
+        description: banks clock only after consecutive completed depths with the same sufficiently dominant leader
+        language: csharp
+    lines: 220
+  - file: UciHandler
+    path: src/Zanak/Uci/UciHandler.cs
+    purpose: UCI lifecycle, options, asynchronous search, and output
+    key_elements:
+      - element: HandleUci
+        type: function
+        location: src/Zanak/Uci/UciHandler.cs:137
+        description: advertises scheduling, tuning, NNUE, trace, Syzygy, and time options
+        language: csharp
+      - element: HandleGo
+        type: function
+        location: src/Zanak/Uci/UciHandler.cs:432
+        description: allocates a budget and starts ZapSearch on a background task
+        language: csharp
+      - element: displayed version
+        type: variable
+        location: src/Zanak/Uci/UciHandler.cs:139
+        description: reports Zanak 1.3.2 while Zanak.csproj declares 1.3.11
+        language: csharp
+    lines: 559
+  - file: Zanak Update Plan
+    path: docs/ZANAK_UPDATE_PLAN_1.4.md
+    purpose: documented proposal backlog and validation targets
+    key_elements:
+      - element: plan baseline
+        type: pattern
+        location: docs/ZANAK_UPDATE_PLAN_1.4.md:3-9
+        description: explicitly preserves linear greedy policy plus prioritized refutation/promotion agents
+        language: markdown
+      - element: historical proposed changes
+        type: pattern
+        location: docs/ZANAK_UPDATE_PLAN_1.4.md:14-69
+        description: several items are already present in current code, so the plan is partially stale rather than an exact current gap list
+        language: markdown
+    lines: 80
+  - file: Offline policy tool
+    path: tools/zanak_policy/README.md
+    purpose: offline teacher-label workflow for direct policy calibration
+    key_elements:
+      - element: isolation statement
+        type: pattern
+        location: tools/zanak_policy/README.md:1-4
+        description: teacher annotations are offline and do not add runtime shortlist or search to ZapPolicy
+        language: markdown
+    lines: 64
+  - file: Spine dump tool
+    path: tools/zanak_policy/ZanakSpineDump/Program.cs
+    purpose: observable raw policy/evaluation spine corpus generation
+    key_elements:
+      - element: direct policy loop
+        type: pattern
+        location: tools/zanak_policy/ZanakSpineDump/Program.cs:106-177
+        description: calls ZanakNnueEvaluator and ZapPolicy one move at a time and records features for calibration
+        language: csharp
+    lines: 222
+  - file: Zanak tests
+    path: tests/Anak.Tests/Zanak/*.cs
+    purpose: test coverage for scheduling, agents, tree semantics, NNUE, repetition, root filtering, and time
+    key_elements:
+      - element: agent and queue tests
+        type: pattern
+        location: tests/Anak.Tests/Zanak/ZapSearchTests.cs:1-1007; tests/Anak.Tests/Zanak/ZapWorkQueueTests.cs:1-746
+        description: verifies legal PVs, resumed batches, crosspoint eligibility, queue ordering, back credit, stale revisions, and transpositions
+        language: csharp
+      - element: NNUE parity tests
+        type: pattern
+        location: tests/Anak.Tests/Zanak/ZapIncrementalNnueTests.cs:1-378
+        description: verifies master/worker/full-refresh parity including special moves and concurrent worker evaluations
+        language: csharp
+      - element: rule correctness tests
+        type: pattern
+        location: tests/Anak.Tests/Zanak/ZapProbeTests.cs
+        description: exercises direct policy precedence, safety, mate, development, and legality
+        language: csharp
+    lines: 2246
+  - file: direct shared contracts
+    path: src/Anak.Core/Evaluation/*.cs; src/Anak.Search/ISearchEngine.cs; src/Anak.Search/SearchStatistics.cs; src/Anak.Data/Nnue/MultiTierNnueEvaluator.cs
+    purpose: identify the narrow types Zanak consumes from direct project references
+    key_elements:
+      - element: IEvaluator and IIncrementalEvaluator
+        type: interface
+        location: src/Anak.Core/Evaluation/IEvaluator.cs:3; src/Anak.Core/Evaluation/IIncrementalEvaluator.cs:7
+        description: evaluation and independent worker accumulator contracts
+        language: csharp
+      - element: ISearchEngine
+        type: interface
+        location: src/Anak.Search/ISearchEngine.cs:8
+        description: compatibility interface; Zanak supplies its own ZapSearch implementation
+        language: csharp
+      - element: MultiTierNnueEvaluator
+        type: class
+        location: src/Anak.Data/Nnue/MultiTierNnueEvaluator.cs:19
+        description: shared model loading and classification facade wrapped by ZanakNnueEvaluator
+        language: csharp
+    lines: 640
+patterns_found:
+  - category: architecture
+    pattern: isolated engine shell with shared chess primitives and adapters
+    description: Zanak owns its executable, search, scheduler, policy, tree, TT, time logic, and accumulator behavior; Anak.Core/Data/Search provide board/eval model contracts, trace/statistics types, and NNUE assets.
+    examples:
+      - file: src/Zanak/Zanak.csproj
+        location: "27-31"
+        snippet: ProjectReference to Anak.Core, Anak.Search, Anak.Data
+      - file: src/Zanak/Search/ZapSearchEngine.cs
+        location: "8-42"
+        snippet: ZapSearchEngine implements ISearchEngine by delegating to ZapSearch
+    prevalence: common
+  - category: architecture
+    pattern: linear spine plus localized agent expansions
+    description: the policy is called once per spine position, while worker agents enumerate one-ply alternatives at selected crosspoints and trace one continuation per alternative.
+    examples:
+      - file: src/Zanak/Search/ZapProbe.cs
+        location: "81-131"
+        snippet: one policy call, one move application, one incremental evaluation per probe ply
+      - file: src/Zanak/Search/ZapWorkerPool.cs
+        location: "327-408"
+        snippet: original plus root-filtered sibling continuations are compared by role
+    prevalence: common
+  - category: architecture
+    pattern: scheduling signals never alter crosspoint eligibility
+    description: all role-eligible positions from a trajectory are enqueued; shock, tactics, responsibility, proximity, gaps, cost estimates, and live spine score affect pickup order only.
+    examples:
+      - file: src/Zanak/Search/ZapWorkQueue.cs
+        location: "65-108"
+        snippet: each i position is offered and Enqueue called for role-eligible positions
+      - file: src/Zanak/Search/ZapCrosspoint.cs
+        location: "430-475"
+        snippet: tactical/material signals are computed as priority additions
+    prevalence: common
+  - category: architecture
+    pattern: role-asymmetric agent comparison
+    description: opponent-side refutation chooses the lower engine-perspective continuation; engine-side promotion chooses the higher continuation. Accepted changes back up through the agent-expanded spine tree.
+    examples:
+      - file: src/Zanak/Search/ZapWorkerPool.cs
+        location: "374-408"
+        snippet: "isOpponentTurn ? terminalScore < bestScore : terminalScore > bestScore"
+      - file: src/Zanak/Search/ZapSpineTree.cs
+        location: "362-384"
+        snippet: Recompute selects min or max by EngineToMove
+    prevalence: common
+  - category: testing
+    pattern: invariant-heavy and concurrency-aware unit tests
+    description: tests assert resumed batch completeness, legal PV replay, stale revision handling, NNUE master-worker parity, repetition behavior, and deterministic priority ordering.
+    examples:
+      - file: tests/Anak.Tests/Zanak/ZapSearchTests.cs
+        location: "260-355"
+        snippet: resumed sibling batches and preserved descendants
+      - file: tests/Anak.Tests/Zanak/ZapIncrementalNnueTests.cs
+        location: "354-378"
+        snippet: concurrent worker exact evaluations
+    prevalence: common
+  - category: naming
+    pattern: Zap prefix for Zanak runtime internals
+    description: all ZAP search concepts use ZapX names while ZanakNnueEvaluator identifies the owned evaluator facade and Zanak-specific process options.
+    examples:
+      - file: src/Zanak/Search
+        location: Zap*.cs
+        snippet: ZapPolicy, ZapProbe, ZapWorkQueue, ZapWorkerPool, ZapSpineTree
+    prevalence: common
+related_architecture:
+  components_relevant_to_domain:
+    - component: UCI shell
+      responsibility: parse position/go/options and present asynchronous telemetry
+      location: src/Zanak/Uci/UciHandler.cs; src/Zanak/Uci/UciOutput.cs
+      relationship_to_domain: sole production command protocol
+    - component: search orchestrator
+      responsibility: root filtering, initial spines, all-position extraction, agent launch, deepening, draining, final move
+      location: src/Zanak/Search/ZapSearch.cs
+      relationship_to_domain: central lifecycle owner
+    - component: direct spine policy
+      responsibility: return one deterministic local move from bitboard/rule checks
+      location: src/Zanak/Search/ZapPolicy.cs
+      relationship_to_domain: supplies greedy probe moves without shortlist evaluation or mini-minimax
+    - component: linear tracer
+      responsibility: record eval trajectory and continuation moves
+      location: src/Zanak/Search/ZapProbe.cs
+      relationship_to_domain: creates root and agent trajectories
+    - component: crosspoint scheduler
+      responsibility: deduplicate, rank, lease, revisit, and cap crosspoints
+      location: src/Zanak/Search/ZapWorkQueue.cs
+      relationship_to_domain: decides pickup rank, never base eligibility
+    - component: worker agents
+      responsibility: adversarial sibling refutation and engine-side promotion
+      location: src/Zanak/Search/ZapWorkerPool.cs
+      relationship_to_domain: challenges optimistic greedy continuations
+    - component: accepted spine tree
+      responsibility: store original and accepted sibling subspines and back values to roots
+      location: src/Zanak/Search/ZapSpineTree.cs
+      relationship_to_domain: authoritative accepted-path merge structure
+    - component: root shared state
+      responsibility: root score, PV, status, counters, and cancellation
+      location: src/Zanak/Search/ZapSharedState.cs
+      relationship_to_domain: publishes values consumed for scheduling and final move
+    - component: evaluator
+      responsibility: Zanak worker/master incremental NNUE accumulator and final evaluation
+      location: src/Zanak/Search/ZanakNnueEvaluator.cs
+      relationship_to_domain: owns search accumulator behavior but currently wraps Anak.Data model state/loading
+    - component: time system
+      responsibility: allocate clocks and iterative horizons
+      location: src/Zanak/Time
+      relationship_to_domain: controls seeding, deepening, panic, and exit
+  interfaces_used_by_domain:
+    - interface: IEvaluator / IIncrementalEvaluator
+      location: src/Anak.Core/Evaluation
+      usage_pattern: ZapSearch injects and synchronizes evaluators; ZapWorkerPool creates independent incremental instances
+    - interface: ITablebaseProber
+      location: src/Anak.Core
+      usage_pattern: root DTZ and in-probe WDL ground truth
+    - interface: ISearchEngine
+      location: src/Anak.Search/ISearchEngine.cs
+      usage_pattern: compatibility only; ZapSearch remains a distinct implementation
+  data_flow_involving_domain: UCI position -> legal roots -> ZapRootFilter -> one greedy ZapProbe trajectory per root -> every role-eligible trajectory position enters ZapWorkQueue -> agent pool compares original/sibling continuations -> accepted children expand ZapSpineTree -> root values/PVs publish into ZapSharedState -> scheduling consumes live scores and diagnostics -> best legal root move returns through UCI.
+  key_relationships_to_domain:
+    - from: ZapSearch
+      to: ZapRootFilter
+      relationship: calls
+    - from: ZapSearch
+      to: ZapProbe
+      relationship: calls
+    - from: ZapProbe
+      to: ZapPolicy
+      relationship: calls
+    - from: ZapProbe
+      to: ZanakNnueEvaluator
+      relationship: calls
+    - from: ZapSearch
+      to: ZapWorkQueue
+      relationship: composes
+    - from: ZapWorkerPool
+      to: ZapSpineTree
+      relationship: composes
+    - from: ZapSpineTree
+      to: ZapSharedState
+      relationship: calls
+    - from: ZanakNnueEvaluator
+      to: MultiTierNnueEvaluator
+      relationship: composes
+related_technology_stack:
+  languages_used_in_domain: [C#, XML, Markdown, JSONL]
+  frameworks_used_in_domain:
+    - name: .NET
+      usage_in_domain: executable, unsafe native memory, background threads, source-generated JSON diagnostics, AOT publishing
+  libraries_used_in_domain:
+    - name: Anak.Core
+      purpose_in_domain: board, move generation, SEE, evaluator/tablebase contracts, values
+    - name: Anak.Data
+      purpose_in_domain: NNUE weights/inference and Syzygy adapter
+    - name: Anak.Search
+      purpose_in_domain: ISearchEngine, SearchLimits/Statistics, SearchTraceWriter, compatibility TranspositionTable
+    - name: xUnit
+      purpose_in_domain: Zanak behavior, queue, NNUE, repetition, policy, and concurrency tests
+  external_apis_used_in_domain:
+    - name: UCI over standard input/output
+      integration_point: Program.cs -> UciHandler
+    - name: Syzygy tablebase files
+      integration_point: Anak.Data.Syzygy.SyzygyTablebase through ITablebaseProber
+related_conventions:
+  naming_patterns_in_domain: all ZAP runtime search types use Zap prefix; evaluator uses ZanakNnueEvaluator; public UCI and search entrypoints are explicit.
+  structure_of_domain: policy/probe/queue/worker/tree/evaluator are separate files under Search; time and protocol are separate top-level folders.
+  error_handling_in_domain: terminal draws/checkmates return numeric scores; invalid NNUE configuration blocks strength search; cooperative stop is used; diagnostics files are optional and disposed synchronously.
+  testing_in_domain: xUnit tests use focused FENs, fake evaluators, and direct internal access through InternalsVisibleTo; tests cover legal outputs rather than only helper internals.
+  documentation_in_domain: src/Zanak/README.md is comprehensive but contains at least one stale six-expert model statement; docs/ZANAK_UPDATE_PLAN_1.4.md is a historical plan and partly implemented.
+related_dependencies:
+  internal:
+    - component: Anak.Core
+      relationship_to_domain: board/moves/bitboards/SEE and evaluation/tablebase contracts
+      direction: outbound
+    - component: Anak.Data
+      relationship_to_domain: NNUE model objects and Syzygy implementation
+      direction: outbound
+    - component: Anak.Search
+      relationship_to_domain: protocol-neutral search contracts, stats, trace writer, and compatibility TT
+      direction: outbound
+    - component: Zanak policy calibration tools
+      relationship_to_domain: consume policy/evaluator offline without altering runtime policy
+      direction: inbound
+  external:
+    - name: .NET runtime
+      purpose_for_domain: unsafe intrinsics, threading, AOT, synchronization, JSON
+domain_security_considerations:
+  sensitive_areas:
+    - area: diagnostic output paths
+      location: src/Zanak/Search/ZapDiagnosticsWriter.cs; src/Zanak/Uci/UciHandler.cs:258-259
+      concern: UCI string options can overwrite a selected file and synchronously emit search traces
+    - area: unsafe native buffers
+      location: src/Zanak/Search/ZanakNnueEvaluator.cs:20-56
+      concern: aligned accumulator lifetime and disposal must remain worker-local and exact
+    - area: model and trace file I/O
+      location: src/Zanak/Search/ZapSearch.cs:135-160; src/Zanak/Search/ZapDiagnosticsWriter.cs:19-51
+      concern: path validation, corrupt model handling, and trace write failures are surfaced; no secrets are expected
+  authentication_patterns_in_domain: none; Zanak is a local UCI executable
+  authorization_patterns_in_domain: none
+  data_validation_in_domain: legal-move checks at UCI, root, policy, TT, worker junction, and PV replay tests; FEN parsing uses repository primitives
+testing_patterns:
+  framework: xUnit plus focused offline Python tooling tests
+  coverage_areas: [policy precedence, move legality, root filtering, queue rank, every-position extraction, reopens, agent refutation, promotion, tree backup, NNUE incremental parity, repetition, tablebases, UCI, traces, time allocation]
+  test_organization: tests/Anak.Tests/Zanak plus SearchTraceTests; Zanak is InternalsVisibleTo Anak.Tests
+  mock_patterns: [ZeroEvaluator, throwing expired-budget evaluator, custom C5 refutation evaluator, in-memory/mock tablebase, synchronized output writer]
+prioritized_improvement_opportunities:
+  - priority: 1
+    area: correctness and scheduling
+    existing_code: ZapCrosspoint turns a root index outside 0-63 into mask 1; ZapWorkQueue hard-codes MaxRoots=64 and only compares 64 root heaps. ZapSearch and ZapSharedState accept larger legal move arrays.
+    proposal: preserve and schedule the full legal root range without collapsing roots above 63 onto root zero; tests should include a legal position with more than 64 roots.
+    evidence: src/Zanak/Search/ZapCrosspoint.cs:157,297; src/Zanak/Search/ZapWorkQueue.cs:24,634-759; src/Zanak/Search/ZapSearch.cs:399-436
+  - priority: 2
+    area: correctness and agent state
+    existing_code: current production agent results publish through ZapSpineTree -> ZapSharedState.SetTreeResult. ApplyAgentRefutation/TryApplyLeaderRefutation/TryApplyContenderPromotion/SpliceTrajectoryTail and AgentCeiling/AgentFloor are largely parallel or test-only score paths.
+    proposal: define one authoritative agent-result state transition and make legacy bound/splice paths either production-used or isolated from current root scoring.
+    evidence: src/Zanak/Search/ZapWorkerPool.cs:421-458; src/Zanak/Search/ZapSpineTree.cs:100-164; src/Zanak/Search/ZapSharedState.cs:349-678
+  - priority: 3
+    area: observability and crosspoint accounting
+    existing_code: a deduplicated crosspoint may link many roots, but ProcessBatch increments completed-crosspoint verification only for cp.RootCandidateIndex, the lowest set bit.
+    proposal: publish completion to every linked live root or track linked-mask verification separately so dominant-leader verification and diagnostics reflect actual work.
+    evidence: src/Zanak/Search/ZapWorkerPool.cs:470-476; src/Zanak/Search/ZapWorkQueue.cs:68-95,304-405; src/Zanak/Search/ZapSearch.cs:795-833
+  - priority: 4
+    area: testing and production pruning
+    existing_code: SortCandidatesAndPrune requires both low spine and low independent screen, but production search never calls UpdateCandidateScreen and RootScreenDepth is unused; therefore screen-based dead-stem pruning is not present in the live search path.
+    proposal: make the documented independent-screen policy explicit in code and tests, or document root filtering as the only pre-spine pruning mechanism and retire screen fields/options.
+    evidence: src/Zanak/Search/ZapSharedState.cs:383-445; src/Zanak/Search/ZapParams.cs:160-170; repository symbol usage search found no production UpdateCandidateScreen call
+  - priority: 5
+    area: stale controls and configuration contract
+    existing_code: AgentSearchDepth, AgentNodeLimit, WorkerPruneMarginCp, ContenderPromotionMarginCp, MaxDiscrepancyCrosspoints, MaxTablebasePieces, CrosspointPickupMarginCp and other UCI-exposed parameters are not consumed by the runtime path.
+    proposal: remove, connect, or mark compatibility-only each no-op option so UCI configuration matches behavior.
+    evidence: src/Zanak/Search/ZapParams.cs; src/Zanak/Uci/UciHandler.cs:149-158,276-287; repository symbol usage search
+  - priority: 6
+    area: spine policy and performance
+    existing_code: TryGetQuickMove selects one move directly; it does not use shortlist evaluation or mini-minimax. Several safety/tiebreak helpers still generate full legal/capture lists, particularly check resolution, fallback, mate checks, and quiescence winning-capture selection.
+    proposal: retain the direct one-move policy while adding rule-level timing/trace coverage and profiling cheap bitboard preconditions around expensive local safety scans.
+    evidence: src/Zanak/Search/ZapPolicy.cs:94-222,227-340,1872-1959,2202-2378,2676-2779
+  - priority: 7
+    area: NNUE evaluation isolation
+    existing_code: ZanakNnueEvaluator owns accumulators and final accumulator inference, but model loading, active state, topology classification, directory state, and fallback behavior are delegated through the shared MultiTierNnueEvaluator facade.
+    proposal: define a Zanak-owned evaluator configuration/lifecycle boundary around shared read-only weights and inference primitives, so no future Anak evaluator policy change silently changes Zanak behavior.
+    evidence: src/Zanak/Search/ZanakNnueEvaluator.cs:29-76,158-160; src/Anak.Data/Nnue/MultiTierNnueEvaluator.cs:19-160
+  - priority: 8
+    area: agent/refutation validation
+    existing_code: agents currently refute optimistic spines by filtered sibling continuations and local role-aware comparison, not by policy shortlist or minimax. RootFilter is also applied to agent siblings, so filtered siblings are not tested by a worker.
+    proposal: add corpus tests measuring false sibling exclusion and unresolved optimistic-spine refutations while keeping the direct spine policy unchanged.
+    evidence: src/Zanak/Search/ZapWorkerPool.cs:302-361; src/Zanak/Search/ZapRootFilter.cs:40-195
+  - priority: 9
+    area: scheduling and performance
+    existing_code: EstimatedCost assumes the configured batch size until an actual ZapSiblingWork exists, queue entries remain append-only until Clear, and static/material feature calculation can perform capture generation and SEE for every spine position.
+    proposal: record measured or legal-sibling-based batch cost, add queue-capacity/rejection stress metrics, and profile crosspoint construction separately from probe throughput.
+    evidence: src/Zanak/Search/ZapWorkQueue.cs:511-520; src/Zanak/Search/ZapCrosspoint.cs:369-478,583-627
+  - priority: 10
+    area: observability and correctness
+    existing_code: Zanak.csproj reports 1.3.11, UciHandler hard-codes 1.3.2, and ZapBatchTrace.ExploredSiblings reports cumulative work.Next rather than the siblings in that batch.
+    proposal: derive the UCI version from assembly metadata and give pickup/batch trace fields explicit cumulative/per-batch names.
+    evidence: src/Zanak/Zanak.csproj:8-13; src/Zanak/Uci/UciHandler.cs:139; src/Zanak/Search/ZapWorkerPool.cs:476-482
+  - priority: 11
+    area: integration correctness and testing
+    existing_code: ZapSearchEngine.Threads changes only ZapParams; the worker pool was already created. UCI bypasses this issue by calling ZapSearch.SetWorkerThreads directly.
+    proposal: route ISearchEngine thread updates through the pool reconstruction path and add an adapter-level assertion.
+    evidence: src/Zanak/Search/ZapSearchEngine.cs:23-28,34-42; src/Zanak/Search/ZapSearch.cs:103-117; src/Zanak/Uci/UciHandler.cs:276
+  - priority: 12
+    area: TT semantics
+    existing_code: ZapProbe consumes an agent-verified TT move across searches and ignores TT depth and age at read time; ZapTT protects same-search deeper entries at write time and persists entries across searches.
+    proposal: define whether verified TT moves are persistent hints or search-current proofs and make read-time depth/age behavior match that contract.
+    evidence: src/Zanak/Search/ZapProbe.cs:92-98; src/Zanak/Search/ZapTranspositionTable.cs:89-96,126-167
+open_questions:
+  - question: Is the Zanak root scheduler required to support positions with more than 64 legal roots?
+    context: the rest of the search stores arbitrary candidate arrays but the queue and bit masks are explicitly limited to 64.
+    type: research
+    affects: [correctness, scheduling, test fixtures]
+  - question: Are agent-verified TT moves intended to persist as hints between UCI searches regardless of depth and age?
+    context: reads do not check age/depth, while replacement and protection logic treats age and depth specially.
+    type: decision_blocker
+    affects: [correctness, determinism, performance]
+  - question: Does NNUE ownership require Zanak to own loading/classification state, or only accumulator/final-inference behavior?
+    context: current ZanakNnueEvaluator exposes and delegates to MultiTierNnueEvaluator for loading, active weights, and routing.
+    type: decision_blocker
+    affects: [isolation, evaluation stability, direct dependencies]
+  - question: Was the independent root screen intentionally retired when every-position crosspoint scheduling was introduced?
+    context: HasScreen and RootScreenDepth remain but no production assignment exists.
+    type: research
+    affects: [root pruning, dead parameters, scheduling coverage]
+gaps:
+  - area: root identity range
+    description: LinkedSpinesMask and root heaps represent only 64 roots even though shared state accepts larger legal arrays.
+    impact: decision_blocker
+    affects: [correctness, scheduling]
+  - area: linked-root observability
+    description: completion accounting is recorded for one representative root rather than the full linked mask.
+    impact: research_blocker
+    affects: [early exit, diagnostics, fairness]
+  - area: score-path duplication
+    description: current tree publication coexists with explicit agent bounds and splice APIs that are not used by the live worker path.
+    impact: research_blocker
+    affects: [correctness, maintainability, NNUE/refutation semantics]
+  - area: no-op controls
+    description: several advertised UCI parameters do not affect production execution.
+    impact: research_blocker
+    affects: [observability, tuning validity, protocol contract]
+  - area: policy performance evidence
+    description: direct one-move behavior is preserved, but expensive move-list/safety helper costs are not separated in current diagnostics.
+    impact: nice_to_know
+    affects: [performance, NPS]
+  - area: evaluator ownership boundary
+    description: Zanak owns accumulators but exposes shared Anak.Data loader/routing/fallback state.
+    impact: research_blocker
+    affects: [NNUE isolation, determinism]
+  - area: documentation freshness
+    description: README contains a six-expert statement inconsistent with current single anak.nnue loading, the 1.4 plan is partially implemented, and UCI version metadata lags the project.
+    impact: nice_to_know
+    affects: [onboarding, release identity, tuning]
