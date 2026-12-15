@@ -12,6 +12,13 @@ namespace Anak.Tests.Zanak;
 public sealed class ZapSearchTests
 {
     [Fact]
+    public void QuietHistoryImprovementBonus_IsStrongerAndCapped()
+    {
+        Assert.Equal(4, ZapWorkerPool.GetQuietHistoryImprovementBonus(1));
+        Assert.Equal(1024, ZapWorkerPool.GetQuietHistoryImprovementBonus(32));
+    }
+
+    [Fact]
     public void ZapParams_DefaultSiblingBatchCoverageIsOne()
     {
         Assert.Equal(1, new ZapParams().MaxSiblingExploration);

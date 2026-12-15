@@ -388,7 +388,7 @@ public sealed class ZapWorkerPool : IDisposable
                 if (!sibling.IsCapture && !sibling.IsPromotion)
                 {
                     int side = (int)board.SideToMove;
-                    int bonus = Math.Min(512, remainingHorizon * remainingHorizon * 4);
+                    int bonus = GetQuietHistoryImprovementBonus(remainingHorizon);
                     UpdateQuietHistory(side, sibling, bonus);
                     for (int q = 0; q < triedQuietCount; q++)
                     {
@@ -495,6 +495,9 @@ public sealed class ZapWorkerPool : IDisposable
             _tree.SetRootSpine(r, candidate.Trajectory, candidate.Score);
         }
     }
+
+    internal static int GetQuietHistoryImprovementBonus(int remainingHorizon) =>
+        Math.Min(1024, remainingHorizon * remainingHorizon * 4);
 
     private void UpdateQuietHistory(int side, Move move, int delta)
     {
