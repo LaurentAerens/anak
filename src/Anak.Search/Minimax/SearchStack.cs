@@ -55,6 +55,11 @@ public struct SearchStack
     public byte LmrReduction;
 
     /// <summary>
+    /// Consecutive first-move ("heavy edge") chain length leading into this ply.
+    /// </summary>
+    public byte CriticalChain;
+
+    /// <summary>
     /// Resets all fields in the stack frame.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -68,6 +73,8 @@ public struct SearchStack
         MoveCount = 0;
         MovedPiece = Piece.None;
         InCheck = false;
+        LmrReduction = 0;
+        CriticalChain = 0;
     }
 
     /// <summary>

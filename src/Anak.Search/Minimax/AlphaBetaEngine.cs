@@ -1868,6 +1868,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _incEval?.PushNullMove(in board);
                 _stack[ply].CurrentMove = Move.Null;
                 _stack[ply].MovedPiece = Piece.None;
+                if (ply + 1 < MaxStackSize) _stack[ply + 1].CriticalChain = 0;
 
                 int nullScore = -AlphaBeta<NonPvNode>(ref board, nullDepth, -beta, -beta + 1, ply + 1, cutNode: !cutNode, cancellationToken, knownInCheck: 0);
                 _incEval?.RollbackTo(ply);
@@ -2051,6 +2052,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                 int extension = (move == ttMove) ? singularExtension : 0;
                 int nextDepth = depth - 1 + extension;
+                if (ply + 1 < MaxStackSize)
+                {
+                    _stack[ply + 1].CriticalChain = movesSearched == 0 ? (byte)Math.Min(255, _stack[ply].CriticalChain + 1) : (byte)0;
+                }
 
                 Piece movedPiece = board.GetPieceAt(move.From);
                 board.MakeMove(move, out BoardState state, movedPiece);
@@ -2095,6 +2100,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             }
 
                             if (picker.CurrentStage == MovePickerStage.CounterMove)
+                            {
+                                r--;
+                            }
+
+                            if (_stack[ply].CriticalChain >= 4)
                             {
                                 r--;
                             }

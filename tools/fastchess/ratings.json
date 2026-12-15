@@ -1797,6 +1797,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.19_20261214_235739.pgn",
       "notes": "Post-LMR False Fail-High Continuation History Malus (+3.21 logistic Elo / +5.62 fastchess nElo, 84.66% LOS)"
+    },
+    "v1.3.21": {
+      "version": "v1.3.21",
+      "date": "2026-12-15",
+      "estimated_elo": 3564,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.20 (Known Elo: 3563)",
+      "score": "2003.5 / 4000",
+      "wins": 899,
+      "losses": 892,
+      "draws": 2209,
+      "perf_percent": 50.09,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.20_20261215_025931.pgn",
+      "notes": "Heavy-Light Decomposition / Critical Chain Length LMR (+0.61 logistic Elo / +1.11 fastchess nElo / +4.23 normalized Elo, 57.99% LOS)"
     }
   }
 }

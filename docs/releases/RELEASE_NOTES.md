@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.20` (Estimated Rating: **3563 ± 6 Elo (1T)** — `+3.21` Elo / `+5.62` nElo Post-LMR False Fail-High Continuation History Malus)  
+> **Current Active Version:** `v1.3.21` (Estimated Rating: **3564 ± 6 Elo (1T)** — `+0.61` Elo / `+1.11` nElo Critical Chain Length LMR)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.21` (2026-12-15) — Heavy-Light Decomposition / Critical Chain Length LMR (+0.61 Elo / +1.11 nElo)
+- **Category:** Reductions & Search Selectivity Patch Release (Full Notes: [`RELEASE_v1.3.21.md`](RELEASE_v1.3.21.md))
+- **Estimated Elo:** **3564 &plusmn; 6** (**`+0.61 ± 5.91` logistic Elo** / **`+1.11 ± 10.77` fastchess nElo** / **`+4.23 ± 7.62` normalized Elo** vs `v1.3.20` in 4,000 games at `5+0.05`, **`57.99%` LOS**)
+- **Validation (`v1.3.21` vs `v1.3.20`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2003.5 / 4000` (`50.09%`, `899W / 892L / 2209D`, `Ptnml(0-2): [31, 471, 993, 470, 35]`, `LLR: +0.01`). Tier 1 (`3+0.03`, 250g): `125.0 / 250` (`50.00%`).
+- **Highlights:**
+  - **Critical Chain LMR (`SearchStack.cs`, `AlphaBetaEngine.cs`):** Tracks consecutive first-move `"heavy edges"` (`CriticalChain`) and reduces quiet LMR by `1` ply when `CriticalChain >= 4`.
 
 ### `v1.3.20` (2026-12-15) — Post-LMR False Fail-High Continuation History Malus (+3.21 Elo / +5.62 nElo)
 - **Category:** Reductions & History Heuristic Patch Release (Full Notes: [`RELEASE_v1.3.20.md`](RELEASE_v1.3.20.md))
