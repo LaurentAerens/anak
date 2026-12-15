@@ -488,7 +488,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         }
 
         // 3. Initialize time manager & node limit
-        _timeManager.Init(in limits, board.SideToMove);
+        _timeManager.Init(in limits, board.SideToMove, board.FullmoveNumber, BitOperations.PopCount(board.Occupied));
         _nodeLimit = limits.HasNodeLimit ? limits.Nodes : 0UL;
         _stopped = false;
 

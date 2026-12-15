@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.21` (Estimated Rating: **3564 ± 6 Elo (1T)** — `+0.61` Elo / `+1.11` nElo Critical Chain Length LMR)  
+> **Current Active Version:** `v1.3.22` (Estimated Rating: **3566 ± 6 Elo (1T)** — `+1.74` Elo / `+4.38` nElo Phase-Aware Time Allocation Curve)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.22` (2026-12-15) — Phase-Aware Time Allocation Curve (+1.74 Elo / +4.38 nElo)
+- **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.22.md`](RELEASE_v1.3.22.md))
+- **Estimated Elo:** **3566 &plusmn; 6** (**`+1.74 ± 4.27` logistic Elo** / **`+4.38 ± 10.77` fastchess nElo** / **`+7.59 ± 7.62` normalized Elo** vs `v1.3.21` in 4,000 games at `5+0.05`, **`78.73%` LOS**)
+- **Validation (`v1.3.22` vs `v1.3.21`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2010.0 / 4000` (`50.25%`, `892W / 872L / 2236D`, `Ptnml(0-2): [12, 254, 1451, 268, 15]`, `LLR: +0.22`). Tier 1 (`3+0.03`, 250g): `123.5 / 250` (`49.40%`).
+- **Highlights:**
+  - **Phase-Aware `movesToGo` (`TimeManager.cs`, `AlphaBetaEngine.cs`):** Uses `42` in opening (`fullmoveNumber <= 12 && pieceCount >= 26`), `28` in endgames (`pieceCount <= 12`), and `36` in middlegame.
 
 ### `v1.3.21` (2026-12-15) — Heavy-Light Decomposition / Critical Chain Length LMR (+0.61 Elo / +1.11 nElo)
 - **Category:** Reductions & Search Selectivity Patch Release (Full Notes: [`RELEASE_v1.3.21.md`](RELEASE_v1.3.21.md))

@@ -62,7 +62,7 @@ public sealed class TimeManager
     /// <summary>
     /// Initializes time allocation based on remaining clock, increment, and move limits.
     /// </summary>
-    public void Init(in SearchLimits limits, Color sideToMove)
+    public void Init(in SearchLimits limits, Color sideToMove, int fullmoveNumber = 1, int pieceCount = 32)
     {
         _stopwatch.Restart();
         CheckMask = 1023;
@@ -140,8 +140,24 @@ public sealed class TimeManager
             return;
         }
 
-        // Calculate expected moves remaining in the game (default TimeMovesToGo for balanced game pacing)
-        int movesToGo = limits.MovesToGo > 0 ? Math.Clamp(limits.MovesToGo, 2, 50) : TimeMovesToGo;
+        // Calculate expected moves remaining in the game (phase-aware when MovesToGo is not specified)
+        int movesToGo;
+        if (limits.MovesToGo > 0)
+        {
+            movesToGo = Math.Clamp(limits.MovesToGo, 2, 50);
+        }
+        else if (fullmoveNumber <= 12 && pieceCount >= 26)
+        {
+            movesToGo = TimeMovesToGo + 6;
+        }
+        else if (pieceCount <= 12)
+        {
+            movesToGo = Math.Max(22, TimeMovesToGo - 8);
+        }
+        else
+        {
+            movesToGo = TimeMovesToGo;
+        }
 
         // Dynamic target allocation: (time / moves) + (TimeIncFactor% * inc)
         long allocated = (remainingTime / movesToGo) + ((long)increment * TimeIncFactor / 100);

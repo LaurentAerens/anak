@@ -1812,6 +1812,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.20_20261215_025931.pgn",
       "notes": "Heavy-Light Decomposition / Critical Chain Length LMR (+0.61 logistic Elo / +1.11 fastchess nElo / +4.23 normalized Elo, 57.99% LOS)"
+    },
+    "v1.3.22": {
+      "version": "v1.3.22",
+      "date": "2026-12-15",
+      "estimated_elo": 3566,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.21 (Known Elo: 3564)",
+      "score": "2010.0 / 4000",
+      "wins": 892,
+      "losses": 872,
+      "draws": 2236,
+      "perf_percent": 50.25,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.21_20261215_060103.pgn",
+      "notes": "Phase-Aware Time Allocation Curve (+1.74 logistic Elo / +4.38 fastchess nElo / +7.59 normalized Elo, 78.73% LOS)"
     }
   }
 }
