@@ -1842,6 +1842,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.22_20261215_204038.pgn",
       "notes": "Root Node-Distribution Shannon Entropy Time Management (+2.87 logistic Elo / +7.49 fastchess nElo, 91.35% LOS)"
+    },
+    "v1.3.24": {
+      "version": "v1.3.24",
+      "date": "2026-12-15",
+      "estimated_elo": 3571,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.23 (Known Elo: 3569)",
+      "score": "2012.0 / 4000",
+      "wins": 880,
+      "losses": 856,
+      "draws": 2264,
+      "perf_percent": 50.3,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.23_20261215_221231.pgn",
+      "notes": "Winning-Position Checking-Move LMR Reduction (+2.08 logistic Elo / +4.78 fastchess nElo, 80.77% LOS)"
     }
   }
 }

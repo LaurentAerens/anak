@@ -2131,6 +2131,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 r--;
                             }
 
+                            if (eval >= 400 && GivesCheckCached(in board, move, ref givesCheckState))
+                            {
+                                r -= 2;
+                            }
+
                             int hist = _history.GetScore(movedPiece.Color(), move, picker.GetEnemyThreats());
                             int conthist1 = _continuationHistory.Get1PlyAt(contBase1, movedPiece, move.To);
                             int conthist2 = _continuationHistory.Get2PlyAt(contBase2, movedPiece, move.To);

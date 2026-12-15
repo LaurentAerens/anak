@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.23` (Estimated Rating: **3569 ± 6 Elo (1T)** — `+2.87` Elo / `+7.49` nElo Root Node-Distribution Shannon Entropy Time Management)  
+> **Current Active Version:** `v1.3.24` (Estimated Rating: **3571 ± 6 Elo (1T)** — `+2.08` Elo / `+4.78` nElo Winning-Position Checking-Move LMR Reduction)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.24` (2026-12-15) — Winning-Position Checking-Move LMR Reduction (+2.08 Elo / +4.78 nElo)
+- **Category:** Reductions & Conversion Patch Release (Full Notes: [`RELEASE_v1.3.24.md`](RELEASE_v1.3.24.md))
+- **Estimated Elo:** **3571 &plusmn; 6** (**`+2.08 ± 4.70` logistic Elo** / **`+4.78 ± 10.77` fastchess nElo** vs `v1.3.23` in 4,000 games at `5+0.05`, **`80.77%` LOS**)
+- **Validation (`v1.3.24` vs `v1.3.23`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2012.0 / 4000` (`50.30%`, `880W / 856L / 2264D`, `Ptnml(0-2): [20, 293, 1346, 325, 16]`, `LLR: +0.25`). Tier 1 (`3+0.03`, 250g): `135.5 / 250` (`54.20%`, `+29.25 ± 20.46` Elo, `99.76%` LOS).
+- **Highlights:**
+  - **Mate-Conversion Check LMR (`AlphaBetaEngine.cs`):** Reduces quiet LMR by `2` plies on checking moves when `eval >= 400` to accelerate forced mate discovery and endgame conversion.
 
 ### `v1.3.23` (2026-12-15) — Root Node-Distribution Shannon Entropy Time Management (+2.87 Elo / +7.49 nElo)
 - **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.23.md`](RELEASE_v1.3.23.md))
