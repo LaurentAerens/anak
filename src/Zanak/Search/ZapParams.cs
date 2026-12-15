@@ -78,7 +78,7 @@ public sealed class ZapParams
     /// <summary>
     /// Maximum number of new sibling spines per pickup. Unfinished siblings remain queued.
     /// </summary>
-    public int MaxSiblingExploration { get; set; } = 2;
+    public int MaxSiblingExploration { get; set; } = 1;
 
     public bool InterleaveRootSeeding { get; set; }
 

@@ -12,6 +12,12 @@ namespace Anak.Tests.Zanak;
 public sealed class ZapSearchTests
 {
     [Fact]
+    public void ZapParams_DefaultSiblingBatchCoverageIsOne()
+    {
+        Assert.Equal(1, new ZapParams().MaxSiblingExploration);
+    }
+
+    [Fact]
     public void Search_SingleLegalMove_ReturnsImmediately()
     {
         Board board = Fen.Parse("7K/7P/7q/5k2/8/8/8/8 w - - 0 1");
