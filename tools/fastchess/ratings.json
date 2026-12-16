@@ -1857,6 +1857,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.23_20261215_221231.pgn",
       "notes": "Winning-Position Checking-Move LMR Reduction (+2.08 logistic Elo / +4.78 fastchess nElo, 80.77% LOS)"
+    },
+    "v1.3.25": {
+      "version": "v1.3.25",
+      "date": "2026-12-16",
+      "estimated_elo": 3572,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.24 (Known Elo: 3571, 4T)",
+      "score": "1002.5 / 2000",
+      "wins": 444,
+      "losses": 439,
+      "draws": 1117,
+      "perf_percent": 50.12,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.24_20261216_012457.pgn",
+      "notes": "Lazy SMP Thread Diversity (+0.87 logistic Elo / +1.60 fastchess nElo @ 4T, 58.13% LOS)"
     }
   }
 }

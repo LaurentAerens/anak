@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.24` (Estimated Rating: **3571 ± 6 Elo (1T)** — `+2.08` Elo / `+4.78` nElo Winning-Position Checking-Move LMR Reduction)  
+> **Current Active Version:** `v1.3.25` (Estimated Rating: **3572 ± 6 Elo** — `+0.87` Elo / `+1.60` nElo @ 4T Lazy SMP Thread Diversity)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.25` (2026-12-16) — Lazy SMP Thread Diversity (+0.87 Elo / +1.60 nElo @ 4T)
+- **Category:** Multi-Threading / SMP Patch Release (Full Notes: [`RELEASE_v1.3.25.md`](RELEASE_v1.3.25.md))
+- **Estimated Elo:** **3572 &plusmn; 6** (**`+0.87 ± 8.29` logistic Elo** / **`+1.60 ± 15.23` fastchess nElo** vs `v1.3.24` in 2,000 games at `5+0.05` 4T, **`58.13%` LOS**)
+- **Validation (`v1.3.25` vs `v1.3.24`, 2,000 games at `5+0.05`, `64 MB` hash, 4T):** `1002.5 / 2000` (`50.12%`, `444W / 439L / 1117D`, `Ptnml(0-2): [11, 244, 491, 237, 17]`, `LLR: +0.02`). Tier 1 (`3+0.03`, 4T, 250g): `125.0 / 250` (`50.00%`).
+- **Highlights:**
+  - **Per-Thread RFP & LMR Diversity (`AlphaBetaEngine.cs`):** Helper threads (`Id > 0`) apply `±8` cp/depth RFP margin offsets and `±1` ply LMR offsets (when `r >= 2`) to explore distinct subtrees.
 
 ### `v1.3.24` (2026-12-15) — Winning-Position Checking-Move LMR Reduction (+2.08 Elo / +4.78 nElo)
 - **Category:** Reductions & Conversion Patch Release (Full Notes: [`RELEASE_v1.3.24.md`](RELEASE_v1.3.24.md))

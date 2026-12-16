@@ -794,10 +794,14 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         private ulong _lastPawnKey;
         private float _lastOpenness = -1.0f;
         private int _rootDepth;
+        private readonly int _rfpMarginOffset;
+        private readonly int _lmrOffset;
 
         public SearchWorker(int id, AlphaBetaEngine engine, IEvaluator evaluator, TranspositionTable tt)
         {
             Id = id;
+            _rfpMarginOffset = id == 0 ? 0 : ((id & 1) == 1 ? 8 : -8);
+            _lmrOffset = id == 0 ? 0 : (id % 3 == 1 ? 1 : (id % 3 == 2 ? -1 : 0));
             _engine = engine;
             if (id > 0 && evaluator is IIncrementalEvaluator inc)
             {
@@ -1845,7 +1849,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 Math.Abs(beta) < TTEntry.MateBound &&
                 SearchHeuristics.HasNonPawnMaterial(in board, board.SideToMove))
             {
-                int rfpMargin = _engine.RfpMargin * depth;
+                int rfpMargin = (_engine.RfpMargin + _rfpMarginOffset) * depth;
                 if (improving)
                 {
                     rfpMargin = (rfpMargin * _engine.RfpImprovingMultiplier) / 100;
@@ -2129,6 +2133,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             if (_stack[ply].CriticalChain >= 4)
                             {
                                 r--;
+                            }
+
+                            if (r >= 2)
+                            {
+                                r += _lmrOffset;
                             }
 
                             if (eval >= 400 && GivesCheckCached(in board, move, ref givesCheckState))
