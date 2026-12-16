@@ -1872,6 +1872,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.24_20261216_012457.pgn",
       "notes": "Lazy SMP Thread Diversity (+0.87 logistic Elo / +1.60 fastchess nElo @ 4T, 58.13% LOS)"
+    },
+    "v1.3.26": {
+      "version": "v1.3.26",
+      "date": "2026-12-16",
+      "estimated_elo": 3572,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.25 (Known Elo: 3572)",
+      "score": "2001.0 / 4000",
+      "wins": 918,
+      "losses": 916,
+      "draws": 2166,
+      "perf_percent": 50.02,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.25_20261216_200326.pgn",
+      "notes": "Fractional Fixed-Point LMR 1024-Scaled (+0.17 logistic Elo / +0.31 fastchess nElo, 52.24% LOS)"
     }
   }
 }

@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.25` (Estimated Rating: **3572 ± 6 Elo** — `+0.87` Elo / `+1.60` nElo @ 4T Lazy SMP Thread Diversity)  
+> **Current Active Version:** `v1.3.26` (Estimated Rating: **3572 ± 6 Elo (1T)** — `+0.17` Elo / `+0.31` nElo Fractional `1024`-Scaled LMR)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.26` (2026-12-16) — Fractional Fixed-Point LMR (`1024`-Scaled) (+0.17 Elo / +0.31 nElo)
+- **Category:** Reductions & Infrastructure Patch Release (Full Notes: [`RELEASE_v1.3.26.md`](RELEASE_v1.3.26.md))
+- **Estimated Elo:** **3572 &plusmn; 6** (**`+0.17 ± 6.07` logistic Elo** / **`+0.31 ± 10.77` fastchess nElo** vs `v1.3.25` in 4,000 games at `5+0.05`, **`52.24%` LOS**)
+- **Validation (`v1.3.26` vs `v1.3.25`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2001.0 / 4000` (`50.02%`, `918W / 916L / 2166D`, `Ptnml(0-2): [39, 481, 955, 489, 36]`, `LLR: -0.05`).
+- **Highlights:**
+  - **1024-Scaled Fractional LMR (`AlphaBetaEngine.cs`):** Stores `Math.Round(reduction * 1024.0)` in `_lmrTable`, accumulates topology/history (`statScore >> 3`) in fixed-point units, and rounds `(rScaled + 512) >> 10`.
 
 ### `v1.3.25` (2026-12-16) — Lazy SMP Thread Diversity (+0.87 Elo / +1.60 nElo @ 4T)
 - **Category:** Multi-Threading / SMP Patch Release (Full Notes: [`RELEASE_v1.3.25.md`](RELEASE_v1.3.25.md))

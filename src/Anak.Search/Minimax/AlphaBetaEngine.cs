@@ -316,6 +316,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetLmrReduction(int depth, int moveIndex)
     {
+        return GetLmrReductionScaled(depth, moveIndex) >> 10;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int GetLmrReductionScaled(int depth, int moveIndex)
+    {
         int d = Math.Clamp(depth, 0, MaxSearchDepth - 1);
         int m = Math.Clamp(moveIndex, 0, 127);
         return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_lmrTable), (d << 7) | m);
@@ -330,7 +336,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             for (int moves = 1; moves < 128; moves++)
             {
                 double reduction = baseVal + (Math.Log(depth) * Math.Log(moves) / divVal);
-                _lmrTable[(depth << 7) | moves] = (int)reduction;
+                _lmrTable[(depth << 7) | moves] = Math.Max(0, (int)Math.Round(reduction * 1024.0));
             }
         }
     }
@@ -2107,42 +2113,44 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     {
                         if (isQuiet && move != killer0 && move != killer1)
                         {
-                            r = _engine.GetLmrReduction(depth, movesSearched);
-                            r = SearchHeuristics.AdjustLmrForTopology(r, openness, isPv, isTactical: false, inCheck: false);
+                            int rScaled = _engine.GetLmrReductionScaled(depth, movesSearched);
+                            if (isPv) rScaled -= 1024;
+                            if (openness >= 0.55f) rScaled -= 1024;
+                            else if (openness < 0.40f) rScaled += 1024;
 
                             if (!improving)
                             {
-                                r++;
+                                rScaled += 1024;
                             }
 
                             if (cutNode)
                             {
-                                r++;
+                                rScaled += 1024;
                             }
 
                             if (ttCapture)
                             {
-                                r++;
+                                rScaled += 1024;
                             }
 
                             if (picker.CurrentStage == MovePickerStage.CounterMove)
                             {
-                                r--;
+                                rScaled -= 1024;
                             }
 
                             if (_stack[ply].CriticalChain >= 4)
                             {
-                                r--;
+                                rScaled -= 1024;
                             }
 
-                            if (r >= 2)
+                            if (rScaled >= 2048)
                             {
-                                r += _lmrOffset;
+                                rScaled += _lmrOffset * 1024;
                             }
 
                             if (eval >= 400 && GivesCheckCached(in board, move, ref givesCheckState))
                             {
-                                r -= 2;
+                                rScaled -= 2048;
                             }
 
                             int hist = _history.GetScore(movedPiece.Color(), move, picker.GetEnemyThreats());
@@ -2150,9 +2158,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             int conthist2 = _continuationHistory.Get2PlyAt(contBase2, movedPiece, move.To);
                             int conthist4 = _continuationHistory.Get4PlyAt(contBase4, movedPiece, move.To);
                             int statScore = hist + conthist1 + conthist2 + (conthist4 >> 1);
-                            r -= statScore / 8192;
+                            rScaled -= statScore >> 3;
 
-                            r = Math.Clamp(r, 0, depth - 2);
+                            r = Math.Clamp((rScaled + 512) >> 10, 0, depth - 2);
                         }
                         else if (move.IsCapture && !move.IsPromotion && movesSearched > 4)
                         {
