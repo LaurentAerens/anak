@@ -12,6 +12,19 @@ namespace Anak.Tests.Zanak;
 public sealed class ZapSearchTests
 {
     [Fact]
+    public void QuietHistoryImprovementBonus_IsStrongerAndCapped()
+    {
+        Assert.Equal(4, ZapWorkerPool.GetQuietHistoryImprovementBonus(1));
+        Assert.Equal(1024, ZapWorkerPool.GetQuietHistoryImprovementBonus(32));
+    }
+
+    [Fact]
+    public void ZapParams_DefaultSiblingBatchCoverageIsOne()
+    {
+        Assert.Equal(1, new ZapParams().MaxSiblingExploration);
+    }
+
+    [Fact]
     public void Search_SingleLegalMove_ReturnsImmediately()
     {
         Board board = Fen.Parse("7K/7P/7q/5k2/8/8/8/8 w - - 0 1");
@@ -430,6 +443,23 @@ public sealed class ZapSearchTests
         Assert.Contains("option name PickupCostWeight type spin default 0 ", output.ToString());
         Assert.Contains("option name MaxSiblingExploration type spin default 1 ", output.ToString());
         Assert.Contains("option name PickupTraceFile type string", output.ToString());
+    }
+
+    [Fact]
+    public void Uci_NoOpSearchParametersAreNotAdvertised()
+    {
+        using var output = new StringWriter();
+        using var uci = new UciHandler(new StringReader(""), output);
+
+        uci.HandleCommand("setoption name ContenderPromotionMargin value 999");
+        uci.HandleCommand("setoption name WorkerPruneMargin value 999");
+        uci.HandleCommand("setoption name SpineAbandonThreshold value 999");
+        uci.HandleCommand("uci");
+
+        string protocol = output.ToString();
+        Assert.DoesNotContain("option name ContenderPromotionMargin", protocol);
+        Assert.DoesNotContain("option name WorkerPruneMargin", protocol);
+        Assert.DoesNotContain("option name SpineAbandonThreshold", protocol);
     }
 
     [Theory]

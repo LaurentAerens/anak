@@ -83,10 +83,6 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     public bool HasMoeModel => CurrentWeights != null;
     public bool HasOpenModel => CurrentWeights != null;
     public bool HasClosedModel => CurrentWeights != null;
-    public bool HasEndgameModel => CurrentWeights != null;
-    public bool HasQueenlessModel => CurrentWeights != null;
-    public bool HasImbalanceModel => CurrentWeights != null;
-    public bool HasAttackModel => CurrentWeights != null;
     public bool IsActive => UseNnue && CurrentWeights != null;
     public NnueWeights? ActiveWeights => CurrentWeights;
 
@@ -234,9 +230,6 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public NnueExpertType ClassifyBoard(in Board board) => PawnTopology.ClassifyExpert(in board, Routing);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public NnueWeights? GetExpertWeights(NnueExpertType expert, in Board board) => CurrentWeights;
 
     public void SetRootTopology(in Board rootBoard)
     {

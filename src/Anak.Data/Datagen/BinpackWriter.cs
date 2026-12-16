@@ -58,26 +58,6 @@ public sealed class BinpackWriter : IDisposable
     }
 
     /// <summary>
-    /// Appends a batch of records.
-    /// </summary>
-    public void AppendBatch(ReadOnlySpan<AnakBinpackRecord> records)
-    {
-        lock (_lock)
-        {
-            if (_disposed) throw new ObjectDisposedException(nameof(BinpackWriter));
-
-            for (int i = 0; i < records.Length; i++)
-            {
-                _buffer[_bufferCount++] = records[i];
-                if (_bufferCount >= _buffer.Length)
-                {
-                    FlushInternal();
-                }
-            }
-        }
-    }
-
-    /// <summary>
     /// Flushes all pending records to disk and updates the header record count.
     /// </summary>
     public void Flush()

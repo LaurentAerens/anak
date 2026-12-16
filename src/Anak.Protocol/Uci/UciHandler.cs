@@ -15,8 +15,6 @@ public sealed class UciHandler
     private readonly object _writeLock = new();
     private readonly UciEngineAdapter _adapter;
 
-    public UciEngineAdapter Adapter => _adapter;
-
     public UciHandler(TextReader input, TextWriter output)
     {
         _input = input ?? throw new ArgumentNullException(nameof(input));

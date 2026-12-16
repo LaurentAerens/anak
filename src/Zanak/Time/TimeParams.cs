@@ -32,8 +32,6 @@ public sealed class TimeParams
     public int BlitzMaxHorizon { get; set; } = 18;
     public int RapidBaseDepth { get; set; } = 14;
     public int RapidMaxHorizon { get; set; } = 22;
-    public int ClassicalBaseDepthOffset { get; set; } = 10;
-    public double ClassicalLogScale { get; set; } = 3.0;
     public int ClassicalMaxBaseDepth { get; set; } = 18;
     public int ClassicalHorizonOffset { get; set; } = 8;
     // Log10(computeMs) depth curve: BaseDepth = Offset + Scale * log10(ms * threads) + low-time boost
@@ -66,7 +64,4 @@ public sealed class TimeParams
     public int SmallSurvivorVerifyCrosspoints { get; set; } = 10;
     public int LeaderVerifyCrosspoints { get; set; } = 13;
     public int ContenderQuickCheckPerRoot { get; set; } = 4;
-
-    // Node check frequency
-    public int CheckNodeInterval { get; set; } = 1024;
 }

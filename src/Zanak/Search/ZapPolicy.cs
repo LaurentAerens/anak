@@ -2392,16 +2392,6 @@ public sealed class ZapPolicy
         board.UnmakeMove(move, in moveState, movedPiece);
     }
 
-    /// <summary>
-    /// Checks whether playing <paramref name="move"/> allows the opponent to deliver an immediate checkmate on reply 1.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public static bool AllowsMateIn1(in Board board, Move move)
-    {
-        Board.CopyShallow(in board, out Board work);
-        return AllowsMateIn1InPlace(ref work, move);
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static bool AllowsMateIn1InPlace(ref Board board, Move move)
     {
@@ -2432,16 +2422,6 @@ public sealed class ZapPolicy
             }
         }
         return false;
-    }
-
-    /// <summary>
-    /// Scans legal checking moves to see if an immediate checkmate-in-1 can be delivered.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public static bool TryGetImmediateMateIn1(in Board board, out Move mateMove)
-    {
-        Board.CopyShallow(in board, out Board work);
-        return TryGetImmediateMateIn1InPlace(ref work, out mateMove);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

@@ -29,9 +29,6 @@ public static class SearchHeuristics
     public const int TunedRfpImprovingMultiplier = 109; // v1.2.21: 111, SPSA: 109
     public const int TunedSingularMargin = 6;           // default: 6
     public const int TunedQsDeltaMargin = 190;          // v1.2.21: 188, SPSA: 190
-    public const int TunedHistoryBonusScale = 16;       // default: 16 (1.0x factor: (depth * depth * scale) / 16)
-    public const int TunedHistoryMaxBonus = 2000;       // default: 2000
-    public const int TunedHistoryMaxMalus = 2000;       // default: 2000
     public const int TunedCorrHistDivisor = 2031;       // v1.1.x: 2028, v1.2.0 SPSA: 2031
     public const int TunedCorrHistMax = 126;           // v1.1.x: 110, v1.2.0 SPSA: 126
     public const int TunedFutilityMarginD1D2 = 149;    // v1.2.21: 150, SPSA: 149

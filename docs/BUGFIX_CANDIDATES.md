@@ -19,8 +19,8 @@ This document tracks identified bugs, state pollution issues, and mathematical c
 ### BUG-01: Correction History Target Calculation (Mathematical Convergence Defect)
 
 - **Affected Files:**
-  - [`src/Anak.Search/Minimax/AlphaBetaEngine.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/AlphaBetaEngine.cs#L1291-L1293)
-  - [`src/Anak.Search/Minimax/History/CorrectionHistory.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/History/CorrectionHistory.cs#L109-L118)
+  - [`src/Anak.Search/Minimax/AlphaBetaEngine.cs`](../src/Anak.Search/Minimax/AlphaBetaEngine.cs#L1291-L1293)
+  - [`src/Anak.Search/Minimax/History/CorrectionHistory.cs`](../src/Anak.Search/Minimax/History/CorrectionHistory.cs#L109-L118)
 
 #### Mechanism of the Defect
 1. In `AlphaBetaEngine.cs`:
@@ -75,15 +75,15 @@ When the learned correction matches the error ($\frac{\text{current}}{\text{Scal
 ### BUG-02: SearchStack Killer Move Bleed across Subtrees and Iterations
 
 - **Affected Files:**
-  - [`src/Anak.Search/Minimax/AlphaBetaEngine.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/AlphaBetaEngine.cs#L1160-L1215)
-  - [`src/Anak.Search/Minimax/SearchStack.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/SearchStack.cs#L55-L66)
-  - [`src/Anak.Search/Minimax/MovePicker.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/MovePicker.cs#L249-L278)
+  - [`src/Anak.Search/Minimax/AlphaBetaEngine.cs`](../src/Anak.Search/Minimax/AlphaBetaEngine.cs#L1160-L1215)
+  - [`src/Anak.Search/Minimax/SearchStack.cs`](../src/Anak.Search/Minimax/SearchStack.cs#L55-L66)
+  - [`src/Anak.Search/Minimax/MovePicker.cs`](../src/Anak.Search/Minimax/MovePicker.cs#L249-L278)
 
 #### Mechanism of the Defect
 1. In `AlphaBetaEngine.cs`, `_stack[i].Reset()` is called only inside `ResetForSearch()` at the very beginning of the entire search (before iterative deepening depth 1).
 2. During iterative deepening (e.g. depth 3), quiet moves causing beta cutoffs at ply $N$ are stored in `_stack[N].Killer0` and `Killer1`.
 3. In subsequent iterations (depth 4, 5, 6...) or when the search backtracks to the root and descends into a completely different branch of the game tree, **`_stack[ply].Killer0` and `Killer1` are never cleared for child plies**.
-4. When a new, completely unrelated branch reaches ply $N$, [`MovePicker`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/MovePicker.cs#L249-L278) initializes with the stale killer moves from the old branch:
+4. When a new, completely unrelated branch reaches ply $N$, [`MovePicker`](../src/Anak.Search/Minimax/MovePicker.cs#L249-L278) initializes with the stale killer moves from the old branch:
    ```csharp
    var picker = new MovePicker(
        in board,
@@ -118,8 +118,8 @@ This guarantees that killer moves probed at ply $N$ were produced either by imme
 ### BUG-03: Micro Blunder Watchdog Root Move Hijacking & False-Blunder Refutations
 
 - **Affected Files:**
-  - [`src/Anak.Search/Minimax/AlphaBetaEngine.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Search/Minimax/AlphaBetaEngine.cs#L779-L952)
-  - [`src/Anak.Protocol/Uci/UciOption.cs`](file:///c:/Users/laurent%20aerens/source/repos/anak/src/Anak.Protocol/Uci/UciOption.cs#L329)
+  - [`src/Anak.Search/Minimax/AlphaBetaEngine.cs`](../src/Anak.Search/Minimax/AlphaBetaEngine.cs#L779-L952)
+  - [`src/Anak.Protocol/Uci/UciOption.cs`](../src/Anak.Protocol/Uci/UciOption.cs#L329)
 
 #### Mechanism of the Defect
 At the end of `RunMainSearch`, when the engine has completed a 20+ ply iterative deepening search, `RunMicroBlunderWatchdog` was called to verify the candidate root move:

@@ -1,6 +1,6 @@
 # Anak AI Agent Operational Rules & Benchmarking Policy
 
-See full specifications in [`AGENTS.md`](file:///c:/Users/laerens/source/repos/Personal/anak/AGENTS.md).
+See full specifications in [`AGENTS.md`](AGENTS.md).
 
 ## Quick Summary for Agents
 1. **NO state-modifying Git operations** (`commit`, `checkout`, `switch`, `push`, `branch`, `reset`, `restore`, `stash`) without explicit user permission.

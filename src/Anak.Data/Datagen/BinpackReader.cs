@@ -14,7 +14,6 @@ public sealed class BinpackReader : IDisposable
 
     public AnakBinpackHeader Header => _header;
     public ulong TotalRecords => _header.RecordCount;
-    public ulong RecordsRead => _recordsRead;
 
     public BinpackReader(string filePath)
     {
@@ -57,25 +56,6 @@ public sealed class BinpackReader : IDisposable
         record = MemoryMarshal.Read<AnakBinpackRecord>(recordBytes);
         _recordsRead++;
         return true;
-    }
-
-    /// <summary>
-    /// Reads a batch of records into the provided span. Returns the number of records read.
-    /// </summary>
-    public int ReadBatch(Span<AnakBinpackRecord> destination)
-    {
-        if (_disposed || _recordsRead >= _header.RecordCount)
-        {
-            return 0;
-        }
-
-        int toRead = (int)Math.Min((ulong)destination.Length, _header.RecordCount - _recordsRead);
-        Span<byte> byteSpan = MemoryMarshal.AsBytes(destination[..toRead]);
-        int bytesRead = _stream.Read(byteSpan);
-        int recordsRead = bytesRead / 144;
-
-        _recordsRead += (ulong)recordsRead;
-        return recordsRead;
     }
 
     public void Dispose()

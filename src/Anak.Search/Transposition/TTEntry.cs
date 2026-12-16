@@ -26,7 +26,6 @@ public struct TTEntry
 {
     public const short TbBound = 19000;
     public const short MateBound = 29000;
-    public const short MateScore = 30000;
 
     /// <summary>
     /// 64-bit Zobrist hash key of the chess position.

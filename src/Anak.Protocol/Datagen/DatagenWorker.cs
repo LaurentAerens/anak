@@ -22,8 +22,6 @@ public sealed class DatagenWorker
     private readonly AlphaBetaEngine _engine;
     private readonly SyzygyTablebase? _syzygy;
 
-    public int WorkerId => _workerId;
-
     public DatagenWorker(int workerId, DatagenOptions options, StratifiedBinpackWriter writer)
     {
         _workerId = workerId;

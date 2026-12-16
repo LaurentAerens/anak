@@ -13,7 +13,6 @@ public sealed class TimeManager
     private long _softLimitMs;
     private long _hardLimitMs;
     private long _baseSoftLimitMs;
-    private long _baseHardLimitMs;
     private long _maxAllowedMs;
     private bool _hasTimeLimit;
     private volatile bool _isPondering;
@@ -21,7 +20,6 @@ public sealed class TimeManager
     private int _stableMoveDepths;
     private bool _hadFailLowThisIter;
 
-    public const int CheckInterval = 512;
     public const int SafetyLagMs = 40;
     public int MoveOverheadMs { get; set; } = SafetyLagMs;
 
@@ -77,7 +75,6 @@ public sealed class TimeManager
             _softLimitMs = long.MaxValue;
             _hardLimitMs = long.MaxValue;
             _baseSoftLimitMs = long.MaxValue;
-            _baseHardLimitMs = long.MaxValue;
             _maxAllowedMs = long.MaxValue;
             return;
         }
@@ -88,7 +85,6 @@ public sealed class TimeManager
             _softLimitMs = Math.Max(1, limits.MoveTime - MoveOverheadMs);
             _hardLimitMs = limits.MoveTime;
             _baseSoftLimitMs = _softLimitMs;
-            _baseHardLimitMs = _hardLimitMs;
             _maxAllowedMs = limits.MoveTime;
             CheckMask = _hardLimitMs < 100 ? 63UL : (_hardLimitMs < 250 ? 127UL : 1023UL);
             return;
@@ -105,7 +101,6 @@ public sealed class TimeManager
                 _softLimitMs = 2970;
                 _hardLimitMs = 3000;
                 _baseSoftLimitMs = _softLimitMs;
-                _baseHardLimitMs = _hardLimitMs;
                 _maxAllowedMs = 3000;
                 return;
             }
@@ -114,7 +109,6 @@ public sealed class TimeManager
             _softLimitMs = long.MaxValue;
             _hardLimitMs = long.MaxValue;
             _baseSoftLimitMs = long.MaxValue;
-            _baseHardLimitMs = long.MaxValue;
             _maxAllowedMs = long.MaxValue;
             return;
         }
@@ -135,7 +129,6 @@ public sealed class TimeManager
             // when dangerously close to the hard limit.
             _softLimitMs = Math.Max(5, (long)(_hardLimitMs * 0.5f));
             _baseSoftLimitMs = _softLimitMs;
-            _baseHardLimitMs = _hardLimitMs;
             CheckMask = 31;
             return;
         }
@@ -183,7 +176,6 @@ public sealed class TimeManager
         float softCapRatio = remainingTime < 2000 ? 0.80f : (TimeSoftHardRatio / 100.0f);
         _softLimitMs = Math.Min(_softLimitMs, Math.Max(5, (long)(_hardLimitMs * softCapRatio)));
         _baseSoftLimitMs = _softLimitMs;
-        _baseHardLimitMs = _hardLimitMs;
 
         if (_hardLimitMs < 100 || remainingTime < 500)
         {
@@ -197,18 +189,6 @@ public sealed class TimeManager
         {
             CheckMask = 511; // Check every 512 nodes normally
         }
-    }
-
-    /// <summary>
-    /// Dynamically scales the soft and hard time limits by a factor (e.g. 0.25 when position is hopelessly lost).
-    /// </summary>
-    public void ScaleSoftLimit(float factor)
-    {
-        if (!_hasTimeLimit) return;
-        long newHard = Math.Max(2, (long)(_baseHardLimitMs * factor));
-        long maxSoft = Math.Max(1, newHard - 1);
-        _hardLimitMs = newHard;
-        _softLimitMs = Math.Clamp((long)(_baseSoftLimitMs * factor), 1, maxSoft);
     }
 
     /// <summary>
@@ -312,16 +292,6 @@ public sealed class TimeManager
         if ((nodes & CheckMask) != 0) return false;
 
         return _stopwatch.ElapsedMilliseconds >= _hardLimitMs;
-    }
-
-    /// <summary>
-    /// Checks if the soft time limit has been exceeded, indicating no new iteration should begin.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool IsSoftTimeUp()
-    {
-        if (!_hasTimeLimit || _isPondering) return false;
-        return _stopwatch.ElapsedMilliseconds >= _softLimitMs;
     }
 
     /// <summary>

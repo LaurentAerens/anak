@@ -207,32 +207,4 @@ public static class Fen
 
         return sb.ToString();
     }
-
-    public static string Ascii(in Board board)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine("  +---+---+---+---+---+---+---+---+");
-        for (int rank = 7; rank >= 0; rank--)
-        {
-            sb.Append((rank + 1) + " |");
-            for (int file = 0; file < 8; file++)
-            {
-                Square sq = SquareExtensions.Create(file, rank);
-                Piece piece = board.GetPieceAt(sq);
-                char c = piece == Piece.None ? ' ' : piece.ToChar();
-                sb.Append($" {c} |");
-            }
-            sb.AppendLine();
-            sb.AppendLine("  +---+---+---+---+---+---+---+---+");
-        }
-        sb.AppendLine("    a   b   c   d   e   f   g   h");
-        sb.AppendLine();
-        sb.AppendLine($"Side to move: {board.SideToMove}");
-        sb.AppendLine($"Castling: {board.Castling}");
-        sb.AppendLine($"En passant: {board.EpSquare.Name()}");
-        sb.AppendLine($"Halfmove clock: {board.HalfmoveClock}");
-        sb.AppendLine($"Fullmove number: {board.FullmoveNumber}");
-        sb.AppendLine($"Zobrist key: 0x{board.ZobristKey:X16}");
-        return sb.ToString();
-    }
 }

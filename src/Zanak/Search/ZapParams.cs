@@ -25,24 +25,9 @@ public sealed class ZapParams
     public int HardAspirationMarginCp { get; set; } = 101;
 
     /// <summary>
-    /// Centipawn window below LeaderScore (e.g. 51 cp) for a qualified contender to receive Promotion Squad exploration.
-    /// </summary>
-    public int ContenderPromotionMarginCp { get; set; } = 51;
-
-    /// <summary>
     /// Static exchange evaluation (SEE) threshold for selecting winning tactical captures.
     /// </summary>
     public int WinningSeeThresholdCp { get; set; } = 0;
-
-    /// <summary>
-    /// Maximum number of shock crosspoints to extract from a single linear probe spine.
-    /// </summary>
-    public int MaxDiscrepancyCrosspoints { get; set; } = 64;
-
-    /// <summary>
-    /// Centipawn margin for dynamic alpha/beta pruning during worker branch exploration.
-    /// </summary>
-    public int WorkerPruneMarginCp { get; set; } = 199;
 
     /// <summary>
     /// Default size of transposition table in MB.
@@ -59,11 +44,6 @@ public sealed class ZapParams
     /// Minimum search depth at which Syzygy WDL tablebases are probed during probe spine tracing.
     /// </summary>
     public int SyzygyProbeDepth { get; set; } = 1;
-
-    /// <summary>
-    /// Maximum piece count (e.g. 5 or 6) allowed for tablebase probing.
-    /// </summary>
-    public int MaxTablebasePieces { get; set; } = 6;
 
     /// <summary>
     /// Root proximity priority bias per ply closer to the root for crosspoints.
@@ -98,27 +78,12 @@ public sealed class ZapParams
     /// <summary>
     /// Maximum number of new sibling spines per pickup. Unfinished siblings remain queued.
     /// </summary>
-    public int MaxSiblingExploration { get; set; } = 2;
+    public int MaxSiblingExploration { get; set; } = 1;
 
     public bool InterleaveRootSeeding { get; set; }
 
     /// <summary>Pickup penalty per estimated probe ply in the next sibling batch. Zero disables.</summary>
     public int CrosspointCostWeight { get; set; } = 2;
-
-    /// <summary>
-    /// Percentage weight applied to Piece-Square Table (PST) quiet move scoring.
-    /// </summary>
-    public int QuietPstWeight { get; set; } = 100;
-
-    /// <summary>
-    /// Whether to check SEE safety on quiet moves to avoid hanging pieces in greedy policy.
-    /// </summary>
-    public bool SafetyCheckEnabled { get; set; } = true;
-
-    /// <summary>
-    /// Obsolete: spines are no longer abandoned by the probe (agents prune them). Kept for tuner compatibility.
-    /// </summary>
-    public int SpineAbandonThresholdCp { get; set; } = 251;
 
     /// <summary>
     /// Minimum mover gain (cp) at ply 1 for an eval swing to create responsibility debt.
@@ -147,25 +112,10 @@ public sealed class ZapParams
     public int RootFilterMarginCp { get; set; } = 180;
 
     /// <summary>
-    /// Depth (plies after the junction move) of the mini alpha-beta used by Refutation / Promotion agents.
-    /// </summary>
-    public int AgentSearchDepth { get; set; } = 3;
-
-    /// <summary>
-    /// Node cap for a single agent mini-search (one junction move).
-    /// </summary>
-    public int AgentNodeLimit { get; set; } = 4000;
-
-    /// <summary>
     /// Very conservative root kill margin (cp). A root move is only excluded from agent work when both its spine score
     /// and its mini-search screen score are at least this far below the best. Kills are reversible (agents can revive).
     /// </summary>
     public int RootKillMarginCp { get; set; } = 600;
-
-    /// <summary>
-    /// Depth of the per-root-move mini-search screen run right after the spine of each move (Phase 1).
-    /// </summary>
-    public int RootScreenDepth { get; set; } = 2;
 
     /// <summary>
     /// Weight applied to a crosspoint's responsibility (attributed eval-swing debt) in priority sorting.
@@ -201,11 +151,6 @@ public sealed class ZapParams
     /// Diversity penalty multiplied by how many crosspoints have already been picked from a root spine.
     /// </summary>
     public int CrosspointDiversityPenalty { get; set; } = 43;
-
-    /// <summary>
-    /// Centipawn margin below BestSpineLeafEval. Crosspoints with ParentEval below this margin remain dormant.
-    /// </summary>
-    public int CrosspointPickupMarginCp { get; set; } = 350;
 
     /// <summary>
     /// Pickup penalty (percent of centipawns) for a subspine's distance from the best line at its node,
