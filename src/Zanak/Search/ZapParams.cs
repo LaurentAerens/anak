@@ -86,16 +86,6 @@ public sealed class ZapParams
     public int CrosspointCostWeight { get; set; } = 2;
 
     /// <summary>
-    /// Percentage weight applied to Piece-Square Table (PST) quiet move scoring.
-    /// </summary>
-    public int QuietPstWeight { get; set; } = 100;
-
-    /// <summary>
-    /// Whether to check SEE safety on quiet moves to avoid hanging pieces in greedy policy.
-    /// </summary>
-    public bool SafetyCheckEnabled { get; set; } = true;
-
-    /// <summary>
     /// Minimum mover gain (cp) at ply 1 for an eval swing to create responsibility debt.
     /// </summary>
     public int AdaptiveShockBaseCp { get; set; } = 51;

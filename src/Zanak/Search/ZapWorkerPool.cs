@@ -71,7 +71,6 @@ public sealed class ZapWorkerPool : IDisposable
     private Board _rootBoard;
     private int _rootEpoch;
 
-    public int WorkerCount => _workerCount;
     internal SearchTraceWriter? SearchTrace { get; set; }
 
     public ZapWorkerPool(

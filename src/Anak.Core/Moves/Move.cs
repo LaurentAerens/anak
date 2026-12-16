@@ -128,26 +128,4 @@ public readonly struct Move : IEquatable<Move>, IComparable<Move>
     }
 
     public override string ToString() => ToUci();
-
-    public static Move ParseUci(ReadOnlySpan<char> uci)
-    {
-        if (uci.Length < 4) return Null;
-        var from = SquareExtensions.Parse(uci[..2]);
-        var to = SquareExtensions.Parse(uci.Slice(2, 2));
-        if (from == Square.None || to == Square.None) return Null;
-
-        MoveType type = MoveType.Quiet;
-        if (uci.Length >= 5)
-        {
-            type = char.ToLowerInvariant(uci[4]) switch
-            {
-                'n' => MoveType.KnightPromotion,
-                'b' => MoveType.BishopPromotion,
-                'r' => MoveType.RookPromotion,
-                'q' => MoveType.QueenPromotion,
-                _ => MoveType.Quiet
-            };
-        }
-        return new Move(from, to, type);
-    }
 }

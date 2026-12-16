@@ -321,38 +321,6 @@ public static unsafe class NnueAccumulator
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void SubFeature16(int featureIdx, short* weights, short* acc, int dim)
-    {
-        short* wPtr = weights + (featureIdx * dim);
-        int i = 0;
-        if (Avx512BW.IsSupported && dim >= 64)
-        {
-            for (; i <= dim - 64; i += 64)
-            {
-                (Vector512.Load(acc + i) - Vector512.Load(wPtr + i)).Store(acc + i);
-                (Vector512.Load(acc + i + 32) - Vector512.Load(wPtr + i + 32)).Store(acc + i + 32);
-            }
-        }
-        else if (Avx2.IsSupported && dim >= 32)
-        {
-            for (; i <= dim - 32; i += 32)
-            {
-                (Vector256.Load(acc + i) - Vector256.Load(wPtr + i)).Store(acc + i);
-                (Vector256.Load(acc + i + 16) - Vector256.Load(wPtr + i + 16)).Store(acc + i + 16);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && dim >= 16)
-        {
-            for (; i <= dim - 16; i += 16)
-            {
-                (Vector128.Load(acc + i) - Vector128.Load(wPtr + i)).Store(acc + i);
-                (Vector128.Load(acc + i + 8) - Vector128.Load(wPtr + i + 8)).Store(acc + i + 8);
-            }
-        }
-        for (; i < dim; i++) acc[i] -= wPtr[i];
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void SubAddFeature16(int subIdx, int addIdx, short* weights, short* srcAcc, short* dstAcc, int dim)
     {
         short* wSub = weights + ((nint)subIdx * dim);

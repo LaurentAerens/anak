@@ -24,7 +24,6 @@ public abstract class UciOption
 
     public abstract string GetUciDeclaration();
     public abstract bool TrySetValue(string? value);
-    public abstract string GetCurrentValueString();
 }
 
 public sealed class SpinOption : UciOption
@@ -76,8 +75,6 @@ public sealed class SpinOption : UciOption
         }
         return false;
     }
-
-    public override string GetCurrentValueString() => _value.ToString();
 }
 
 public sealed class CheckOption : UciOption
@@ -134,8 +131,6 @@ public sealed class CheckOption : UciOption
         }
         return false;
     }
-
-    public override string GetCurrentValueString() => _value ? "true" : "false";
 }
 
 public sealed class StringOption : UciOption
@@ -182,30 +177,6 @@ public sealed class StringOption : UciOption
         Value = (value == "<empty>" || value == null) ? string.Empty : value;
         return true;
     }
-
-    public override string GetCurrentValueString() => _value;
-}
-
-public sealed class ButtonOption : UciOption
-{
-    private readonly Action _onClick;
-
-    public ButtonOption(string name, Action onClick)
-        : base(name, UciOptionType.Button)
-    {
-        _onClick = onClick ?? throw new ArgumentNullException(nameof(onClick));
-    }
-
-    public override string GetUciDeclaration() =>
-        $"option name {Name} type button";
-
-    public override bool TrySetValue(string? value)
-    {
-        _onClick();
-        return true;
-    }
-
-    public override string GetCurrentValueString() => string.Empty;
 }
 
 public sealed class ComboOption : UciOption
@@ -257,8 +228,6 @@ public sealed class ComboOption : UciOption
         }
         return false;
     }
-
-    public override string GetCurrentValueString() => _value;
 }
 
 public sealed class UciOptionRegistry
@@ -424,9 +393,6 @@ public sealed class UciOptionRegistry
     {
         _options[option.Name] = option;
     }
-
-    public bool TryGet(string name, out UciOption? option) =>
-        _options.TryGetValue(name, out option);
 
     public bool TrySetValue(string name, string? value)
     {
