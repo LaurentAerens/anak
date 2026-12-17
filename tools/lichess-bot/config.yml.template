@@ -24,7 +24,7 @@ engine:
 
   uci_options:
     Threads: 2
-    Hash: 512
+    Hash: 1024
     NnuePath: "/app/engine/networks"
     SyzygyPath: "/app/engine/syzygy"
 
@@ -33,7 +33,7 @@ engine:
 abort_time: 30
 fake_think_time: false
 rate_limiting_delay: 0
-move_overhead: 1000
+move_overhead: 400
 max_takebacks_accepted: 0
 
 challenge:
@@ -59,10 +59,10 @@ challenge:
     - rated
 
 greeting:
-  hello: "Hi! I am zanak-bot, an experimental ZAP (Zero-branching Accelerated Probe) chess engine from the Anak project. Good luck!"
-  goodbye: "Good game!"
-  hello_spectators: "Hi! Watching zanak-bot (ZAP experimental engine)."
-  goodbye_spectators: "Thanks for watching!"
+  hello: "Hey {opponent}! I'm {me} — an optimistic and aggressive engine. I'll go all-in for the attack, though I might blunder a pawn or minor piece from time to time! (Type !help for commands)"
+  goodbye: "GG {opponent}! Hope it was a fun, chaotic game!"
+  hello_spectators: "Welcome! Watching {me} — optimistic, aggressive, and occasionally generous with pawns or minor pieces. Type !help for commands (try !eval)."
+  goodbye_spectators: "Thanks for watching the chaos!"
 
 matchmaking:
   allow_matchmaking: false

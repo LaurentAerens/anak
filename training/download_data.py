@@ -139,12 +139,12 @@ def download_stockfish_d9_binpacks(
 
 
 def ensure_sf_binpack_converter() -> str:
-    """Ensures the native C++20 Stockfish BINP -> Anak binpack converter binary is compiled."""
+    """Ensures the native C++20 Stockfish BINP -> Anak .v2bin converter binary is compiled."""
     script_dir = os.path.dirname(os.path.abspath(__file__))
     cpp_dir = os.path.join(script_dir, "cpp_binpack")
-    exe_name = "sf_binpack_to_anak.exe" if os.name == "nt" else "sf_binpack_to_anak"
+    exe_name = "sf_binpack_to_v2.exe" if os.name == "nt" else "sf_binpack_to_v2"
     exe_path = os.path.join(cpp_dir, exe_name)
-    cpp_path = os.path.join(cpp_dir, "sf_binpack_to_anak.cpp")
+    cpp_path = os.path.join(cpp_dir, "sf_binpack_to_v2.cpp")
 
     if os.path.isfile(exe_path) and os.path.isfile(cpp_path):
         if os.path.getmtime(exe_path) >= os.path.getmtime(cpp_path):
@@ -165,24 +165,23 @@ def ensure_sf_binpack_converter() -> str:
         return exe_path
 
     raise RuntimeError(
-        "C++20 compiler (g++, clang++, or MSVC cl.exe) not found for compiling sf_binpack_to_anak.cpp.\n"
-        "Please install MinGW-w64 (g++) or MSVC Build Tools, or place a precompiled sf_binpack_to_anak.exe in training/cpp_binpack/."
+        "C++20 compiler (g++, clang++, or MSVC cl.exe) not found for compiling sf_binpack_to_v2.cpp.\n"
+        "Please install MinGW-w64 (g++) or MSVC Build Tools, or place a precompiled sf_binpack_to_v2.exe in training/cpp_binpack/."
     )
 
 
-def convert_stockfish_d9_to_anak(
+def convert_stockfish_d9_to_v2(
     sf_binpack_files: List[str],
-    output_dir: str,
-    max_per_pack: int = 5_000_000
+    output_file: str,
+    max_records: int = 50_000_000
 ):
     """
-    Converts raw Stockfish Depth-9 BINP files into globally shuffled Anak memory-mapped
-    binpacks for all 8 expert/helper models.
+    Converts raw Stockfish Depth-9 BINP files into a shuffled Anak .v2bin dataset.
     """
-    os.makedirs(output_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(output_file)), exist_ok=True)
     exe_path = ensure_sf_binpack_converter()
-    cmd = [exe_path, output_dir, str(max_per_pack)] + sf_binpack_files
-    print(f"\n--> Converting & shuffling Stockfish Depth-9 dataset (target: {max_per_pack:,} positions per model)...", flush=True)
+    cmd = [exe_path, output_file, str(max_records)] + sf_binpack_files
+    print(f"\n--> Converting & shuffling Stockfish Depth-9 dataset (target: {max_records:,} positions)...", flush=True)
     subprocess.run(cmd, check=True)
 
 
@@ -210,34 +209,6 @@ def handle_stockfish_data(output_dir: str, chunks_per_file: int = 100):
     return download_stockfish_d9_binpacks(output_dir, chunks_per_file=chunks_per_file)
 
 
-def handle_generate(
-    mode: str = "general",
-    positions: int = 25000,
-    workers: int = None,
-    query: str = None,
-    no_queens: bool = False,
-    max_pieces: int = None
-):
-    """Invokes local parallel position generator using local Stockfish."""
-    from generate_data import main as run_generator
-    sys.argv = [
-        "generate_data.py",
-        "--mode", mode,
-        "--positions", str(positions),
-    ]
-    if workers:
-        sys.argv.extend(["--workers", str(workers)])
-    if query:
-        sys.argv.extend(["--query", query])
-    if no_queens:
-        sys.argv.append("--no-queens")
-    if max_pieces:
-        sys.argv.extend(["--max-pieces", str(max_pieces)])
-
-    print(f"\n--> Launching Local Multi-Core Generator: mode={mode}, positions={positions:,}...")
-    run_generator()
-
-
 def download_all_sources(output_dir: str, chunks_per_file: int = 100):
     """Downloads Stockfish 500M Depth-9 dataset plus TCEC archives."""
     print("=" * 70)
@@ -248,28 +219,18 @@ def download_all_sources(output_dir: str, chunks_per_file: int = 100):
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Unified Training Data Downloader & Hub for Anak NNUE")
-    parser.add_argument("--source", type=str, choices=["stockfish", "tcec", "generate", "all"],
-                        default="all", help="Source of training data to download or generate (default: all)")
+    parser.add_argument("--source", type=str, choices=["stockfish", "tcec", "all"],
+                        default="all", help="Source of training data to download (default: all)")
     parser.add_argument("--output", type=str, default="./training/data/raw",
                         help="Target output directory (default: training/data/raw/)")
     parser.add_argument("--chunks", type=int, default=100,
                         help="Number of 200k-position BINP chunks per d9 file (default: 100 = 80M raw positions across 4 files; 0 = full 500M)")
-    parser.add_argument("--max-per-pack", type=int, default=5_000_000,
-                        help="Target positions per expert binpack (default: 5,000,000; supports 10,000,000+)")
+    parser.add_argument("--max-records", type=int, default=50_000_000,
+                        help="Target positions for the .v2bin dataset (default: 50,000,000)")
     parser.add_argument("--season", type=int, default=25,
                         help="TCEC season number (default: 25)")
     parser.add_argument("--division", type=str, default="premier",
                         help="TCEC division (default: premier)")
-    parser.add_argument("--mode", type=str, choices=["open", "closed", "blunders", "general"], default="general",
-                        help="Target generation mode when --source generate is used")
-    parser.add_argument("--query", type=str, default=None,
-                        help="Query metric filter for generation (e.g. 'pieces <= 16 and not has_queens')")
-    parser.add_argument("--no-queens", action="store_true", default=False,
-                        help="Generate queenless positions")
-    parser.add_argument("--max-pieces", type=int, default=None,
-                        help="Max piece count for endgame generation")
-    parser.add_argument("--positions", type=int, default=25000,
-                        help="Number of positions to generate when --source generate is used")
     return parser.parse_args()
 
 
@@ -287,18 +248,10 @@ def main():
 
     if args.source in ("all", "stockfish"):
         sf_files = handle_stockfish_data(out_dir, chunks_per_file=args.chunks)
-        preprocessed_dir = os.path.join(os.path.dirname(out_dir), "preprocessed")
-        convert_stockfish_d9_to_anak(sf_files, preprocessed_dir, max_per_pack=args.max_per_pack)
+        v2_out = os.path.join(os.path.dirname(out_dir), "v2_train.v2bin")
+        convert_stockfish_d9_to_v2(sf_files, v2_out, max_records=args.max_records)
     elif args.source == "tcec":
         handle_tcec(out_dir, season=args.season, division=args.division)
-    elif args.source == "generate":
-        handle_generate(
-            mode=args.mode,
-            positions=args.positions,
-            query=args.query,
-            no_queens=args.no_queens,
-            max_pieces=args.max_pieces
-        )
 
 
 if __name__ == "__main__":

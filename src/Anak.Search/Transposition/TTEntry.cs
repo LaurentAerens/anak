@@ -62,21 +62,14 @@ public struct TTEntry
     /// </summary>
     public TTFlags Flags;
 
-    /// <summary>
-    /// ID of the specialized NNUE expert model that evaluated or searched this entry (0 in unified ArchMoE mode).
-    /// </summary>
-    public byte ExpertId;
-
-    /// <summary>
-    /// Padding field to ensure struct size is exactly 20 bytes (8 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 2 = 20).
-    /// </summary>
+    private readonly byte _pad0;
     private readonly short _pad1;
 
     /// <summary>
     /// Alpha-Beta Transposition Table entry constructor.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public TTEntry(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, byte expertId = 0, short staticEval = short.MinValue)
+    public TTEntry(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, short staticEval = short.MinValue)
     {
         Key = key;
         Score = score;
@@ -85,7 +78,7 @@ public struct TTEntry
         Depth = depth;
         Age = age;
         Flags = flags;
-        ExpertId = expertId;
+        _pad0 = 0;
         _pad1 = 0;
     }
 
@@ -132,7 +125,6 @@ public struct TTEntry
         short score,
         byte age,
         TTFlags flags,
-        byte expertId,
         short staticEval,
         out ulong keyXor,
         out ulong dataLo,
@@ -143,7 +135,7 @@ public struct TTEntry
             | ((ulong)bestMove.RawValue << 32)
             | ((ulong)depth << 48)
             | ((ulong)age << 56);
-        dataHi = (uint)(byte)flags | ((uint)expertId << 8);
+        dataHi = (uint)(byte)flags;
         keyXor = key ^ dataLo ^ dataHi;
     }
 
@@ -157,7 +149,6 @@ public struct TTEntry
             (short)(ushort)dataLo,
             (byte)(dataLo >> 56),
             (TTFlags)(byte)dataHi,
-            (byte)(dataHi >> 8),
             (short)(ushort)(dataLo >> 16));
     }
 
@@ -174,6 +165,5 @@ public struct TTEntry
         Depth = 0;
         Age = 0;
         Flags = TTFlags.None;
-        ExpertId = 0;
     }
 }

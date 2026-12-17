@@ -264,7 +264,6 @@ public sealed class ZapProbeTests
 
         var policy = new ZapPolicy();
         var eval = new ZanakNnueEvaluator();
-        eval.SetRootTopology(in board);
         Move g7h6 = Move.Null, d5c4 = Move.Null;
         MoveList ml2 = default;
         MoveGenerator.GenerateLegalMoves(in board, ref ml2);

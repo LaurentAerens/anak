@@ -16,7 +16,7 @@ engine:
 
   uci_options:
     Threads: 2
-    Hash: 512
+    Hash: 1024
     OwnBook: true
     BookFile: "/app/engine/book.bin"
     BookMode: "WeightedRandom"
@@ -27,7 +27,7 @@ engine:
 abort_time: 30
 fake_think_time: false
 rate_limiting_delay: 0
-move_overhead: 1000
+move_overhead: 400
 max_takebacks_accepted: 0
 
 challenge:
@@ -53,9 +53,9 @@ challenge:
     - rated
 
 greeting:
-  hello: "Hi! I am Anak, a UCI chess engine written in C# / .NET 11 (Alpha-Beta PVS, ArchV2 NNUE, Syzygy). Good luck!"
-  goodbye: "Good game!"
-  hello_spectators: "Hi! Watching Anak (.NET 11 UCI chess engine)."
+  hello: "Hey {opponent}! I'm {me} — a strong engine ready to give you a real challenge. Bring your best! (Type !help for commands)"
+  goodbye: "Good game {opponent}! Hope that was a worthy challenge."
+  hello_spectators: "Welcome! Watching {me} — I play to win. Type !help for commands (try !eval)."
   goodbye_spectators: "Thanks for watching!"
 
 matchmaking:

@@ -794,7 +794,6 @@ public sealed class ZapSearchTests
             search.SetNnuePath(directory.FullName);
             Assert.False(search.IsWarmedUp);
             Assert.True(search.NnueEvaluator!.IsActive);
-            Assert.True(search.NnueEvaluator.IsUnifiedMoE);
 
             search.EnsureWarmedUp();
             Assert.True(search.IsWarmedUp);

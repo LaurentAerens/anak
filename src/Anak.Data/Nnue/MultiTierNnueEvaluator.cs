@@ -16,7 +16,7 @@ namespace Anak.Data.Nnue;
 /// Falls back gracefully to <see cref="DefaultEvaluator"/> if NNUE is disabled or weights are absent.
 /// </summary>
 [SkipLocalsInit]
-public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrementalEvaluator, IDisposable
+public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisposable
 {
     private readonly MultiTierNnueEvaluator? _parent;
     private volatile NnueWeights? _weights;
@@ -47,7 +47,6 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         get => _parent != null ? _parent.MlpThreshold : _mlpThreshold;
         set { if (_parent != null) _parent.MlpThreshold = value; else _mlpThreshold = Math.Max(0, value); }
     }
-    private volatile ExpertRouting _routing = ExpertRouting.Default;
 
     private NnueWeights? CurrentWeights => _parent != null ? _parent._weights : _weights;
 
@@ -66,23 +65,7 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         get => _parent != null ? _parent.Tablebase : _tablebase;
         set { if (_parent != null) _parent.Tablebase = value; else _tablebase = value; }
     }
-    public ExpertRouting Routing
-    {
-        get => _parent != null ? _parent.Routing : _routing;
-        set
-        {
-            ExpertRouting next = value ?? ExpertRouting.Default;
-            if (_parent != null) _parent.Routing = next;
-            else _routing = next;
-        }
-    }
 
-    public NnueExpertType ActiveRootExpert { get; private set; } = NnueExpertType.Closed;
-
-    public bool IsUnifiedMoE => CurrentWeights != null;
-    public bool HasMoeModel => CurrentWeights != null;
-    public bool HasOpenModel => CurrentWeights != null;
-    public bool HasClosedModel => CurrentWeights != null;
     public bool IsActive => UseNnue && CurrentWeights != null;
     public NnueWeights? ActiveWeights => CurrentWeights;
 
@@ -99,7 +82,6 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
         _parent = parent;
         _ownsWeights = false;
         _fallbackEvaluator = parent._fallbackEvaluator;
-        ActiveRootExpert = parent.ActiveRootExpert;
         EnsureStackCapacity(CurrentWeights?.HiddenDim ?? NnueConstants.V2DefaultHiddenDim);
     }
 
@@ -229,14 +211,6 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public NnueExpertType ClassifyBoard(in Board board) => PawnTopology.ClassifyExpert(in board, Routing);
-
-    public void SetRootTopology(in Board rootBoard)
-    {
-        ActiveRootExpert = PawnTopology.ClassifyExpert(in rootBoard, Routing);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint PackKingInfo(in Board board, int buckets)
     {
         if (buckets == 1) return 0u;
@@ -251,7 +225,6 @@ public sealed unsafe class MultiTierNnueEvaluator : IMultiTierEvaluator, IIncrem
 
     public void InitSearch(in Board rootBoard)
     {
-        SetRootTopology(in rootBoard);
         NnueWeights? weights = UseNnue ? CurrentWeights : null;
         _searchWeights = weights;
         _searchMlpThreshold = MlpThreshold;

@@ -38,13 +38,10 @@ public sealed class NnueLoadedInferenceTests
 
         using var evaluator = new MultiTierNnueEvaluator(netDir);
         Assert.True(evaluator.IsActive);
-        Assert.True(evaluator.HasOpenModel);
-        Assert.True(evaluator.HasClosedModel);
 
         Board board = Fen.Parse(Fen.StartPosition);
 
         // Warm up JIT and Tiered Compilation
-        evaluator.SetRootTopology(in board);
         for (int i = 0; i < 100; i++)
         {
             _ = evaluator.Evaluate(in board, ReadOnlySpan<Move>.Empty);

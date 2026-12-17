@@ -36,11 +36,6 @@ public sealed class QuiescenceSearch
     public int DeltaSafetyMargin { get; set; } = SearchHeuristics.TunedQsDeltaMargin;
     public bool EnableQsChecks { get; set; } = true;
 
-    /// <summary>
-    /// ID of the active NNUE expert network for TT isolation and tagging.
-    /// </summary>
-    public byte ActiveExpertId { get; set; } = 0;
-
     public QuiescenceSearch(
         IEvaluator evaluator,
         TranspositionTable? tt = null,
@@ -112,7 +107,7 @@ public sealed class QuiescenceSearch
         TTEntry entry = default;
         bool ttHit = _tt != null && _tt.TryGet(key, out entry);
         Move ttMove = ttHit ? entry.BestMove : Move.Null;
-        if (ttHit && !hasPriorOccurrence && entry.ExpertId == ActiveExpertId)
+        if (ttHit && !hasPriorOccurrence)
         {
             int ttScore = TTEntry.ScoreFromTt(entry.Score, ply);
             if (entry.Flags == TTFlags.Exact) return ttScore;
@@ -127,7 +122,7 @@ public sealed class QuiescenceSearch
         int standPat = -Value.InfiniteValue;
         if (!inCheck)
         {
-            if (ttHit && entry.ExpertId == ActiveExpertId && entry.StaticEval != short.MinValue)
+            if (ttHit && entry.StaticEval != short.MinValue)
             {
                 rawEval = entry.StaticEval;
             }
@@ -140,7 +135,7 @@ public sealed class QuiescenceSearch
                 ? _correctionHistory.GetAdjustedEval(in board, prev1Piece, prev1To, rawEval)
                 : rawEval;
 
-            if (ttHit && entry.ExpertId == ActiveExpertId && entry.Flags == TTFlags.LowerBound)
+            if (ttHit && entry.Flags == TTFlags.LowerBound)
             {
                 int ttScore = TTEntry.ScoreFromTt(entry.Score, ply);
                 if (ttScore > standPat)
@@ -408,7 +403,7 @@ public sealed class QuiescenceSearch
             if (score >= beta)
             {
                 short evalShort = TTEntry.ClampEval(rawEval);
-                _tt?.Store(key, move, 0, TTEntry.ScoreToTt(beta, ply), _tt.CurrentAge, TTFlags.LowerBound, ActiveExpertId, evalShort);
+                _tt?.Store(key, move, 0, TTEntry.ScoreToTt(beta, ply), _tt.CurrentAge, TTFlags.LowerBound, evalShort);
                 return beta;
             }
 
@@ -421,7 +416,7 @@ public sealed class QuiescenceSearch
 
         TTFlags flag = (alpha > originalAlpha) ? TTFlags.Exact : TTFlags.UpperBound;
         short finalEvalShort = TTEntry.ClampEval(rawEval);
-        _tt?.Store(key, bestMove, 0, TTEntry.ScoreToTt(alpha, ply), _tt.CurrentAge, flag, ActiveExpertId, finalEvalShort);
+        _tt?.Store(key, bestMove, 0, TTEntry.ScoreToTt(alpha, ply), _tt.CurrentAge, flag, finalEvalShort);
         return alpha;
     }
 

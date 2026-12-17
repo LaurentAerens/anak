@@ -102,7 +102,6 @@ public class MathSimplificationEquivalenceTests
         ulong ZobristKey,
         ulong PawnKey,
         int OpennessMillipawns,
-        byte ExpertId,
         int StaticEval,
         ulong SeeAndLegalityChecksum,
         string BestMoveUci,
@@ -160,7 +159,6 @@ public class MathSimplificationEquivalenceTests
             ulong pawnKey = CorrectionHistory.ComputePawnKey(in board);
             float openness = PawnTopology.CalculateOpenness(in board);
             int opennessMilli = (int)MathF.Round(openness * 1000.0f);
-            byte expert = (byte)PawnTopology.ClassifyExpert(in board);
 
             // Reset evaluator state & compute static eval
             if (evaluator is IIncrementalEvaluator inc)
@@ -229,7 +227,6 @@ public class MathSimplificationEquivalenceTests
                 zobrist,
                 pawnKey,
                 opennessMilli,
-                expert,
                 staticEval,
                 seeAndLegalHash,
                 bestMove.ToUci(),
@@ -256,7 +253,6 @@ public class MathSimplificationEquivalenceTests
             Assert.True(exp.ZobristKey == act.ZobristKey, $"Pos {i} ({exp.Fen}): ZobristKey mismatch");
             Assert.True(exp.PawnKey == act.PawnKey, $"Pos {i} ({exp.Fen}): PawnKey mismatch");
             Assert.True(exp.OpennessMillipawns == act.OpennessMillipawns, $"Pos {i} ({exp.Fen}): Openness mismatch ({exp.OpennessMillipawns} vs {act.OpennessMillipawns})");
-            Assert.True(exp.ExpertId == act.ExpertId, $"Pos {i} ({exp.Fen}): ExpertId mismatch ({exp.ExpertId} vs {act.ExpertId})");
             Assert.True(exp.StaticEval == act.StaticEval, $"Pos {i} ({exp.Fen}): StaticEval mismatch ({exp.StaticEval} vs {act.StaticEval})");
             Assert.True(exp.SeeAndLegalityChecksum == act.SeeAndLegalityChecksum, $"Pos {i} ({exp.Fen}): SeeAndLegalityChecksum mismatch");
             Assert.True(exp.BestMoveUci == act.BestMoveUci, $"Pos {i} ({exp.Fen}): BestMove mismatch ({exp.BestMoveUci} vs {act.BestMoveUci})");

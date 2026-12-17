@@ -359,8 +359,15 @@ def parse_bench_results(bench_file: Path | None) -> dict:
     return info
 
 
+def _is_feat_release(tag: str) -> bool:
+    """Returns True for major/minor feature releases (X.Y.0 without prerelease suffix)."""
+    sv = parse_semver(tag)
+    return sv is not None and sv[2] == 0 and not sv[3]
+
+
 def generate_svg_chart(versions: list[dict], output_svg_path: Path):
-    if not versions:
+    valid_versions = [v for v in versions if v.get("elo") is not None]
+    if not valid_versions:
         return
 
     width = 820
@@ -373,10 +380,7 @@ def generate_svg_chart(versions: list[dict], output_svg_path: Path):
     chart_w = width - pad_left - pad_right
     chart_h = height - pad_top - pad_bottom
 
-    elos = [v["elo"] for v in versions if v["elo"] is not None]
-    if not elos:
-        return
-
+    elos = [v["elo"] for v in valid_versions]
     min_elo = min(elos)
     max_elo = max(elos)
 
@@ -384,9 +388,9 @@ def generate_svg_chart(versions: list[dict], output_svg_path: Path):
     y_max = ((max_elo + 99) // 100) * 100 + 50
     y_range = max(100, y_max - y_min)
 
-    n_points = len(versions)
+    n_points = len(valid_versions)
     points = []
-    for i, v in enumerate(versions):
+    for i, v in enumerate(valid_versions):
         x = pad_left + (i * chart_w / max(1, n_points - 1)) if n_points > 1 else pad_left + chart_w / 2
         norm_y = (v["elo"] - y_min) / y_range
         y = pad_top + chart_h - (norm_y * chart_h)
@@ -429,23 +433,56 @@ def generate_svg_chart(versions: list[dict], output_svg_path: Path):
     svg_parts.append(f'  <path d="{area_path}" fill="url(#areaGradient)" />')
     svg_parts.append(f'  <path d="{line_path}" fill="none" stroke="url(#lineGradient)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>')
 
+    min_label_spacing = 60.0
+    latest_x = points[-1][0]
+    labeled_indices = set()
+    last_labeled_x = -float("inf")
+    for i, (x, _, v) in enumerate(points):
+        if i == len(points) - 1:
+            labeled_indices.add(i)
+        elif _is_feat_release(v["version"]):
+            if (x - last_labeled_x) >= min_label_spacing and (latest_x - x) >= min_label_spacing:
+                labeled_indices.add(i)
+                last_labeled_x = x
+
     for i, (x, y, v) in enumerate(points):
         is_latest = (i == len(points) - 1)
+        is_labeled = (i in labeled_indices)
         tag = v["version"]
         elo = v["elo"]
         margin = v.get("margin")
         margin_str = f" ±{margin}" if margin is not None else ""
-
-        fill_color = "#2ea043" if is_latest else "#58a6ff"
-        stroke_color = "#ffffff" if is_latest else "#0d1117"
-        r = 6 if is_latest else 5
-        filter_str = ' filter="url(#glow)"' if is_latest else ''
-        svg_parts.append(f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill_color}" stroke="{stroke_color}" stroke-width="2"{filter_str}/>')
-        svg_parts.append(f'  <text x="{x:.1f}" y="{y - 14:.1f}" text-anchor="middle" font-size="13" font-weight="700" fill="#f0f6fc">{elo}{margin_str}</text>')
-        svg_parts.append(f'  <text x="{x:.1f}" y="{pad_top + chart_h + 22:.1f}" text-anchor="middle" font-size="12" font-weight="600" fill="#c9d1d9">{tag}</text>')
         date_str = v.get("date", "")
-        if date_str:
-            svg_parts.append(f'  <text x="{x:.1f}" y="{pad_top + chart_h + 38:.1f}" text-anchor="middle" font-size="10" fill="#8b949e">{date_str}</text>')
+        date_tooltip = f" ({date_str})" if date_str else ""
+
+        if is_latest:
+            fill_color = "#2ea043"
+            stroke_color = "#ffffff"
+            r = 6
+            stroke_width = 2
+            filter_str = ' filter="url(#glow)"'
+        elif is_labeled:
+            fill_color = "#58a6ff"
+            stroke_color = "#0d1117"
+            r = 4.5
+            stroke_width = 2
+            filter_str = ''
+        else:
+            fill_color = "#58a6ff"
+            stroke_color = "#0d1117"
+            r = 2.5
+            stroke_width = 1
+            filter_str = ''
+
+        svg_parts.append(
+            f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill_color}" stroke="{stroke_color}" stroke-width="{stroke_width}"{filter_str}>'
+            f'<title>{tag}: {elo}{margin_str}{date_tooltip}</title></circle>'
+        )
+        if is_labeled:
+            svg_parts.append(f'  <text x="{x:.1f}" y="{y - 14:.1f}" text-anchor="middle" font-size="13" font-weight="700" fill="#f0f6fc">{elo}{margin_str}</text>')
+            svg_parts.append(f'  <text x="{x:.1f}" y="{pad_top + chart_h + 22:.1f}" text-anchor="middle" font-size="12" font-weight="600" fill="#c9d1d9">{tag}</text>')
+            if date_str:
+                svg_parts.append(f'  <text x="{x:.1f}" y="{pad_top + chart_h + 38:.1f}" text-anchor="middle" font-size="10" fill="#8b949e">{date_str}</text>')
 
     svg_parts.append('</svg>')
     output_svg_path.parent.mkdir(parents=True, exist_ok=True)

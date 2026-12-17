@@ -213,14 +213,9 @@ public sealed class ZapWorkerPool : IDisposable
 
             while (CanContinue())
             {
-                // Align root NNUE expert when root changes
                 int currentEpoch = Volatile.Read(ref _rootEpoch);
                 if (currentEpoch != lastEpoch)
                 {
-                    if (evaluator is ZanakNnueEvaluator workerNnue)
-                    {
-                        workerNnue.SetRootTopology(in _rootBoard);
-                    }
                     lastEpoch = currentEpoch;
                 }
 
