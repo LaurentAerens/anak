@@ -1977,6 +1977,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.31_20261217_160231.pgn",
       "notes": "History-Modified Quiescence SEE Pruning (+3.13 logistic Elo / +5.52 fastchess nElo, 84.27% LOS)"
+    },
+    "v1.3.33": {
+      "version": "v1.3.33",
+      "date": "2026-12-18",
+      "estimated_elo": 3592,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.32 (Known Elo: 3590)",
+      "score": "2010.0 / 4000",
+      "wins": 918,
+      "losses": 898,
+      "draws": 2184,
+      "perf_percent": 50.25,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.32_20261217_231252.pgn",
+      "notes": "opponentWorsening Fractional LMR Nudge (+1.74 logistic Elo / +3.09 fastchess nElo, 71.28% LOS)"
     }
   }
 }

@@ -1810,6 +1810,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     improving = staticEval > _stack[ply - 4].StaticEval;
                 }
             }
+            bool opponentWorsening = !inCheck && ply >= 1 && !_stack[ply - 1].InCheck &&
+                                     _stack[ply - 1].StaticEval != -Value.InfiniteValue &&
+                                     staticEval + _stack[ply - 1].StaticEval > 2;
 
             // 5. Internal Iterative Reductions (IIR) on PV/Cut nodes when TT move is missing or stale (Idea 2.2)
             if ((isPv || cutNode) && depth >= 4 && (ttMove.IsNull || (ttHit && entry.Depth + 4 < depth)))
@@ -2092,6 +2095,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             if (!improving)
                             {
                                 rScaled += 1024;
+                            }
+
+                            if (opponentWorsening)
+                            {
+                                rScaled -= 256;
                             }
 
                             if (cutNode)

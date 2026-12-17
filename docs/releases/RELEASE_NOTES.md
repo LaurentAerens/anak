@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.32` (Estimated Rating: **3590 ± 6 Elo (1T)** — `+3.13` Elo / `+5.52` nElo History-Modified QSearch SEE)  
+> **Current Active Version:** `v1.3.33` (Estimated Rating: **3592 ± 6 Elo (1T)** — `+1.74` Elo / `+3.09` nElo `opponentWorsening` Fractional LMR)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.33` (2026-12-18) — `opponentWorsening` Fractional LMR Nudge (+1.74 Elo / +3.09 nElo)
+- **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.33.md`](RELEASE_v1.3.33.md))
+- **Estimated Elo:** **3592 &plusmn; 6** (**`+1.74 ± 6.06` logistic Elo** / **`+3.09 ± 10.77` fastchess nElo** vs `v1.3.32` in 4,000 games at `5+0.05`, **`71.28%` LOS**)
+- **Validation (`v1.3.33` vs `v1.3.32`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2010.0 / 4000` (`50.25%`, `918W / 898L / 2184D`, `Ptnml(0-2): [42, 457, 981, 479, 41]`, `LLR: +0.14`).
+- **Highlights:**
+  - **`opponentWorsening` Fractional LMR (`AlphaBetaEngine.cs`):** Reduces quiet LMR by `-256` (`-0.25` ply) when `staticEval + _stack[ply - 1].StaticEval > 2`.
 
 ### `v1.3.32` (2026-12-17) — History-Modified Quiescence SEE Pruning (+3.13 Elo / +5.52 nElo)
 - **Category:** Search & Quiescence Patch Release (Full Notes: [`RELEASE_v1.3.32.md`](RELEASE_v1.3.32.md))
