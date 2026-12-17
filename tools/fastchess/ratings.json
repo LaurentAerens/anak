@@ -1962,6 +1962,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.30_20261217_131006.pgn",
       "notes": "Fail-Low Parent History Bonus (+4.86 logistic Elo / +8.60 fastchess nElo, 94.13% LOS)"
+    },
+    "v1.3.32": {
+      "version": "v1.3.32",
+      "date": "2026-12-17",
+      "estimated_elo": 3590,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.31 (Known Elo: 3587)",
+      "score": "2018.0 / 4000",
+      "wins": 934,
+      "losses": 898,
+      "draws": 2168,
+      "perf_percent": 50.45,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.31_20261217_160231.pgn",
+      "notes": "History-Modified Quiescence SEE Pruning (+3.13 logistic Elo / +5.52 fastchess nElo, 84.27% LOS)"
     }
   }
 }

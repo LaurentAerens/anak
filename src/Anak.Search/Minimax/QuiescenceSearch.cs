@@ -304,9 +304,10 @@ public sealed class QuiescenceSearch
                         }
                     }
 
-                    // SEE pruning: discard losing captures in quiescence
+                    // SEE pruning: discard losing captures in quiescence (with tiny CaptureHistory adjustment)
+                    int capHist = _captureHistory != null ? _captureHistory.GetScore(moved, m.To, captured) : 0;
                     int see = StaticExchangeEvaluator.Evaluate(in board, m);
-                    if (see < 0) continue;
+                    if (see < -(capHist >> 6)) continue;
 
                     moveScore = MovePicker.GetMvvLva(moved, captured, m) + see;
                 }

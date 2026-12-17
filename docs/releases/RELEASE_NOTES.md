@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.31` (Estimated Rating: **3587 ± 6 Elo (1T)** — `+4.86` Elo / `+8.60` nElo Fail-Low Parent History Bonus)  
+> **Current Active Version:** `v1.3.32` (Estimated Rating: **3590 ± 6 Elo (1T)** — `+3.13` Elo / `+5.52` nElo History-Modified QSearch SEE)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.32` (2026-12-17) — History-Modified Quiescence SEE Pruning (+3.13 Elo / +5.52 nElo)
+- **Category:** Search & Quiescence Patch Release (Full Notes: [`RELEASE_v1.3.32.md`](RELEASE_v1.3.32.md))
+- **Estimated Elo:** **3590 &plusmn; 6** (**`+3.13 ± 6.10` logistic Elo** / **`+5.52 ± 10.77` fastchess nElo** vs `v1.3.31` in 4,000 games at `5+0.05`, **`84.27%` LOS**)
+- **Validation (`v1.3.32` vs `v1.3.31`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2018.0 / 4000` (`50.45%`, `934W / 898L / 2168D`, `Ptnml(0-2): [34, 476, 955, 490, 45]`, `LLR: +0.30`).
+- **Highlights:**
+  - **History-Modified QSearch SEE (`QuiescenceSearch.cs`):** Uses `see < -(capHist >> 6)` in quiescence capture pruning so `CaptureHistory` acts as a gentle tie-breaker on borderline SEE captures.
 
 ### `v1.3.31` (2026-12-17) — Fail-Low Parent History Bonus (+4.86 Elo / +8.60 nElo)
 - **Category:** Search & History Patch Release (Full Notes: [`RELEASE_v1.3.31.md`](RELEASE_v1.3.31.md))
