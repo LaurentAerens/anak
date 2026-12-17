@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.30` (Estimated Rating: **3582 ± 6 Elo (1T)** — `+5.13` Elo / `+8.97` nElo Enhanced IIR on Cut/PV Nodes)  
+> **Current Active Version:** `v1.3.31` (Estimated Rating: **3587 ± 6 Elo (1T)** — `+4.86` Elo / `+8.60` nElo Fail-Low Parent History Bonus)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.31` (2026-12-17) — Fail-Low Parent History Bonus (+4.86 Elo / +8.60 nElo)
+- **Category:** Search & History Patch Release (Full Notes: [`RELEASE_v1.3.31.md`](RELEASE_v1.3.31.md))
+- **Estimated Elo:** **3587 &plusmn; 6** (**`+4.86 ± 6.09` logistic Elo** / **`+8.60 ± 10.77` fastchess nElo** vs `v1.3.30` in 4,000 games at `5+0.05`, **`94.13%` LOS**)
+- **Validation (`v1.3.31` vs `v1.3.30`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2028.0 / 4000` (`50.70%`, `922W / 866L / 2212D`, `Ptnml(0-2): [33, 462, 972, 482, 51]`, `LLR: +0.50`).
+- **Highlights:**
+  - **Fail-Low Parent History Bonus (`AlphaBetaEngine.cs`):** Awards `CalculateBonus(depth) >> 2` to `_history` and 1-ply `_continuationHistory` for the opponent's prior quiet move when a node fails low (`bestScore <= alphaOrig`).
 
 ### `v1.3.30` (2026-12-17) — Enhanced IIR on Cut/PV Nodes Only (+5.13 Elo / +8.97 nElo)
 - **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.30.md`](RELEASE_v1.3.30.md))

@@ -1947,6 +1947,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.29_20261217_114257.pgn",
       "notes": "Enhanced IIR on Cut/PV Nodes Only (+5.13 logistic Elo / +8.97 fastchess nElo, 94.88% LOS)"
+    },
+    "v1.3.31": {
+      "version": "v1.3.31",
+      "date": "2026-12-17",
+      "estimated_elo": 3587,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.30 (Known Elo: 3582)",
+      "score": "2028.0 / 4000",
+      "wins": 922,
+      "losses": 866,
+      "draws": 2212,
+      "perf_percent": 50.7,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.30_20261217_131006.pgn",
+      "notes": "Fail-Low Parent History Bonus (+4.86 logistic Elo / +8.60 fastchess nElo, 94.13% LOS)"
     }
   }
 }

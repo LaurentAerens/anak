@@ -2313,6 +2313,22 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
             }
 
+            // Fail-low parent history bonus (Idea 3.10): opponent's previous quiet move caused us to fail low
+            if (bestScore <= alphaOrig && ply >= 1 && _stack[ply].ExcludedMove.IsNull &&
+                prev1Piece != Piece.None && !_stack[ply - 1].CurrentMove.IsNull &&
+                !_stack[ply - 1].CurrentMove.IsCapture && !_stack[ply - 1].CurrentMove.IsPromotion)
+            {
+                int priorBonus = HistoryTable.CalculateBonus(depth) >> 2;
+                if (priorBonus > 0)
+                {
+                    _history.Update(board.SideToMove.Opponent(), _stack[ply - 1].CurrentMove, priorBonus);
+                    if (prev2Piece != Piece.None && prev2To != Square.None)
+                    {
+                        _continuationHistory.Update1Ply(prev2Piece, prev2To, prev1Piece, prev1To, priorBonus);
+                    }
+                }
+            }
+
             // Transposition Table store (Exact or UpperBound)
             if (_stack[ply].ExcludedMove.IsNull)
             {
