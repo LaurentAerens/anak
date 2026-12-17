@@ -1844,8 +1844,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
             }
 
-            // 5. Internal Iterative Reductions (IIR): depth >= 3 and no TT move -> depth--
-            if (depth >= 3 && ttMove.IsNull)
+            // 5. Internal Iterative Reductions (IIR) on PV/Cut nodes when TT move is missing or stale (Idea 2.2)
+            if ((isPv || cutNode) && depth >= 4 && (ttMove.IsNull || (ttHit && entry.Depth + 4 < depth)))
             {
                 depth--;
             }

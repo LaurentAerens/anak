@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.29` (Estimated Rating: **3577 ± 6 Elo (1T)** — `+3.21` Elo / `+5.67` nElo Singular Search Multi-Cut)  
+> **Current Active Version:** `v1.3.30` (Estimated Rating: **3582 ± 6 Elo (1T)** — `+5.13` Elo / `+8.97` nElo Enhanced IIR on Cut/PV Nodes)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.30` (2026-12-17) — Enhanced IIR on Cut/PV Nodes Only (+5.13 Elo / +8.97 nElo)
+- **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.30.md`](RELEASE_v1.3.30.md))
+- **Estimated Elo:** **3582 &plusmn; 6** (**`+5.13 ± 6.15` logistic Elo** / **`+8.97 ± 10.77` fastchess nElo** vs `v1.3.29` in 4,000 games at `5+0.05`, **`94.88%` LOS**)
+- **Validation (`v1.3.30` vs `v1.3.29`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2029.5 / 4000` (`50.74%`, `934W / 875L / 2191D`, `Ptnml(0-2): [42, 452, 957, 503, 46]`, `LLR: +0.53`).
+- **Highlights:**
+  - **Enhanced IIR (`AlphaBetaEngine.cs`):** Applies `depth--` on `(isPv || cutNode) && depth >= 4` when `ttMove.IsNull` or `ttHit && entry.Depth + 4 < depth`.
 
 ### `v1.3.29` (2026-12-17) — Singular Search Multi-Cut Pruning (+3.21 Elo / +5.67 nElo)
 - **Category:** Search & Pruning Patch Release (Full Notes: [`RELEASE_v1.3.29.md`](RELEASE_v1.3.29.md))

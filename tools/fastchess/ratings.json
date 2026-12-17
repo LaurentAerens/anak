@@ -1932,6 +1932,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.28_20261217_101524.pgn",
       "notes": "Singular Search Multi-Cut Pruning (+3.21 logistic Elo / +5.67 fastchess nElo, 84.89% LOS)"
+    },
+    "v1.3.30": {
+      "version": "v1.3.30",
+      "date": "2026-12-17",
+      "estimated_elo": 3582,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.29 (Known Elo: 3577)",
+      "score": "2029.5 / 4000",
+      "wins": 934,
+      "losses": 875,
+      "draws": 2191,
+      "perf_percent": 50.74,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.29_20261217_114257.pgn",
+      "notes": "Enhanced IIR on Cut/PV Nodes Only (+5.13 logistic Elo / +8.97 fastchess nElo, 94.88% LOS)"
     }
   }
 }
