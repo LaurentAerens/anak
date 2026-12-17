@@ -1917,6 +1917,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.27_20261217_084249.pgn",
       "notes": "High-Margin depth+1 History Bonus (+1.39 logistic Elo / +2.42 fastchess nElo, 67.01% LOS)"
+    },
+    "v1.3.29": {
+      "version": "v1.3.29",
+      "date": "2026-12-17",
+      "estimated_elo": 3577,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.28 (Known Elo: 3574)",
+      "score": "2018.5 / 4000",
+      "wins": 905,
+      "losses": 868,
+      "draws": 2227,
+      "perf_percent": 50.46,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.28_20261217_101524.pgn",
+      "notes": "Singular Search Multi-Cut Pruning (+3.21 logistic Elo / +5.67 fastchess nElo, 84.89% LOS)"
     }
   }
 }

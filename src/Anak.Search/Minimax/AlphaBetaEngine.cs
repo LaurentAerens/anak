@@ -1921,6 +1921,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 {
                     singularExtension = (!isPv && ttScore >= beta) ? 2 : 1;
                 }
+                else if (singularBeta >= beta)
+                {
+                    return singularBeta;
+                }
                 else if (ttScore >= beta)
                 {
                     // Negative extension: TT move is not singular despite beating beta
