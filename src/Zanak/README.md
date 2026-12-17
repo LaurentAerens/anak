@@ -208,3 +208,12 @@ Measured with `Threads=1` on [`openings.epd`](../../tools/fastchess/openings.epd
 | `10+0.1` | 30 | 43.33% | 13-17-0 | `-46.60 ± 114.91` | **~1273** | 20.18% |
 
 ![Zanak Elo vs Time Control](../../docs/zanak-v0.0.4-elo-tc.png)
+
+---
+
+## Author & License
+
+<img align="right" width="140" src="../../assets/zanak-logo.jpg" alt="Zanak Chess Engine Logo" />
+
+- **Author**: **Laurent Aerens** (Belgium) — [@laerens](https://github.com/laerens)
+- **License**: Licensed under the **[GNU General Public License v3.0](../../LICENSE)** (GPLv3).
