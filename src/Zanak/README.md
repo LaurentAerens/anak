@@ -62,7 +62,7 @@ Every recorded trajectory position is eligible for agent work:
 
 ### Phase 3: Dual-Role Worker Exploration (Refutation & Promotion Squads)
 A pool of asynchronous background threads pops crosspoints from a prioritized `ZapWorkQueue`:
-- **Resumable batches:** `MaxSiblingExploration` (default 2) limits new sibling spines per pickup, not the total number of alternatives. The original continuation is traced once per work revision. Deferred siblings return to the queue; subsequent batches merge their children into the tree without deleting earlier siblings or their descendants. A longer horizon or back-credit revision waits for the current batch to release its lease before fresh work can start.
+- **Resumable batches:** `MaxSiblingExploration` (default `1`, reduced from `2` in `v1.3.12`) limits new sibling spines per pickup, not the total number of alternatives. The original continuation is traced once per work revision. Deferred siblings return to the queue; subsequent batches merge their children into the tree without deleting earlier siblings or their descendants. A longer horizon or back-credit revision waits for the current batch to release its lease before fresh work can start.
 - **Refutation Squads (`isOpponentTurn == true`):**
   - Search for opponent sibling moves at ply $k$ that disprove the engine's line.
   - If any sibling achieves a worse score for the engine than the baseline spine, the line is **refuted**.
@@ -133,11 +133,11 @@ To avoid the CPU cost of allocating and generating all legal moves along the spi
 
 Piece evasions keep their existing destination order but validate safety after moving, without falling back blindly to an attacked square. If no sound escape exists, the policy also tries capturing an attacker with another piece, provided that removes the threat. These are local bitboard/SEE rules, not a multi-ply search.
 
-The work queue gives the **first batch** of eligible Ply 1 adversarial refutations strict precedence over deeper crosspoints and promotions. After one batch, unfinished siblings return to ordinary ranking so quiet root alternatives cannot monopolize pickup ahead of a deeper tactical discrepancy. Remaining siblings stay eligible; a deeper revision starts a fresh first batch. There is no parent-versus-leaf dormant gate. Only stale generations are excluded. Spines are never pruned: pruning happens only in the root filter, before spine creation. A demoted, refuted or dead spine keeps all its crosspoints, and its lower score just ranks them lower for pickup. Its traces also run to their full horizon. Shock, tactical features, score, proximity, and diversity ordering applies within each priority class. A shared pickup increments the counts of all linked spines.
+The work queue splits each root spine into dual-role heaps (`Refutation` vs `Promotion`) with dead-edge eviction and gives the **first batch** of eligible Ply 1 adversarial refutations strict precedence over deeper crosspoints and promotions. After one batch, unfinished siblings return to ordinary ranking so quiet root alternatives cannot monopolize pickup ahead of a deeper tactical discrepancy. Remaining siblings stay eligible; a deeper revision starts a fresh first batch. There is no parent-versus-leaf dormant gate. Only stale generations are excluded. Spines are never pruned: pruning happens only in the root filter, before spine creation. A demoted, refuted or dead spine keeps all its crosspoints, and its lower score just ranks them lower for pickup. Its traces also run to their full horizon. Shock, tactical features, score, proximity, diversity, and SPSA-tuned live role/principal-line boosts (`LeaderRefutationBoost`, `ContenderPromotionBoost`, `PrincipalLineBoost`, `MultiSpineBonus`) apply within each priority class. A shared pickup increments the counts of all linked spines.
 
 Material scheduling signals use capture-only generation outside check and full legal evasions in check. This avoids generating unrelated quiet moves while retaining the same missed-capture/hanging-piece signal; it does not change crosspoint eligibility.
 
-Within each class, pickup also subtracts estimated next-batch cost (`remaining horizon * next batch size * PickupCostWeight`, default weight 2) and a per-completed-batch diversity penalty. Set `PickupCostWeight=0` to disable the cost term for comparisons. Unknown sibling counts initially use the configured batch size. These are scheduling estimates, not measured CPU time or proofs of move quality. Agent siblings are ordered by TT hint, promotion, captures/SEE and checks; this does not introduce candidate evaluation into the single-move greedy spine policy.
+Within each class, pickup also subtracts estimated next-batch cost (`remaining horizon * next batch size * PickupCostWeight`, default weight 2) and a per-completed-batch diversity penalty. Set `PickupCostWeight=0` to disable the cost term for comparisons. Unknown sibling counts initially use the configured batch size. These are scheduling estimates, not measured CPU time or proofs of move quality. Agent siblings are ordered by TT hint, promotion, captures/SEE, checks, and quiet sibling/killer history; this does not introduce candidate evaluation into the single-move greedy spine policy.
 
 `InterleaveRootSeeding` is an experimental UCI check option, **false by default**. When enabled, the caller processes at most one queued batch after publishing each root spine, before seeding the next root. Background agents remain parked during this phase, so a partially initialized root cannot be observed by a worker. Seeding and agent work alternate rather than racing, and each batch yields back to root coverage. The usual worker pool starts after seeding. Compare both modes; interleaving can delay full root coverage and has not been demonstrated to improve Elo.
 
@@ -145,7 +145,7 @@ Short-clock validation (2026-11-13) keeps this option **off**: 1,080 warmed, unt
 
 An earlier 250-game `1+0.01` comparison scored 53.4% for interleaving, but its estimated +23.66 +/- 35.88 Elo was inconclusive. The short-clock coverage failure blocks unconditional default activation; the longer SPRT was not started. A future budget-aware variant needs its own coverage and playing-strength validation rather than assuming this result transfers to it.
 
-With no fixed depth limit, the search is time-driven. Spine horizons deepen up to 32 plies, both when the queue runs low and on a time schedule, and at that cap every candidate is re-deepened in score order. Every agent-traced continuation becomes a subspine in a spine tree (`ZapSpineTree`), and each subspine position becomes a new crosspoint. Values back up through the tree one picked crosspoint at a time, so the queue practically never runs empty and the time limit ends the search. The queue is capped at `MaxQueueEntries`. UCI `go depth N` replaces the clock's depth choice: spines are N plies, the horizon does not grow with time, and the time limits are unchanged. Before `bestmove`, Zanak emits `info string zap exit <reason> drain <reason> depth … time used/soft agents … improved … spliced … entries … subspine-positions … tree-nodes … capped … pending …`. This shows why the search stopped, how many agents found a better sibling, how many tree expansions changed a root value, and how large the tree and queue grew.
+With no fixed depth limit, the search is time-driven. Spine horizons deepen up to 32 plies, both when the queue runs low and on a time schedule, and at that cap every candidate is re-deepened in score order. Every agent-traced continuation becomes a subspine in a spine tree (`ZapSpineTree`), and each subspine position becomes a new crosspoint. Values back up through the tree one picked crosspoint at a time, so the queue practically never runs empty and the time limit ends the search. The queue is capped at `MaxQueueEntries`. UCI `go depth N` replaces the clock's depth choice: spines are N plies, the horizon does not grow with time, and the time limits are unchanged. UCI `go nodes` is explicitly rejected with `info string error: 'go nodes' is not supported by Zanak (ZAP uses time/depth budgets, not node limits)` and `bestmove 0000`. Before `bestmove`, Zanak emits `info string zap exit <reason> drain <reason> depth … time used/soft agents … improved … spliced … entries … subspine-positions … tree-nodes … capped … pending …`. This shows why the search stopped, how many agents found a better sibling, how many tree expansions changed a root value, and how large the tree and queue grew.
 
 ### 4.2. `ZapProbe` (The Linear Tracer)
 `ZapProbe.Trace` is the computational engine of ZAP:
@@ -197,17 +197,27 @@ As demonstrated in recent benchmark runs against Stockfish 1320:
 3. **Throughput vs. Horizon:**
    - ZAP requires high node throughput on single cores. Bitboard intrinsics (`BMI2`, `AVX2`) and vectorized SEE are critical to keeping spine tracing sub-microsecond.
 
-### Time-Control Elo Profile (`v0.0.4` vs `Stockfish-1320`)
+### Time-Control Elo Profile (`v1.3.12+` vs `Stockfish-1500`)
 
-Measured with `Threads=1` on [`openings.epd`](../../tools/fastchess/openings.epd) against Stockfish (`UCI_LimitStrength=true`, `UCI_Elo=1320`):
+Measured with `Threads=1`, `Hash=64`, `concurrency=12` on [`openings.epd`](../../tools/fastchess/openings.epd) against Stockfish 19 (`UCI_LimitStrength=true`, `UCI_Elo=1500`):
 
-| Time Control | Games | Score | W-L-D | Elo vs SF-1320 | Est. Elo | LOS |
+| Time Control | Games | Score | W-L-D | Logistic Elo vs SF-1500 | Est. nElo | LOS |
 |---|---:|---:|---:|---:|---:|---:|
-| `1+0.01` | 100 | 56.00% | 52-40-8 | `+41.89 ± 69.02` | **~1362** | 88.83% |
-| `5+0.05` | 50 | 60.00% | 28-18-4 | `+70.44 ± 101.42` | **~1390** | 92.55% |
-| `10+0.1` | 30 | 43.33% | 13-17-0 | `-46.60 ± 114.91` | **~1273** | 20.18% |
+| `1+0.01` | 100 | 57.00% | 56-42-2 | `+48.96 ± 69.02` | **~1535** | 94.81% |
+| `3+0.03` | 100 | 54.00% | 50-42-8 | `+27.85 ± 66.32` | **~1503** | 76.49% |
+| `5+0.05` | 100 | 48.50% | 47-50-3 | `-10.43 ± 67.95` | **~1497** | 38.78% |
 
-![Zanak Elo vs Time Control](../../docs/zanak-v0.0.4-elo-tc.png)
+*(0 crashes across 300 games; `5+0.05` had 9 timeouts.)*
+
+### Strength & Release Progression (Current: `v1.3.12`)
+
+- **Calibrated Anchor (`v1.3.0` vs `Stockfish-1450`, `1+0.01`, `Threads=1`, 200 games):** `92.0 / 200` (`46.00%`), **`1439 ± 34` nElo** (`1422 ± 48` logistic Elo; see [`ZANAK_RELEASE_v1.3.0.md`](../../docs/releases/ZANAK_RELEASE_v1.3.0.md)).
+- **Subsequent Self-Play Gains (`v1.3.2`–`v1.3.12`):**
+  - `v1.3.2`–`v1.3.8`: `+49` Elo (principal-line priority & killer/quiet history), `+97` Elo (`+49%` 1T / `+63%` 4T NPS via reusable `Board`), `+43` Elo (LVA recaptures & safety guards), `+38` Elo (Step 25 fallback scoring), `+19` Elo (safe pawn fork rule), `+15` Elo (winning queenless endgame check skip).
+  - [`v1.3.9`](../../docs/releases/ZANAK_RELEASE_v1.3.9.md): **`+71.89 ± 30.14` Elo** (`1+0.01`, 500 games) / **`+115.23 ± 44.12` Elo** (`3+0.03`, 250 games) via dual-role crosspoint heaps, dead-edge eviction, and principal-line pickup.
+  - [`v1.3.10`](../../docs/releases/ZANAK_RELEASE_v1.3.10.md): **`+25.06 ± 42.52` Elo** (`3+0.03`, 250 games) / **`+5.56 ± 29.41` Elo** (`1+0.01`, 500 games) via SPSA-tuned pickup weights and `MaxSiblingExploration=2`.
+  - [`v1.3.11`](../../docs/releases/ZANAK_RELEASE_v1.3.11.md): Protocol-hygiene patch rejecting unsupported `go nodes`.
+  - [`v1.3.12`](../../docs/releases/ZANAK_RELEASE_v1.3.12.md): **`+10.43 ± 29.07` Elo** (`1+0.01`, 500 games) by reducing `MaxSiblingExploration` to `1` and removing unused UCI parameters.
 
 ---
 
