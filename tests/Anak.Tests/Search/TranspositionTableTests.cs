@@ -13,7 +13,7 @@ public class TranspositionTableTests
         ulong key = 0x123456789ABCDEF0UL;
         Move move = new Move(Square.E2, Square.E4, MoveType.DoublePawnPush);
 
-        tt.Store(key, move, depth: 8, score: 65, age: tt.CurrentAge, flags: TTFlags.Exact, expertId: 0, staticEval: 42);
+        tt.Store(key, move, depth: 8, score: 65, age: tt.CurrentAge, flags: TTFlags.Exact, staticEval: 42);
 
         bool found = tt.TryGet(key, out TTEntry entry);
         Assert.True(found);
@@ -168,31 +168,5 @@ public class TranspositionTableTests
 
         Assert.True(tt.TryGet(key3, out var e3));
         Assert.Equal(move3, e3.BestMove);
-    }
-
-    [Fact]
-    public void StoreAndRetrieve_ExpertId_PreservedAndIsolated()
-    {
-        var tt = new TranspositionTable(1);
-        ulong key = 0xFEEDFACECAFEBEEFUL;
-        Move move = new Move(Square.E2, Square.E4);
-
-        tt.Store(key, move, depth: 6, score: 120, age: tt.CurrentAge, flags: TTFlags.Exact, expertId: 4);
-
-        Assert.True(tt.TryGet(key, out var entry));
-        Assert.Equal(key, entry.Key);
-        Assert.Equal(move, entry.BestMove);
-        Assert.Equal(6, entry.Depth);
-        Assert.Equal(120, entry.Score);
-        Assert.Equal(4, entry.ExpertId);
-
-        Move move2 = new Move(Square.D2, Square.D4);
-        tt.Store(key, move2, depth: 7, score: 85, age: tt.CurrentAge, flags: TTFlags.Exact, expertId: 0);
-
-        Assert.True(tt.TryGet(key, out var updated));
-        Assert.Equal(move2, updated.BestMove);
-        Assert.Equal(7, updated.Depth);
-        Assert.Equal(85, updated.Score);
-        Assert.Equal(0, updated.ExpertId);
     }
 }

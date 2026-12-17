@@ -148,7 +148,7 @@ public sealed class UciHandler
 
         if (_adapter.Evaluator is Anak.Data.Nnue.MultiTierNnueEvaluator nnue && nnue.IsActive)
         {
-            SendLine($"info string NNUE active: [MoE: {nnue.HasMoeModel}, Open: {nnue.HasOpenModel}, Closed: {nnue.HasClosedModel}] ({nnue.NnueDirectory})");
+            SendLine($"info string NNUE active ({nnue.NnueDirectory})");
         }
         else
         {
@@ -383,7 +383,7 @@ public sealed class UciHandler
 
         if (evaluator is Anak.Data.Nnue.MultiTierNnueEvaluator nnue && nnue.IsActive)
         {
-            SendLine($"info string Evaluator: Multi-Expert NNUE (MoE: {nnue.HasMoeModel}, Open: {nnue.HasOpenModel}, Closed: {nnue.HasClosedModel})");
+            SendLine($"info string Evaluator: NNUE ({nnue.NnueDirectory})");
         }
         else
         {

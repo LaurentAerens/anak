@@ -10,7 +10,7 @@ namespace Zanak.Search;
 /// (read-only, shared by all workers) with its own 64-byte aligned accumulator stack and Finny table.
 /// </summary>
 [SkipLocalsInit]
-public sealed unsafe class ZanakNnueEvaluator : IMultiTierEvaluator, IIncrementalEvaluator, IDisposable
+public sealed unsafe class ZanakNnueEvaluator : IIncrementalEvaluator, IDisposable
 {
     private const int MaxStackDepth = 254;
 
@@ -53,25 +53,12 @@ public sealed unsafe class ZanakNnueEvaluator : IMultiTierEvaluator, IIncrementa
     public MultiTierNnueEvaluator Networks => _networks;
     public bool IsActive => _networks.IsActive;
     public string NnueDirectory => _networks.NnueDirectory;
-    public NnueExpertType ActiveRootExpert { get; private set; } = NnueExpertType.Closed;
-    public bool IsUnifiedMoE => _networks.IsUnifiedMoE;
-    public bool HasMoeModel => _networks.HasMoeModel;
 
     public IIncrementalEvaluator CreateWorkerInstance() =>
         new ZanakNnueEvaluator(_networks, ownsNetworks: false)
         {
-            ActiveRootExpert = ActiveRootExpert,
             _rootWeights = _rootWeights
         };
-
-    public NnueExpertType ClassifyBoard(in Board board) => _networks.ClassifyBoard(in board);
-
-    public void SetRootTopology(in Board rootBoard)
-    {
-        ActiveRootExpert = _networks.ClassifyBoard(in rootBoard);
-        _rootWeights = _networks.ActiveWeights;
-        _stackDepth = -1;
-    }
 
     public void ResetAccumulatorStack(in Board board)
     {
@@ -92,7 +79,8 @@ public sealed unsafe class ZanakNnueEvaluator : IMultiTierEvaluator, IIncrementa
 
     public void InitSearch(in Board rootBoard)
     {
-        SetRootTopology(in rootBoard);
+        _rootWeights = _networks.ActiveWeights;
+        _stackDepth = -1;
         ResetAccumulatorStack(in rootBoard);
     }
 

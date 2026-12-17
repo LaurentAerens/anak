@@ -77,31 +77,6 @@ public sealed class UciEngineAdapter
                 nnue.NnueDirectory = path;
                 nnue.LoadFromDirectory(path);
             };
-
-            // Tunable expert routing: rebuild the immutable routing config whenever any routing option changes
-            void RebuildRouting()
-            {
-                string order = _options.ExpertRouteOrder.Value;
-                if (!ExpertRouting.TryParseOrder(order, out _))
-                {
-                    // Invalid order string: keep the previous routing untouched
-                    return;
-                }
-
-                nnue.Routing = new ExpertRouting(
-                    order,
-                    _options.ExpertEndgameMaxPieces.Value,
-                    _options.ExpertImbalanceMargin.Value,
-                    _options.ExpertOpenThreshold.Value / 100.0f,
-                    _options.ExpertAttackMinOpenness.Value / 100.0f);
-            }
-
-            RebuildRouting();
-            _options.ExpertRouteOrder.ValueChanged += _ => RebuildRouting();
-            _options.ExpertEndgameMaxPieces.ValueChanged += _ => RebuildRouting();
-            _options.ExpertImbalanceMargin.ValueChanged += _ => RebuildRouting();
-            _options.ExpertOpenThreshold.ValueChanged += _ => RebuildRouting();
-            _options.ExpertAttackMinOpenness.ValueChanged += _ => RebuildRouting();
         }
 
         // Wire Syzygy tablebases
@@ -218,7 +193,6 @@ public sealed class UciEngineAdapter
             _alphaBetaEngine.Search(in b, new SearchLimits { Depth = 1 });
             _alphaBetaEngine.TranspositionTable.Clear();
             _alphaBetaEngine.ClearHistory();
-            _alphaBetaEngine.ResetLastRootExpert();
         }
     }
 
@@ -233,7 +207,6 @@ public sealed class UciEngineAdapter
             StopSearchInternal();
             _alphaBetaEngine.TranspositionTable.Clear();
             _alphaBetaEngine.ClearHistory();
-            _alphaBetaEngine.ResetLastRootExpert();
             _gameMoves.Clear();
             _board = Fen.Parse(Fen.StartPosition);
         }

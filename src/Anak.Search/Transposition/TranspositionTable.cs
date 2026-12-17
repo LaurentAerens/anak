@@ -86,9 +86,9 @@ public struct TTRawSlot
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Write(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, byte expertId, short staticEval)
+    public void Write(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, short staticEval)
     {
-        TTEntry.Pack(key, bestMove, depth, score, age, flags, expertId, staticEval, out ulong keyXor, out ulong dataLo, out uint dataHi);
+        TTEntry.Pack(key, bestMove, depth, score, age, flags, staticEval, out ulong keyXor, out ulong dataLo, out uint dataHi);
         WriteRaw(keyXor, dataLo, dataHi);
     }
 }
@@ -271,7 +271,7 @@ public sealed unsafe class TranspositionTable : IDisposable
     /// Stores or updates an entry for Minimax / Alpha-Beta search.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Store(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, byte expertId = 0, short staticEval = short.MinValue)
+    public void Store(ulong key, Move bestMove, byte depth, short score, byte age, TTFlags flags, short staticEval = short.MinValue)
     {
         ref TTCluster cluster = ref GetCluster(key);
 
@@ -279,80 +279,77 @@ public sealed unsafe class TranspositionTable : IDisposable
         bool v0 = cluster.Slot0.TryReadRaw(out ulong k0, out ulong lo0, out uint hi0);
         if (v0 && k0 == key)
         {
-            UpdateSlot(ref cluster.Slot0, key, lo0, hi0, bestMove, depth, score, age, flags, expertId, staticEval);
+            UpdateSlot(ref cluster.Slot0, key, lo0, hi0, bestMove, depth, score, age, flags, staticEval);
             return;
         }
 
         bool v1 = cluster.Slot1.TryReadRaw(out ulong k1, out ulong lo1, out uint hi1);
         if (v1 && k1 == key)
         {
-            UpdateSlot(ref cluster.Slot1, key, lo1, hi1, bestMove, depth, score, age, flags, expertId, staticEval);
+            UpdateSlot(ref cluster.Slot1, key, lo1, hi1, bestMove, depth, score, age, flags, staticEval);
             return;
         }
 
         bool v2 = cluster.Slot2.TryReadRaw(out ulong k2, out ulong lo2, out uint hi2);
         if (v2 && k2 == key)
         {
-            UpdateSlot(ref cluster.Slot2, key, lo2, hi2, bestMove, depth, score, age, flags, expertId, staticEval);
+            UpdateSlot(ref cluster.Slot2, key, lo2, hi2, bestMove, depth, score, age, flags, staticEval);
             return;
         }
 
         // Prefer uninitialized / invalid slot
         if (!v0)
         {
-            cluster.Slot0.Write(key, bestMove, depth, score, age, flags, expertId, staticEval);
+            cluster.Slot0.Write(key, bestMove, depth, score, age, flags, staticEval);
             return;
         }
 
         if (!v1)
         {
-            cluster.Slot1.Write(key, bestMove, depth, score, age, flags, expertId, staticEval);
+            cluster.Slot1.Write(key, bestMove, depth, score, age, flags, staticEval);
             return;
         }
 
         if (!v2)
         {
-            cluster.Slot2.Write(key, bestMove, depth, score, age, flags, expertId, staticEval);
+            cluster.Slot2.Write(key, bestMove, depth, score, age, flags, staticEval);
             return;
         }
 
         // Score each slot by replacement priority (lower = better to replace):
-        // older age < different expert < shallower depth
-        int s0 = ReplacementScore(lo0, hi0, age, expertId);
-        int s1 = ReplacementScore(lo1, hi1, age, expertId);
-        int s2 = ReplacementScore(lo2, hi2, age, expertId);
+        // older age < shallower depth
+        int s0 = ReplacementScore(lo0, age);
+        int s1 = ReplacementScore(lo1, age);
+        int s2 = ReplacementScore(lo2, age);
 
         if (s0 <= s1 && s0 <= s2)
         {
-            cluster.Slot0.Write(key, bestMove, depth, score, age, flags, expertId, staticEval);
+            cluster.Slot0.Write(key, bestMove, depth, score, age, flags, staticEval);
         }
         else if (s1 <= s2)
         {
-            cluster.Slot1.Write(key, bestMove, depth, score, age, flags, expertId, staticEval);
+            cluster.Slot1.Write(key, bestMove, depth, score, age, flags, staticEval);
         }
         else
         {
-            cluster.Slot2.Write(key, bestMove, depth, score, age, flags, expertId, staticEval);
+            cluster.Slot2.Write(key, bestMove, depth, score, age, flags, staticEval);
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int ReplacementScore(ulong dataLo, uint dataHi, byte age, byte expertId)
+    private static int ReplacementScore(ulong dataLo, byte age)
     {
         byte entryAge = (byte)(dataLo >> 56);
         byte entryDepth = (byte)(dataLo >> 48);
-        byte entryExpert = (byte)(dataHi >> 8);
         int ageBonus = entryAge == age ? 512 : 0;
-        int expertBonus = entryExpert == expertId ? 256 : 0;
-        return ageBonus + expertBonus + entryDepth;
+        return ageBonus + entryDepth;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void UpdateSlot(ref TTRawSlot slot, ulong key, ulong existingLo, uint existingHi, Move bestMove, byte depth, short score, byte age, TTFlags flags, byte expertId, short staticEval)
+    private static void UpdateSlot(ref TTRawSlot slot, ulong key, ulong existingLo, uint existingHi, Move bestMove, byte depth, short score, byte age, TTFlags flags, short staticEval)
     {
         byte existingDepth = (byte)(existingLo >> 48);
         byte existingAge = (byte)(existingLo >> 56);
-        byte existingExpert = (byte)(existingHi >> 8);
         Move existingMove = new Move((ushort)(existingLo >> 32));
         short existingStaticEval = (short)(ushort)(existingLo >> 16);
 
@@ -360,17 +357,15 @@ public sealed unsafe class TranspositionTable : IDisposable
         short newScore = (short)(ushort)existingLo;
         TTFlags newFlags = (TTFlags)(byte)existingHi;
         byte newAge = existingAge;
-        byte newExpert = existingExpert;
         Move newMove = existingMove;
         short newStaticEval = existingStaticEval;
 
-        if (flags == TTFlags.Exact || depth >= existingDepth || existingAge != age || existingExpert != expertId)
+        if (flags == TTFlags.Exact || depth >= existingDepth || existingAge != age)
         {
             newDepth = depth;
             newScore = score;
             newFlags = flags;
             newAge = age;
-            newExpert = expertId;
 
             if (bestMove != Move.Null)
             {
@@ -387,7 +382,7 @@ public sealed unsafe class TranspositionTable : IDisposable
             newStaticEval = staticEval;
         }
 
-        TTEntry.Pack(key, newMove, newDepth, newScore, newAge, newFlags, newExpert, newStaticEval, out ulong keyXor, out ulong newLo, out uint newHi);
+        TTEntry.Pack(key, newMove, newDepth, newScore, newAge, newFlags, newStaticEval, out ulong keyXor, out ulong newLo, out uint newHi);
         if (newLo == existingLo && newHi == existingHi)
         {
             return;

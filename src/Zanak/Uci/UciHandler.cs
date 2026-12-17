@@ -484,8 +484,7 @@ public sealed class UciHandler : IDisposable
                 {
                     if (_search.NnueEvaluator is { } nnue)
                     {
-                        nnue.SetRootTopology(in searchBoard);
-                        SendLine($"info string NNUE active directory {nnue.NnueDirectory} expert {nnue.ActiveRootExpert}");
+                        SendLine($"info string NNUE active directory {nnue.NnueDirectory}");
                     }
                     Move bestMove = _search.Search(
                         in searchBoard,

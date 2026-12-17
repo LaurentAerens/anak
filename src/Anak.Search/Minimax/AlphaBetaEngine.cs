@@ -68,7 +68,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     private readonly Move[] _rootAllowedMoves = new Move[MoveList.MaxMoves];
     private int _rootAllowedCount;
     private bool _hasRootAllowedMoves;
-    private NnueExpertType? _lastRootExpert;
     private ulong _nodeLimit;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -425,14 +424,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     }
 
     /// <summary>
-    /// Resets the remembered neural expert type across game boundaries.
-    /// </summary>
-    public void ResetLastRootExpert()
-    {
-        _lastRootExpert = null;
-    }
-
-    /// <summary>
     /// Executes Alpha-Beta / PVS search for the given board position within the specified limits.
     /// </summary>
     public string SearchTraceFile { get; set; } = string.Empty;
@@ -468,26 +459,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         // 1. Advance TT generation age
         _tt.NewSearch();
 
-        // 2. Classify and pin root neural expert if multi-tier evaluator
-        byte activeExpertId = 0;
-        if (_evaluator is IMultiTierEvaluator multiTier)
-        {
-            multiTier.SetRootTopology(in board);
-            if (!multiTier.IsUnifiedMoE)
-            {
-                activeExpertId = (byte)multiTier.ActiveRootExpert;
-
-                // Legacy 6-model mode: clear history tables on expert transition and isolate TT scores by ExpertId.
-                // Unified ArchMoE mode shares one calibrated FT & WDL scale, so history and TT remain 100% intact.
-                if (_lastRootExpert.HasValue && _lastRootExpert.Value != multiTier.ActiveRootExpert)
-                {
-                    ClearHistory();
-                }
-            }
-            _lastRootExpert = multiTier.ActiveRootExpert;
-        }
-
-        // 3. Initialize time manager & node limit
+        // 2. Initialize time manager & node limit
         _timeManager.Init(in limits, board.SideToMove, board.FullmoveNumber, BitOperations.PopCount(board.Occupied));
         _nodeLimit = limits.HasNodeLimit ? limits.Nodes : 0UL;
         _stopped = false;
@@ -500,7 +472,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
         for (int i = 0; i < _workers.Length; i++)
         {
-            _workers[i].ResetForSearch(activeExpertId);
+            _workers[i].ResetForSearch();
             _workers[i]._qsearch.SearchTrace = _searchTrace;
         }
 
@@ -768,7 +740,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         private readonly IIncrementalEvaluator? _incEval;
         private readonly TranspositionTable _tt;
         internal readonly QuiescenceSearch _qsearch;
-        private byte _activeExpertId;
         private Thread? _thread;
         private AutoResetEvent? _wakeEvent;
         private volatile bool _disposing;
@@ -886,10 +857,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _qsearch.DeltaSafetyMargin = margin;
         }
 
-        public void ResetForSearch(byte expertId)
+        public void ResetForSearch()
         {
-            _activeExpertId = expertId;
-            _qsearch.ActiveExpertId = expertId;
             _qsearch.Nodes = 0;
             Nodes = 0;
             TbHits = 0;
@@ -957,7 +926,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             long lastIterElapsed = 0;
             _incEval?.InitSearch(in board);
-            IMultiTierEvaluator? multiTier = _evaluator as IMultiTierEvaluator;
             int expectedDepth = _engine._timeManager.EstimateTargetDepth();
             int completedDepth = 0;
             Array.Clear(_rootMoveNodes);
@@ -1385,7 +1353,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _stack[0].InCheck = board.IsInCheck();
             if (!_stack[0].InCheck)
             {
-                int rawEval = (ttHit && entry.ExpertId == _activeExpertId && entry.StaticEval != short.MinValue)
+                int rawEval = (ttHit && entry.StaticEval != short.MinValue)
                     ? entry.StaticEval
                     : _evaluator.Evaluate(in board).Raw;
                 _stack[0].StaticEval = _correctionHistory.GetAdjustedEval(in board, Piece.None, Square.None, rawEval);
@@ -1566,7 +1534,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             // Store in TT
             TTFlags flag = (bestScore >= beta) ? TTFlags.LowerBound : (bestScore > alphaOrig ? TTFlags.Exact : TTFlags.UpperBound);
             Move storeMove = !rootBestMove.IsNull ? rootBestMove : ttMove;
-            _tt.Store(key, storeMove, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(bestScore, 0), _tt.CurrentAge, flag, _activeExpertId);
+            _tt.Store(key, storeMove, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(bestScore, 0), _tt.CurrentAge, flag);
 
             return bestScore;
         }
@@ -1732,7 +1700,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     if (tbScore >= beta) flag = TTFlags.LowerBound;
                     else if (tbScore <= alpha) flag = TTFlags.UpperBound;
 
-                    _tt.Store(key, Move.Null, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(tbScore, ply), _tt.CurrentAge, flag, _activeExpertId);
+                    _tt.Store(key, Move.Null, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(tbScore, ply), _tt.CurrentAge, flag);
 
                     return tbScore;
                 }
@@ -1742,10 +1710,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             bool ttHit = _tt.TryGet(key, out TTEntry entry);
             Move ttMove = ttHit ? entry.BestMove : Move.Null;
             int ttScore = ttHit ? TTEntry.ScoreFromTt(entry.Score, ply) : 0;
-            bool ttExpertMatch = ttHit && entry.ExpertId == _activeExpertId;
 
-            // TT Cutoff for non-PV nodes (only when evaluation expert matches active root expert and no prior game-history occurrence)
-            if (!isPv && !hasPriorOccurrence && ttExpertMatch && entry.Depth >= depth && _stack[ply].ExcludedMove.IsNull)
+            // TT Cutoff for non-PV nodes (when no prior game-history occurrence)
+            if (!isPv && !hasPriorOccurrence && ttHit && entry.Depth >= depth && _stack[ply].ExcludedMove.IsNull)
             {
                 if (entry.Flags == TTFlags.Exact) return ttScore;
                 if (entry.Flags == TTFlags.LowerBound && ttScore >= beta)
@@ -1779,7 +1746,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             int eval = -Value.InfiniteValue;
             if (!inCheck)
             {
-                if (ttExpertMatch && entry.StaticEval != short.MinValue)
+                if (ttHit && entry.StaticEval != short.MinValue)
                 {
                     rawEval = entry.StaticEval;
                 }
@@ -1790,7 +1757,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 staticEval = _correctionHistory.GetAdjustedEval(in board, prev1Piece, prev1To, prev2Piece, prev2To, rawEval);
                 eval = staticEval;
 
-                if (ttExpertMatch)
+                if (ttHit)
                 {
                     if (entry.Flags == TTFlags.Exact)
                     {
@@ -1924,10 +1891,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
             }
 
-            // 10. Singular Extensions (requires matching expert score)
+            // 10. Singular Extensions
             int singularExtension = 0;
             if (depth >= 6 && ply > 0 && ply < 2 * _rootDepth && depth < MaxSearchDepth - 2 &&
-                ttExpertMatch && !entry.BestMove.IsNull &&
+                ttHit && !entry.BestMove.IsNull &&
                 Math.Abs(ttScore) < TTEntry.MateBound &&
                 entry.Depth >= depth - 3 && entry.Flags != TTFlags.UpperBound &&
                 _stack[ply].ExcludedMove.IsNull)
@@ -2260,7 +2227,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             if (_stack[ply].ExcludedMove.IsNull)
                             {
                                 short evalShort = TTEntry.ClampEval(rawEval);
-                                _tt.Store(key, move, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(score, ply), _tt.CurrentAge, TTFlags.LowerBound, _activeExpertId, evalShort);
+                                _tt.Store(key, move, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(score, ply), _tt.CurrentAge, TTFlags.LowerBound, evalShort);
                             }
 
                             return score;
@@ -2297,7 +2264,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 TTFlags flag = (bestScore > alphaOrig) ? TTFlags.Exact : TTFlags.UpperBound;
                 Move storeMove = (flag == TTFlags.Exact) ? bestMove : Move.Null;
                 short evalShort = TTEntry.ClampEval(rawEval);
-                _tt.Store(key, storeMove, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(bestScore, ply), _tt.CurrentAge, flag, _activeExpertId, evalShort);
+                _tt.Store(key, storeMove, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(bestScore, ply), _tt.CurrentAge, flag, evalShort);
             }
 
             return bestScore;
@@ -2386,7 +2353,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                 if (pcScore >= probCutBeta)
                 {
-                    _tt.Store(key, pcMove, (byte)Math.Clamp(probCutDepth, 0, 255), TTEntry.ScoreToTt(pcScore, ply), _tt.CurrentAge, TTFlags.LowerBound, _activeExpertId);
+                    _tt.Store(key, pcMove, (byte)Math.Clamp(probCutDepth, 0, 255), TTEntry.ScoreToTt(pcScore, ply), _tt.CurrentAge, TTFlags.LowerBound);
                     result = pcScore;
                     return true;
                 }

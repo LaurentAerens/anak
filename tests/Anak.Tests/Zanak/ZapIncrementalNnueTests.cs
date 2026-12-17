@@ -40,7 +40,6 @@ public sealed class ZapIncrementalNnueTests
         Assert.True(nnue.IsActive, "NNUE parity tests require active networks.");
 
         Board root = Fen.Parse(fen);
-        nnue.SetRootTopology(in root);
 
         var policy = new ZapPolicy();
         var reference = new FullRefreshEvaluator(nnue);
@@ -76,7 +75,6 @@ public sealed class ZapIncrementalNnueTests
         Board root = Fen.Parse(fen);
         using var master = new ZanakNnueEvaluator();
         Assert.True(master.IsActive, "NNUE parity tests require active networks.");
-        master.SetRootTopology(in root);
         using var worker = Assert.IsType<ZanakNnueEvaluator>(master.CreateWorkerInstance());
         using var full = Assert.IsType<ZanakNnueEvaluator>(master.CreateWorkerInstance());
         master.ResetAccumulatorStack(in root);
@@ -91,27 +89,8 @@ public sealed class ZapIncrementalNnueTests
         master.PushMove(move, piece, state.CapturedPiece, in child);
         worker.PushMove(move, piece, state.CapturedPiece, in child);
 
-        Assert.Equal(master.ActiveRootExpert, worker.ActiveRootExpert);
         Assert.Equal(full.Evaluate(in child), master.Evaluate(in child));
         Assert.Equal(full.Evaluate(in child), worker.Evaluate(in child));
-    }
-
-    [Fact]
-    public void UnifiedMoEProperties_MatchMultiTierNnueEvaluator()
-    {
-        using var expected = new MultiTierNnueEvaluator();
-        using var actual = new ZanakNnueEvaluator();
-
-        Assert.True(expected.IsActive, "NNUE parity tests require active networks.");
-        Assert.True(actual.IsActive);
-        Assert.Equal(expected.IsUnifiedMoE, actual.IsUnifiedMoE);
-        Assert.Equal(expected.HasMoeModel, actual.HasMoeModel);
-        Assert.True(actual.IsUnifiedMoE);
-        Assert.True(actual.HasMoeModel);
-        Assert.Equal(expected.NnueDirectory, actual.NnueDirectory);
-
-        IMultiTierEvaluator multiTier = actual;
-        Assert.Equal(expected.IsUnifiedMoE, multiTier.IsUnifiedMoE);
     }
 
     [Theory]
@@ -151,23 +130,16 @@ public sealed class ZapIncrementalNnueTests
         Assert.True(reference.IsActive);
         Assert.True(zanak.IsActive);
 
-        // 1. Fresh static evaluation before SetRootTopology
+        // 1. Fresh static evaluation before InitSearch
         Assert.Equal(reference.Evaluate(in board).Raw, zanak.Evaluate(in board).Raw);
         Assert.Equal(reference.Evaluate(in board, legalMoves.AsReadOnlySpan()).Raw, zanak.Evaluate(in board, legalMoves.AsReadOnlySpan()).Raw);
 
-        // 2. After SetRootTopology (stack miss / full refresh path)
-        reference.SetRootTopology(in board);
-        zanak.SetRootTopology(in board);
-        Assert.Equal(expectedExpert, zanak.ActiveRootExpert);
-        Assert.Equal(reference.ActiveRootExpert, zanak.ActiveRootExpert);
-        Assert.Equal(reference.Evaluate(in board).Raw, zanak.Evaluate(in board).Raw);
-
-        // 3. After ResetAccumulatorStack / InitSearch (stack hit path at depth 0)
+        // 2. After ResetAccumulatorStack / InitSearch (stack hit path at depth 0)
         reference.InitSearch(in board);
         zanak.ResetAccumulatorStack(in board);
         Assert.Equal(reference.Evaluate(in board).Raw, zanak.Evaluate(in board).Raw);
 
-        // 4. After InitSearch directly
+        // 3. After InitSearch directly
         zanak.InitSearch(in board);
         Assert.Equal(reference.Evaluate(in board).Raw, zanak.Evaluate(in board).Raw);
         Assert.Equal(reference.Evaluate(in board, legalMoves.AsReadOnlySpan()).Raw, zanak.Evaluate(in board, legalMoves.AsReadOnlySpan()).Raw);
@@ -186,7 +158,6 @@ public sealed class ZapIncrementalNnueTests
         using var staticReference = new MultiTierNnueEvaluator();
 
         reference.InitSearch(in board);
-        zanak.SetRootTopology(in board);
         zanak.ResetAccumulatorStack(in board);
 
         Assert.Equal(reference.Evaluate(in board).Raw, zanak.Evaluate(in board).Raw);
@@ -283,12 +254,8 @@ public sealed class ZapIncrementalNnueTests
         refMaster.InitSearch(in root);
         refWorker.InitSearch(in root);
         zanakMaster.InitSearch(in root);
-        zanakWorker.SetRootTopology(in root);
         zanakWorker.ResetAccumulatorStack(in root);
 
-        Assert.Equal(zanakMaster.IsUnifiedMoE, zanakWorker.IsUnifiedMoE);
-        Assert.Equal(zanakMaster.HasMoeModel, zanakWorker.HasMoeModel);
-        Assert.Equal(zanakMaster.ActiveRootExpert, zanakWorker.ActiveRootExpert);
         Assert.Equal(refWorker.Evaluate(in root).Raw, zanakWorker.Evaluate(in root).Raw);
 
         // Diverge worker stack from master stack: master advances e7e5, worker advances g8f6 + null move
@@ -319,7 +286,6 @@ public sealed class ZapIncrementalNnueTests
         using var reference = new MultiTierNnueEvaluator { UseNnue = false };
         using var zanak = new ZanakNnueEvaluator();
         zanak.Networks.UseNnue = false;
-        zanak.SetRootTopology(in board);
         zanak.ResetAccumulatorStack(in board);
 
         Assert.Equal(reference.Evaluate(in board).Raw, zanak.Evaluate(in board).Raw);
@@ -360,7 +326,6 @@ public sealed class ZapIncrementalNnueTests
                 int idx = (workerIdx + iter) % cases.Length;
                 Board b = Fen.Parse(cases[idx].Fen);
                 worker.InitSearch(in b);
-                Assert.Equal(cases[idx].Expert, worker.ActiveRootExpert);
                 Assert.Equal(expectedScores[idx], worker.Evaluate(in b).Raw);
             }
         });

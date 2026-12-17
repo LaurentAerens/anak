@@ -85,17 +85,15 @@ ArchV2 (`0x0004`) trainer, SCReLU or pairwise; used for the `v1.2.x` nets, inclu
 
 ---
 
-## Legacy Scripts
+## Python Reference & Data Utilities
 
-These predate `v1.2.0` and are **not** the production path. Several (`model.py`'s `StandardNNUE`/`SharedMoENNUE`, `train.py --model` choices, `train_all.py`, `preprocess.py`'s open/closed/micro pre-splitting, `export.py`) target the removed MoE/micro architecture, and `training/networks/` contains leftover expert `.nnue` files (`open`, `closed`, `endgame`, `queenless`, `imbalance`, `attack`, `moe`) that the engine no longer loads.
+These are **not** the production training path (which uses `cuda_v2/train_v3.cu`), but remain for reference and data preparation:
 
 | Script | Purpose / status |
 | :--- | :--- |
-| `train_v2.py` | PyTorch ArchV2 (`0x0004`) trainer/exporter (reference implementation) |
-| `train.py`, `train_all.py`, `preprocess.py`, `fast_loader.py`, `binpack.py`, `dataset.py`, `model.py`, `export.py`, `deploy_best.py` | Legacy multi-expert pipeline (HalfKP `144-byte` `.binpack`) |
-| `download_data.py`, `download_tcec.py`, `generate_data.py`, `generate_synthetic.py`, `query.py` | Data acquisition / query-steered generation helpers (may still be useful for raw data) |
-| `data_prep/` | `ingest_puzzles.py`, `build_weakness_finetune.py`, `build_exp2_duckdb_finetune.py` - weakness/puzzle fine-tune set builders (used in the `v1.2.17`/`v1.2.18` research) |
-| `experiments/experiments.json`, `recipes/sample_recipe.json` | Experiment/recipe definitions for the legacy runner |
+| `train_v2.py` | PyTorch ArchV2 (`0x0004`) trainer/exporter (reference implementation, uses `binpack.py` / `fast_loader.py`) |
+| `download_data.py`, `download_tcec.py` | Stockfish `.binpack` -> `.v2bin` & TCEC archive downloaders |
+| `data_prep/` | `build_weakness_finetune.py`, `build_exp2_duckdb_finetune.py` - weakness/puzzle fine-tune set builders (used in the `v1.2.17`/`v1.2.18` research) |
 
 Setup for the Python tooling:
 

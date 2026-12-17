@@ -586,7 +586,6 @@ public sealed class MainForm : Form
         _selfPlayTimer.Stop();
         _alphaBetaEngine.TranspositionTable.Clear();
         _alphaBetaEngine.ClearHistory();
-        _alphaBetaEngine.ResetLastRootExpert();
         _zapEngine?.Clear();
         _startingFen = Fen.StartPosition;
         _gameMoves.Clear();

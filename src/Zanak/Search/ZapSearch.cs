@@ -383,12 +383,6 @@ public sealed class ZapSearch : IDisposable
         Color engineColor = rootBoard.SideToMove;
         var rootPolicy = new ZapPolicy(_params);
 
-        // NNUE expert is chosen ONCE at the root and fixed for the whole search (master + all workers),
-        // so eval deltas along spines and across agents are always measured with the same network.
-        if (_evaluator is ZanakNnueEvaluator rootNnue)
-        {
-            rootNnue.SetRootTopology(in rootBoard);
-        }
         _workerPool.SetRootBoard(in rootBoard);
 
         // Quick removal of clearly bad 1-ply moves (null-move baseline) before any spine is generated,

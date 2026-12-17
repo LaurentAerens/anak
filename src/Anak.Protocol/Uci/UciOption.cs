@@ -278,11 +278,6 @@ public sealed class UciOptionRegistry
     public SpinOption TimeStableScale { get; }
     public SpinOption TimeScoreDropScale { get; }
     public SpinOption TimeFailLowScale { get; }
-    public StringOption ExpertRouteOrder { get; }
-    public SpinOption ExpertEndgameMaxPieces { get; }
-    public SpinOption ExpertImbalanceMargin { get; }
-    public SpinOption ExpertOpenThreshold { get; }
-    public SpinOption ExpertAttackMinOpenness { get; }
 
     public UciOptionRegistry()
     {
@@ -331,13 +326,6 @@ public sealed class UciOptionRegistry
         TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 134, min: 105, max: 220);
         TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 142, min: 105, max: 230);
 
-        // NNUE expert routing (tunable; defaults set to SPSA tuned parameters)
-        ExpertRouteOrder = new StringOption("ExpertRouteOrder", defaultValue: "EQIA");
-        ExpertEndgameMaxPieces = new SpinOption("ExpertEndgameMaxPieces", defaultValue: 16, min: 6, max: 24);
-        ExpertImbalanceMargin = new SpinOption("ExpertImbalanceMargin", defaultValue: 4, min: 1, max: 6);
-        ExpertOpenThreshold = new SpinOption("ExpertOpenThreshold", defaultValue: 49, min: 20, max: 80);
-        ExpertAttackMinOpenness = new SpinOption("ExpertAttackMinOpenness", defaultValue: 3, min: 0, max: 100);
-
         Register(SearchTraceFile);
         Register(Hash);
         Register(Threads);
@@ -382,11 +370,6 @@ public sealed class UciOptionRegistry
         Register(TimeStableScale);
         Register(TimeScoreDropScale);
         Register(TimeFailLowScale);
-        Register(ExpertRouteOrder);
-        Register(ExpertEndgameMaxPieces);
-        Register(ExpertImbalanceMargin);
-        Register(ExpertOpenThreshold);
-        Register(ExpertAttackMinOpenness);
     }
 
     public void Register(UciOption option)
