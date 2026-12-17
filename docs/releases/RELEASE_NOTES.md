@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.26` (Estimated Rating: **3572 ± 6 Elo (1T)** — `+0.17` Elo / `+0.31` nElo Fractional `1024`-Scaled LMR)  
+> **Current Active Version:** `v1.3.27` (Estimated Rating: **3573 ± 6 Elo (1T)** — `+1.39` Elo / `+2.58` nElo Middlegame King-Ring Aggression LMR)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.27` (2026-12-17) — Middlegame King-Ring Aggression LMR (+1.39 Elo / +2.58 nElo)
+- **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.27.md`](RELEASE_v1.3.27.md))
+- **Estimated Elo:** **3573 &plusmn; 6** (**`+1.39 ± 5.80` logistic Elo** / **`+2.58 ± 10.77` fastchess nElo** vs `v1.3.26` in 4,000 games at `5+0.05`, **`68.08%` LOS**)
+- **Validation (`v1.3.27` vs `v1.3.26`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2008.0 / 4000` (`50.20%`, `947W / 931L / 2122D`, `Ptnml(0-2): [27, 463, 1005, 477, 28]`, `LLR: +0.10`).
+- **Highlights:**
+  - **Middlegame King-Ring LMR (`AlphaBetaEngine.cs`):** Applies `-512` (`-0.5` ply) fractional LMR reduction for quiet moves targeting the enemy king ring when `PopCount(board.Occupied) >= 16`.
 
 ### `v1.3.26` (2026-12-16) — Fractional Fixed-Point LMR (`1024`-Scaled) (+0.17 Elo / +0.31 nElo)
 - **Category:** Reductions & Infrastructure Patch Release (Full Notes: [`RELEASE_v1.3.26.md`](RELEASE_v1.3.26.md))

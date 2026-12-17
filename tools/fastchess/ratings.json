@@ -1887,6 +1887,14 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.25_20261216_200326.pgn",
       "notes": "Fractional Fixed-Point LMR 1024-Scaled (+0.17 logistic Elo / +0.31 fastchess nElo, 52.24% LOS)"
+    },
+    "v1.3.27": {
+      "version": "v1.3.27",
+      "date": "2026-12-17",
+      "estimated_elo": 3573,
+      "elo_margin": null,
+      "baseline_opponent": "Baseline",
+      "notes": ""
     }
   }
 }

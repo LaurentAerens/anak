@@ -2153,6 +2153,15 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 rScaled -= 2048;
                             }
 
+                            if (BitOperations.PopCount(board.Occupied) >= 16)
+                            {
+                                ulong enemyKingBb = board.Kings & (board.SideToMove == Color.White ? board.White : board.Black);
+                                if (enemyKingBb != 0 && (Bitboard.GetKingAttacks((int)Bitboard.Lsb(enemyKingBb)) & (1UL << (int)move.To)) != 0)
+                                {
+                                    rScaled -= 512;
+                                }
+                            }
+
                             int hist = _history.GetScore(movedPiece.Color(), move, picker.GetEnemyThreats());
                             int conthist1 = _continuationHistory.Get1PlyAt(contBase1, movedPiece, move.To);
                             int conthist2 = _continuationHistory.Get2PlyAt(contBase2, movedPiece, move.To);
