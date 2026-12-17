@@ -1892,9 +1892,31 @@
       "version": "v1.3.27",
       "date": "2026-12-17",
       "estimated_elo": 3573,
-      "elo_margin": null,
-      "baseline_opponent": "Baseline",
-      "notes": ""
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.26 (Known Elo: 3572)",
+      "score": "2008.0 / 4000",
+      "wins": 947,
+      "losses": 931,
+      "draws": 2122,
+      "perf_percent": 50.2,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.26_20261217_012839.pgn",
+      "notes": "Middlegame King-Ring Aggression LMR (+1.39 logistic Elo / +2.58 fastchess nElo, 68.08% LOS)"
+    },
+    "v1.3.28": {
+      "version": "v1.3.28",
+      "date": "2026-12-17",
+      "estimated_elo": 3574,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v1.3.27 (Known Elo: 3573)",
+      "score": "2008.0 / 4000",
+      "wins": 910,
+      "losses": 894,
+      "draws": 2196,
+      "perf_percent": 50.2,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.27_20261217_084249.pgn",
+      "notes": "High-Margin depth+1 History Bonus (+1.39 logistic Elo / +2.42 fastchess nElo, 67.01% LOS)"
     }
   }
 }

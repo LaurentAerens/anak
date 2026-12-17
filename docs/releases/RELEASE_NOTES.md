@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.27` (Estimated Rating: **3573 ± 6 Elo (1T)** — `+1.39` Elo / `+2.58` nElo Middlegame King-Ring Aggression LMR)  
+> **Current Active Version:** `v1.3.28` (Estimated Rating: **3574 ± 6 Elo (1T)** — `+1.39` Elo / `+2.42` nElo High-Margin `depth+1` History Bonus)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.28` (2026-12-17) — High-Margin `depth+1` History Bonus (+1.39 Elo / +2.42 nElo)
+- **Category:** Search & History Patch Release (Full Notes: [`RELEASE_v1.3.28.md`](RELEASE_v1.3.28.md))
+- **Estimated Elo:** **3574 &plusmn; 6** (**`+1.39 ± 6.19` logistic Elo** / **`+2.42 ± 10.77` fastchess nElo** vs `v1.3.27` in 4,000 games at `5+0.05`, **`67.01%` LOS**)
+- **Validation (`v1.3.28` vs `v1.3.27`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2008.0 / 4000` (`50.20%`, `910W / 894L / 2196D`, `Ptnml(0-2): [41, 487, 930, 499, 43]`, `LLR: +0.09`).
+- **Highlights:**
+  - **High-Margin History Bonus (`AlphaBetaEngine.cs`):** Awards `HistoryTable.CalculateBonus(depth + 1)` on beta cutoffs where `score > beta + 140`.
 
 ### `v1.3.27` (2026-12-17) — Middlegame King-Ring Aggression LMR (+1.39 Elo / +2.58 nElo)
 - **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.27.md`](RELEASE_v1.3.27.md))

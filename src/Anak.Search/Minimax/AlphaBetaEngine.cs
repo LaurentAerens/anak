@@ -2258,7 +2258,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 capturesSearched[..capturesCount], capturesSearchedPiece[..capturesCount], capturesSearchedVictim[..capturesCount],
                                 prev1Piece, prev1To, prev2Piece, prev2To,
                                 enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL,
-                                prev4Piece, prev4To);
+                                prev4Piece, prev4To,
+                                highMargin: score > beta + 140);
 
                             // Killer move storage in SearchStack
                             if (!move.IsCapture && !move.IsPromotion)
@@ -2433,9 +2434,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             Square prev2To,
             ulong enemyThreats = 0UL,
             Piece prev4Piece = Piece.None,
-            Square prev4To = Square.None)
+            Square prev4To = Square.None,
+            bool highMargin = false)
         {
-            int bonus = HistoryTable.CalculateBonus(depth);
+            int bonus = HistoryTable.CalculateBonus(highMargin ? depth + 1 : depth);
             int malus = HistoryTable.CalculateMalus(depth);
 
             if (!move.IsCapture && !move.IsPromotion)
