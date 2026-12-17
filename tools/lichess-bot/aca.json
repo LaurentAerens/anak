@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "westeurope"
+    },
+    "acrName": {
+      "value": "zanakbotacrla01"
+    },
+    "environmentName": {
+      "value": "lichess-bot-env"
+    },
+    "logAnalyticsName": {
+      "value": "lichess-bot-logs"
+    },
+    "bots": {
+      "value": [
+        {
+          "name": "zanak-lichess-bot",
+          "imageTag": "zanak-lichess-bot:latest",
+          "cpu": "2.0",
+          "memory": "4Gi"
+        },
+        {
+          "name": "anak-lichess-bot",
+          "imageTag": "anak-lichess-bot:latest",
+          "cpu": "2.0",
+          "memory": "4Gi"
+        }
+      ]
+    },
+    "botTokens": {
+      "expression": "[createObject('zanak-lichess-bot', externalInputs('sys_envVar_0'), 'anak-lichess-bot', externalInputs('sys_envVar_1'))]"
+    }
+  },
+  "externalInputDefinitions": {
+    "sys_envVar_0": {
+      "kind": "sys.envVar",
+      "config": "ZANAK_LICHESS_TOKEN"
+    },
+    "sys_envVar_1": {
+      "kind": "sys.envVar",
+      "config": "ANAK_LICHESS_TOKEN"
+    }
+  },
+  "usingConfig": {
+    "expression": "[createObject('mode', 'stack', 'name', 'lichess-bots-stack', 'scope', '/subscriptions/06fdd65f-f988-40d4-9c25-500beb143536/resourceGroups/rg-bicepbrainbite-10-6', 'actionOnUnmanage', createObject('resources', 'delete'), 'denySettings', createObject('mode', 'none'))]"
+  }
+}
