@@ -1992,6 +1992,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.32_20261217_231252.pgn",
       "notes": "opponentWorsening Fractional LMR Nudge (+1.74 logistic Elo / +3.09 fastchess nElo, 71.28% LOS)"
+    },
+    "v1.3.34": {
+      "version": "v1.3.34",
+      "date": "2026-12-18",
+      "estimated_elo": 3614,
+      "elo_margin": 8,
+      "baseline_opponent": "Anak v1.3.33 (Known Elo: 3592)",
+      "score": "2124.0 / 4000",
+      "wins": 1085,
+      "losses": 837,
+      "draws": 2078,
+      "perf_percent": 53.1,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.33_20261218_181645.pgn",
+      "notes": "Leela T76 (500M K=450) + Stockfish 1B NNUE Fine-Tune (+21.57 logistic Elo / +36.93 fastchess nElo, 100.00% LOS)"
     }
   }
 }
