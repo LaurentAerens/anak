@@ -250,25 +250,40 @@ public sealed class UciOptionRegistry
     public SpinOption RfpMargin { get; }
     public SpinOption NmpBase { get; }
     public SpinOption AspirationDelta { get; }
-    public SpinOption ConthistReward { get; }
-    public SpinOption ConthistPenalty { get; }
     public SpinOption HistoryThreshold { get; }
     public SpinOption ScoreDropThreshold { get; }
     public SpinOption RfpImprovingMultiplier { get; }
     public SpinOption SingularMargin { get; }
     public SpinOption QsDeltaMargin { get; }
-    public SpinOption HistoryBonusScale { get; }
+    public SpinOption QsSeeHistDiv { get; }
+    public SpinOption HistoryBonusSlope { get; }
+    public SpinOption HistoryBonusOffset { get; }
     public SpinOption HistoryMaxBonus { get; }
     public SpinOption HistoryMaxMalus { get; }
+    public SpinOption HighMarginHistoryThreshold { get; }
+    public SpinOption FailLowParentBonusPct { get; }
     public SpinOption CorrHistDivisor { get; }
     public SpinOption CorrHistMax { get; }
     public SpinOption FutilityMarginD1D2 { get; }
     public SpinOption FutilityMarginD3 { get; }
+    public SpinOption ExtFutilityBase { get; }
+    public SpinOption ExtFutilityMargin { get; }
     public SpinOption LmpBase { get; }
     public SpinOption LmpMultiplier { get; }
     public SpinOption SeeCaptureMargin { get; }
     public SpinOption SeeQuietMargin { get; }
     public SpinOption RazorMargin { get; }
+    public SpinOption ProbCutMargin { get; }
+    public SpinOption IirMinDepth { get; }
+    public SpinOption IirDepthDiff { get; }
+    public SpinOption LmrPv { get; }
+    public SpinOption LmrImproving { get; }
+    public SpinOption LmrCutNode { get; }
+    public SpinOption LmrTtCapture { get; }
+    public SpinOption LmrCounterMove { get; }
+    public SpinOption LmrKingRing { get; }
+    public SpinOption LmrOpponentWorsening { get; }
+    public SpinOption LmrStatDiv { get; }
     public SpinOption MoveOverhead { get; }
     public SpinOption TimeMovesToGo { get; }
     public SpinOption TimeIncFactor { get; }
@@ -296,26 +311,41 @@ public sealed class UciOptionRegistry
         LmrDivision = new SpinOption("LmrDivision", defaultValue: SearchHeuristics.TunedLmrDivision, min: 50, max: 500);
         RfpMargin = new SpinOption("RfpMargin", defaultValue: SearchHeuristics.TunedRfpMargin, min: 10, max: 300);
         NmpBase = new SpinOption("NmpBase", defaultValue: SearchHeuristics.TunedNmpBase, min: 1, max: 10);
-        AspirationDelta = new SpinOption("AspirationDelta", defaultValue: SearchHeuristics.TunedAspirationDelta, min: 5, max: 100);
-        ConthistReward = new SpinOption("ConthistReward", defaultValue: SearchHeuristics.TunedConthistReward, min: 500, max: 6000);
-        ConthistPenalty = new SpinOption("ConthistPenalty", defaultValue: SearchHeuristics.TunedConthistPenalty, min: 1000, max: 8000);
+        AspirationDelta = new SpinOption("AspirationDelta", defaultValue: SearchHeuristics.TunedAspirationDelta, min: 2, max: 60);
         HistoryThreshold = new SpinOption("HistoryThreshold", defaultValue: SearchHeuristics.TunedHistoryThreshold, min: 500, max: 5000);
         ScoreDropThreshold = new SpinOption("ScoreDropThreshold", defaultValue: 45, min: 10, max: 150);
         RfpImprovingMultiplier = new SpinOption("RfpImprovingMultiplier", defaultValue: SearchHeuristics.TunedRfpImprovingMultiplier, min: 100, max: 250);
         SingularMargin = new SpinOption("SingularMargin", defaultValue: SearchHeuristics.TunedSingularMargin, min: 1, max: 8);
         QsDeltaMargin = new SpinOption("QsDeltaMargin", defaultValue: SearchHeuristics.TunedQsDeltaMargin, min: 50, max: 500);
-        HistoryBonusScale = new SpinOption("HistoryBonusScale", defaultValue: 16, min: 1, max: 64);
+        QsSeeHistDiv = new SpinOption("QsSeeHistDiv", defaultValue: SearchHeuristics.TunedQsSeeHistDiv, min: 8, max: 256);
+        HistoryBonusSlope = new SpinOption("HistoryBonusSlope", defaultValue: SearchHeuristics.TunedHistoryBonusSlope, min: 50, max: 800);
+        HistoryBonusOffset = new SpinOption("HistoryBonusOffset", defaultValue: SearchHeuristics.TunedHistoryBonusOffset, min: 0, max: 800);
         HistoryMaxBonus = new SpinOption("HistoryMaxBonus", defaultValue: 2000, min: 200, max: 5000);
         HistoryMaxMalus = new SpinOption("HistoryMaxMalus", defaultValue: 2000, min: 200, max: 5000);
+        HighMarginHistoryThreshold = new SpinOption("HighMarginHistoryThreshold", defaultValue: SearchHeuristics.TunedHighMarginHistoryThreshold, min: 40, max: 400);
+        FailLowParentBonusPct = new SpinOption("FailLowParentBonusPct", defaultValue: SearchHeuristics.TunedFailLowParentBonusPct, min: 0, max: 100);
         CorrHistDivisor = new SpinOption("CorrHistDivisor", defaultValue: SearchHeuristics.TunedCorrHistDivisor, min: 256, max: 8192);
         CorrHistMax = new SpinOption("CorrHistMax", defaultValue: SearchHeuristics.TunedCorrHistMax, min: 16, max: 256);
         FutilityMarginD1D2 = new SpinOption("FutilityMarginD1D2", defaultValue: SearchHeuristics.TunedFutilityMarginD1D2, min: 50, max: 350);
         FutilityMarginD3 = new SpinOption("FutilityMarginD3", defaultValue: SearchHeuristics.TunedFutilityMarginD3, min: 30, max: 300);
+        ExtFutilityBase = new SpinOption("ExtFutilityBase", defaultValue: SearchHeuristics.TunedExtFutilityBase, min: 20, max: 300);
+        ExtFutilityMargin = new SpinOption("ExtFutilityMargin", defaultValue: SearchHeuristics.TunedExtFutilityMargin, min: 20, max: 200);
         LmpBase = new SpinOption("LmpBase", defaultValue: SearchHeuristics.TunedLmpBase, min: 1, max: 12);
         LmpMultiplier = new SpinOption("LmpMultiplier", defaultValue: SearchHeuristics.TunedLmpMultiplier, min: 1, max: 6);
         SeeCaptureMargin = new SpinOption("SeeCaptureMargin", defaultValue: SearchHeuristics.TunedSeeCaptureMargin, min: 10, max: 200);
         SeeQuietMargin = new SpinOption("SeeQuietMargin", defaultValue: SearchHeuristics.TunedSeeQuietMargin, min: 10, max: 150);
         RazorMargin = new SpinOption("RazorMargin", defaultValue: SearchHeuristics.TunedRazorMargin, min: 100, max: 600);
+        ProbCutMargin = new SpinOption("ProbCutMargin", defaultValue: SearchHeuristics.TunedProbCutMargin, min: 60, max: 400);
+        IirMinDepth = new SpinOption("IirMinDepth", defaultValue: SearchHeuristics.TunedIirMinDepth, min: 2, max: 8);
+        IirDepthDiff = new SpinOption("IirDepthDiff", defaultValue: SearchHeuristics.TunedIirDepthDiff, min: 1, max: 8);
+        LmrPv = new SpinOption("LmrPv", defaultValue: SearchHeuristics.TunedLmrPv, min: 0, max: 2048);
+        LmrImproving = new SpinOption("LmrImproving", defaultValue: SearchHeuristics.TunedLmrImproving, min: 0, max: 2048);
+        LmrCutNode = new SpinOption("LmrCutNode", defaultValue: SearchHeuristics.TunedLmrCutNode, min: 0, max: 2048);
+        LmrTtCapture = new SpinOption("LmrTtCapture", defaultValue: SearchHeuristics.TunedLmrTtCapture, min: 0, max: 2048);
+        LmrCounterMove = new SpinOption("LmrCounterMove", defaultValue: SearchHeuristics.TunedLmrCounterMove, min: 0, max: 2048);
+        LmrKingRing = new SpinOption("LmrKingRing", defaultValue: SearchHeuristics.TunedLmrKingRing, min: 0, max: 1536);
+        LmrOpponentWorsening = new SpinOption("LmrOpponentWorsening", defaultValue: SearchHeuristics.TunedLmrOpponentWorsening, min: 0, max: 1024);
+        LmrStatDiv = new SpinOption("LmrStatDiv", defaultValue: SearchHeuristics.TunedLmrStatDiv, min: 2, max: 32);
         MoveOverhead = new SpinOption("Move Overhead", defaultValue: TimeManager.SafetyLagMs, min: 0, max: 5000);
         TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 36, min: 15, max: 65);
         TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 78, min: 20, max: 100);
@@ -343,24 +373,39 @@ public sealed class UciOptionRegistry
         Register(RazorMargin);
         Register(NmpBase);
         Register(AspirationDelta);
-        Register(ConthistReward);
-        Register(ConthistPenalty);
         Register(HistoryThreshold);
         Register(ScoreDropThreshold);
         Register(RfpImprovingMultiplier);
         Register(SingularMargin);
         Register(QsDeltaMargin);
-        Register(HistoryBonusScale);
+        Register(QsSeeHistDiv);
+        Register(HistoryBonusSlope);
+        Register(HistoryBonusOffset);
         Register(HistoryMaxBonus);
         Register(HistoryMaxMalus);
+        Register(HighMarginHistoryThreshold);
+        Register(FailLowParentBonusPct);
         Register(CorrHistDivisor);
         Register(CorrHistMax);
         Register(FutilityMarginD1D2);
         Register(FutilityMarginD3);
+        Register(ExtFutilityBase);
+        Register(ExtFutilityMargin);
         Register(LmpBase);
         Register(LmpMultiplier);
         Register(SeeCaptureMargin);
         Register(SeeQuietMargin);
+        Register(ProbCutMargin);
+        Register(IirMinDepth);
+        Register(IirDepthDiff);
+        Register(LmrPv);
+        Register(LmrImproving);
+        Register(LmrCutNode);
+        Register(LmrTtCapture);
+        Register(LmrCounterMove);
+        Register(LmrKingRing);
+        Register(LmrOpponentWorsening);
+        Register(LmrStatDiv);
         Register(MoveOverhead);
         Register(TimeMovesToGo);
         Register(TimeIncFactor);

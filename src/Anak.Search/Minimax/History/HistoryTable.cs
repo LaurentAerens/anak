@@ -111,7 +111,8 @@ public sealed class HistoryTable
         threatVal = (short)(threatVal + bonus - ((threatVal * absBonus) / MaxHistory));
     }
 
-    public static int BonusScale { get; set; } = 16;
+    public static int BonusSlope { get; set; } = SearchHeuristics.TunedHistoryBonusSlope;
+    public static int BonusOffset { get; set; } = SearchHeuristics.TunedHistoryBonusOffset;
     public static int MaxBonus { get; set; } = 2000;
     public static int MaxMalus { get; set; } = 2000;
 
@@ -121,7 +122,7 @@ public sealed class HistoryTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int CalculateBonus(int depth)
     {
-        return Math.Min(Math.Max(0, 300 * depth - 250), MaxBonus);
+        return Math.Min(Math.Max(0, BonusSlope * depth - BonusOffset), MaxBonus);
     }
 
     /// <summary>

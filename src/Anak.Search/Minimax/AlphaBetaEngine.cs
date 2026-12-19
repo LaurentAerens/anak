@@ -51,19 +51,33 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     private int _rfpMargin = SearchHeuristics.TunedRfpMargin;
     private int _nmpBase = SearchHeuristics.TunedNmpBase;
     private int _aspirationDelta = SearchHeuristics.TunedAspirationDelta;
-    private int _conthistReward = SearchHeuristics.TunedConthistReward;
-    private int _conthistPenalty = SearchHeuristics.TunedConthistPenalty;
     private int _historyThreshold = SearchHeuristics.TunedHistoryThreshold;
     private int _rfpImprovingMultiplier = SearchHeuristics.TunedRfpImprovingMultiplier;
     private int _singularMargin = SearchHeuristics.TunedSingularMargin;
     private int _qsDeltaMargin = SearchHeuristics.TunedQsDeltaMargin;
+    private int _qsSeeHistDiv = SearchHeuristics.TunedQsSeeHistDiv;
     private int _futilityMarginD1D2 = SearchHeuristics.TunedFutilityMarginD1D2;
     private int _futilityMarginD3 = SearchHeuristics.TunedFutilityMarginD3;
+    private int _extFutilityBase = SearchHeuristics.TunedExtFutilityBase;
+    private int _extFutilityMargin = SearchHeuristics.TunedExtFutilityMargin;
     private int _lmpBase = SearchHeuristics.TunedLmpBase;
     private int _lmpMultiplier = SearchHeuristics.TunedLmpMultiplier;
     private int _seeCaptureMargin = SearchHeuristics.TunedSeeCaptureMargin;
     private int _seeQuietMargin = SearchHeuristics.TunedSeeQuietMargin;
     private int _razorMargin = SearchHeuristics.TunedRazorMargin;
+    private int _probCutMargin = SearchHeuristics.TunedProbCutMargin;
+    private int _iirMinDepth = SearchHeuristics.TunedIirMinDepth;
+    private int _iirDepthDiff = SearchHeuristics.TunedIirDepthDiff;
+    private int _lmrPv = SearchHeuristics.TunedLmrPv;
+    private int _lmrImproving = SearchHeuristics.TunedLmrImproving;
+    private int _lmrCutNode = SearchHeuristics.TunedLmrCutNode;
+    private int _lmrTtCapture = SearchHeuristics.TunedLmrTtCapture;
+    private int _lmrCounterMove = SearchHeuristics.TunedLmrCounterMove;
+    private int _lmrKingRing = SearchHeuristics.TunedLmrKingRing;
+    private int _lmrOpponentWorsening = SearchHeuristics.TunedLmrOpponentWorsening;
+    private int _lmrStatDiv = SearchHeuristics.TunedLmrStatDiv;
+    private int _highMarginHistoryThreshold = SearchHeuristics.TunedHighMarginHistoryThreshold;
+    private int _failLowParentBonusPct = SearchHeuristics.TunedFailLowParentBonusPct;
     private readonly int[] _lmrTable = new int[MaxSearchDepth * 128];
     private readonly Move[] _rootAllowedMoves = new Move[MoveList.MaxMoves];
     private int _rootAllowedCount;
@@ -170,18 +184,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         set => _aspirationDelta = value;
     }
 
-    public int ConthistReward
-    {
-        get => _conthistReward;
-        set => _conthistReward = value;
-    }
-
-    public int ConthistPenalty
-    {
-        get => _conthistPenalty;
-        set => _conthistPenalty = value;
-    }
-
     public int HistoryThreshold
     {
         get => _historyThreshold;
@@ -222,6 +224,22 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         }
     }
 
+    public int QsSeeHistDiv
+    {
+        get => _qsSeeHistDiv;
+        set
+        {
+            _qsSeeHistDiv = Math.Max(1, value);
+            if (_workers != null)
+            {
+                foreach (var w in _workers)
+                {
+                    w.SetQsSeeHistDiv(_qsSeeHistDiv);
+                }
+            }
+        }
+    }
+
     public int FutilityMarginD1D2
     {
         get => _futilityMarginD1D2;
@@ -232,6 +250,96 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     {
         get => _futilityMarginD3;
         set => _futilityMarginD3 = value;
+    }
+
+    public int ExtFutilityBase
+    {
+        get => _extFutilityBase;
+        set => _extFutilityBase = value;
+    }
+
+    public int ExtFutilityMargin
+    {
+        get => _extFutilityMargin;
+        set => _extFutilityMargin = value;
+    }
+
+    public int ProbCutMargin
+    {
+        get => _probCutMargin;
+        set => _probCutMargin = value;
+    }
+
+    public int IirMinDepth
+    {
+        get => _iirMinDepth;
+        set => _iirMinDepth = value;
+    }
+
+    public int IirDepthDiff
+    {
+        get => _iirDepthDiff;
+        set => _iirDepthDiff = value;
+    }
+
+    public int LmrPv
+    {
+        get => _lmrPv;
+        set => _lmrPv = value;
+    }
+
+    public int LmrImproving
+    {
+        get => _lmrImproving;
+        set => _lmrImproving = value;
+    }
+
+    public int LmrCutNode
+    {
+        get => _lmrCutNode;
+        set => _lmrCutNode = value;
+    }
+
+    public int LmrTtCapture
+    {
+        get => _lmrTtCapture;
+        set => _lmrTtCapture = value;
+    }
+
+    public int LmrCounterMove
+    {
+        get => _lmrCounterMove;
+        set => _lmrCounterMove = value;
+    }
+
+    public int LmrKingRing
+    {
+        get => _lmrKingRing;
+        set => _lmrKingRing = value;
+    }
+
+    public int LmrOpponentWorsening
+    {
+        get => _lmrOpponentWorsening;
+        set => _lmrOpponentWorsening = value;
+    }
+
+    public int LmrStatDiv
+    {
+        get => _lmrStatDiv;
+        set => _lmrStatDiv = Math.Max(1, value);
+    }
+
+    public int HighMarginHistoryThreshold
+    {
+        get => _highMarginHistoryThreshold;
+        set => _highMarginHistoryThreshold = value;
+    }
+
+    public int FailLowParentBonusPct
+    {
+        get => _failLowParentBonusPct;
+        set => _failLowParentBonusPct = value;
     }
 
     public int LmpBase
@@ -863,6 +971,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _qsearch.DeltaSafetyMargin = margin;
         }
 
+        public void SetQsSeeHistDiv(int div)
+        {
+            _qsearch.SeeHistDiv = div;
+        }
+
         public void ResetForSearch()
         {
             _qsearch.Nodes = 0;
@@ -998,7 +1111,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (currentDepth >= 6)
                 {
                     int clampedPrev = Math.Clamp(prevScore, -3000, 3000);
-                    int delta = 8 + (clampedPrev * clampedPrev) / 16384;
+                    int delta = _engine.AspirationDelta + (clampedPrev * clampedPrev) / 16384;
                     int alpha = Math.Max(-Value.InfiniteValue, prevScore - delta);
                     int beta = Math.Min(Value.InfiniteValue, prevScore + delta);
                     int failHighCount = 0;
@@ -1815,7 +1928,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                      staticEval + _stack[ply - 1].StaticEval > 2;
 
             // 5. Internal Iterative Reductions (IIR) on PV/Cut nodes when TT move is missing or stale (Idea 2.2)
-            if ((isPv || cutNode) && depth >= 4 && (ttMove.IsNull || (ttHit && entry.Depth + 4 < depth)))
+            if ((isPv || cutNode) && depth >= _engine.IirMinDepth && (ttMove.IsNull || (ttHit && entry.Depth + _engine.IirDepthDiff < depth)))
             {
                 depth--;
             }
@@ -1889,7 +2002,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             // 9. ProbCut: if a shallow tactical search beats beta + margin, prune early
-            int probCutBeta = beta + 180;
+            int probCutBeta = beta + _engine.ProbCutMargin;
             if (!isPv && !inCheck && depth >= 5 && _stack[ply].ExcludedMove.IsNull &&
                 Math.Abs(beta) < TTEntry.MateBound &&
                 (!ttHit || entry.Depth < depth - 3 || ttScore >= probCutBeta))
@@ -2009,7 +2122,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         if (movesSearched > 0 && depth >= 4 && depth <= 8)
                         {
                             int lmrDepth = Math.Max(0, depth - _engine.GetLmrReduction(depth, movesSearched));
-                            if (lmrDepth <= 6 && eval + 120 + (90 * lmrDepth) <= alpha && !GivesCheckCached(in board, move, ref givesCheckState))
+                            if (lmrDepth <= 6 && eval + _engine.ExtFutilityBase + (_engine.ExtFutilityMargin * lmrDepth) <= alpha && !GivesCheckCached(in board, move, ref givesCheckState))
                             {
                                 continue;
                             }
@@ -2088,33 +2201,33 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         if (isQuiet && move != killer0 && move != killer1)
                         {
                             int rScaled = _engine.GetLmrReductionScaled(depth, movesSearched);
-                            if (isPv) rScaled -= 1024;
+                            if (isPv) rScaled -= _engine.LmrPv;
                             if (openness >= 0.55f) rScaled -= 1024;
                             else if (openness < 0.40f) rScaled += 1024;
 
                             if (!improving)
                             {
-                                rScaled += 1024;
+                                rScaled += _engine.LmrImproving;
                             }
 
                             if (opponentWorsening)
                             {
-                                rScaled -= 256;
+                                rScaled -= _engine.LmrOpponentWorsening;
                             }
 
                             if (cutNode)
                             {
-                                rScaled += 1024;
+                                rScaled += _engine.LmrCutNode;
                             }
 
                             if (ttCapture)
                             {
-                                rScaled += 1024;
+                                rScaled += _engine.LmrTtCapture;
                             }
 
                             if (picker.CurrentStage == MovePickerStage.CounterMove)
                             {
-                                rScaled -= 1024;
+                                rScaled -= _engine.LmrCounterMove;
                             }
 
                             if (_stack[ply].CriticalChain >= 4)
@@ -2137,7 +2250,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 ulong enemyKingBb = board.Kings & (board.SideToMove == Color.White ? board.White : board.Black);
                                 if (enemyKingBb != 0 && (Bitboard.GetKingAttacks((int)Bitboard.Lsb(enemyKingBb)) & (1UL << (int)move.To)) != 0)
                                 {
-                                    rScaled -= 512;
+                                    rScaled -= _engine.LmrKingRing;
                                 }
                             }
 
@@ -2146,7 +2259,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             int conthist2 = _continuationHistory.Get2PlyAt(contBase2, movedPiece, move.To);
                             int conthist4 = _continuationHistory.Get4PlyAt(contBase4, movedPiece, move.To);
                             int statScore = hist + conthist1 + conthist2 + (conthist4 >> 1);
-                            rScaled -= statScore >> 3;
+                            int statDiv = _engine.LmrStatDiv;
+                            rScaled -= statDiv == 8 ? (statScore >> 3) : (statScore / statDiv);
 
                             r = Math.Clamp((rScaled + 512) >> 10, 0, depth - 2);
                         }
@@ -2238,7 +2352,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 prev1Piece, prev1To, prev2Piece, prev2To,
                                 enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL,
                                 prev4Piece, prev4To,
-                                highMargin: score > beta + 140);
+                                highMargin: score > beta + _engine.HighMarginHistoryThreshold);
 
                             // Killer move storage in SearchStack
                             if (!move.IsCapture && !move.IsPromotion)
@@ -2293,7 +2407,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 prev1Piece != Piece.None && !_stack[ply - 1].CurrentMove.IsNull &&
                 !_stack[ply - 1].CurrentMove.IsCapture && !_stack[ply - 1].CurrentMove.IsPromotion)
             {
-                int priorBonus = HistoryTable.CalculateBonus(depth) >> 2;
+                int baseBonus = HistoryTable.CalculateBonus(depth);
+                int failLowPct = _engine.FailLowParentBonusPct;
+                int priorBonus = failLowPct == 25 ? (baseBonus >> 2) : ((baseBonus * failLowPct) / 100);
                 if (priorBonus > 0)
                 {
                     _history.Update(board.SideToMove.Opponent(), _stack[ply - 1].CurrentMove, priorBonus);

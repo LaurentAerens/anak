@@ -46,469 +46,143 @@ class SpsaParam:
         return int(round(self.current))
 
 
-# Target Tunable Parameters for Anak Search Heuristics (Defaults matching active v1.0.9 baseline)
+# Target Tunable Parameters for Anak Search Heuristics (Synced to active v1.3.35 defaults)
 DEFAULT_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="LmrBase",
-        default=83.0,
-        min_val=40.0,
-        max_val=160.0,
-        c=4.0,
-        a=100.0,
-    ),
-    SpsaParam(
-        name="LmrDivision",
-        default=224.0,
-        min_val=120.0,
-        max_val=400.0,
-        c=8.0,
-        a=200.0,
-    ),
-    SpsaParam(
-        name="RfpMargin",
-        default=77.0,
-        min_val=30.0,
-        max_val=150.0,
-        c=4.0,
-        a=100.0,
-    ),
-    SpsaParam(
-        name="NmpBase",
-        default=3.0,
-        min_val=1.0,
-        max_val=6.0,
-        c=0.5,
-        a=5.0,
-    ),
-    SpsaParam(
-        name="AspirationDelta",
-        default=20.0,
-        min_val=10.0,
-        max_val=50.0,
-        c=2.0,
-        a=40.0,
-    ),
-    SpsaParam(
-        name="ConthistReward",
-        default=2611.0,
-        min_val=1000.0,
-        max_val=5000.0,
-        c=150.0,
-        a=30000.0,
-    ),
-    SpsaParam(
-        name="ConthistPenalty",
-        default=3805.0,
-        min_val=1500.0,
-        max_val=7000.0,
-        c=200.0,
-        a=40000.0,
-    ),
-    SpsaParam(
-        name="HistoryThreshold",
-        default=2130.0,
-        min_val=800.0,
-        max_val=4000.0,
-        c=120.0,
-        a=25000.0,
-    ),
-    SpsaParam(
-        name="ScoreDropThreshold",
-        default=45.0,
-        min_val=15.0,
-        max_val=120.0,
-        c=4.0,
-        a=100.0,
-    ),
-    SpsaParam(
-        name="RfpImprovingMultiplier",
-        default=111.0,
-        min_val=100.0,
-        max_val=200.0,
-        c=5.0,
-        a=120.0,
-    ),
-    SpsaParam(
-        name="SingularMargin",
-        default=6.0,
-        min_val=1.0,
-        max_val=8.0,
-        c=0.5,
-        a=5.0,
-    ),
-    SpsaParam(
-        name="QsDeltaMargin",
-        default=188.0,
-        min_val=80.0,
-        max_val=400.0,
-        c=12.0,
-        a=250.0,
-    ),
-    SpsaParam(
-        name="HistoryPruningThreshold",
-        default=4000.0,
-        min_val=1000.0,
-        max_val=8000.0,
-        c=300.0,
-        a=800000.0,
-    ),
+    SpsaParam(name="LmrBase", default=81.0, min_val=40.0, max_val=150.0, c=4.0, a=80.0),
+    SpsaParam(name="LmrDivision", default=226.0, min_val=140.0, max_val=360.0, c=8.0, a=160.0),
+    SpsaParam(name="RfpMargin", default=75.0, min_val=35.0, max_val=140.0, c=4.0, a=80.0),
+    SpsaParam(name="RfpImprovingMultiplier", default=109.0, min_val=100.0, max_val=180.0, c=5.0, a=100.0),
+    SpsaParam(name="RazorMargin", default=301.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
+    SpsaParam(name="NmpBase", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="AspirationDelta", default=8.0, min_val=2.0, max_val=40.0, c=2.0, a=25.0),
+    SpsaParam(name="SingularMargin", default=6.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="QsDeltaMargin", default=190.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
+    SpsaParam(name="ScoreDropThreshold", default=45.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# High-impact Core Search Heuristics (Focus on strongest tree pruning & reduction leverage)
+# High-impact Core Search Heuristics (all live at 1 thread, synced to v1.3.35)
 CORE_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="LmrBase",
-        default=83.0,
-        min_val=40.0,
-        max_val=150.0,
-        c=3.0,
-        a=60.0,
-    ),
-    SpsaParam(
-        name="LmrDivision",
-        default=224.0,
-        min_val=140.0,
-        max_val=350.0,
-        c=6.0,
-        a=120.0,
-    ),
-    SpsaParam(
-        name="RfpMargin",
-        default=77.0,
-        min_val=40.0,
-        max_val=140.0,
-        c=3.0,
-        a=60.0,
-    ),
-    SpsaParam(
-        name="RfpImprovingMultiplier",
-        default=111.0,
-        min_val=100.0,
-        max_val=180.0,
-        c=4.0,
-        a=80.0,
-    ),
-    SpsaParam(
-        name="AspirationDelta",
-        default=20.0,
-        min_val=10.0,
-        max_val=45.0,
-        c=2.0,
-        a=35.0,
-    ),
-    SpsaParam(
-        name="HistoryThreshold",
-        default=2130.0,
-        min_val=1000.0,
-        max_val=3500.0,
-        c=120.0,
-        a=15000.0,
-    ),
+    SpsaParam(name="LmrBase", default=82.0, min_val=40.0, max_val=150.0, c=3.0, a=60.0),
+    SpsaParam(name="LmrDivision", default=224.0, min_val=140.0, max_val=350.0, c=6.0, a=120.0),
+    SpsaParam(name="RfpMargin", default=75.0, min_val=40.0, max_val=140.0, c=3.0, a=60.0),
+    SpsaParam(name="RfpImprovingMultiplier", default=108.0, min_val=100.0, max_val=180.0, c=4.0, a=80.0),
+    SpsaParam(name="NmpBase", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="AspirationDelta", default=12.0, min_val=2.0, max_val=40.0, c=2.0, a=25.0),
 ]
 
-# Weakness Remediation Parameters (Watchdog & Syzygy Probing)
+# Fractional 1024-Scaled LMR Parameters (v1.3.26, v1.3.27, v1.3.33)
+LMR_PARAMETERS: List[SpsaParam] = [
+    SpsaParam(name="LmrBase", default=82.0, min_val=40.0, max_val=150.0, c=3.0, a=60.0),
+    SpsaParam(name="LmrDivision", default=224.0, min_val=140.0, max_val=350.0, c=6.0, a=120.0),
+    SpsaParam(name="LmrPv", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrImproving", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrCutNode", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrTtCapture", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrCounterMove", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrKingRing", default=512.0, min_val=0.0, max_val=1536.0, c=64.0, a=8000.0),
+    SpsaParam(name="LmrOpponentWorsening", default=256.0, min_val=0.0, max_val=1024.0, c=48.0, a=4500.0),
+    SpsaParam(name="LmrStatDiv", default=8.0, min_val=2.0, max_val=24.0, c=1.0, a=10.0),
+]
+
+# Extensions, IIR & Singular Search Parameters (v1.3.29, v1.3.30)
+EXTENSIONS_PARAMETERS: List[SpsaParam] = [
+    SpsaParam(name="IirMinDepth", default=4.0, min_val=2.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="IirDepthDiff", default=4.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="SingularMargin", default=6.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="NmpBase", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+]
+
+# Weakness Remediation Parameters (Syzygy Probing)
 WEAKNESS_PARAMETERS: List[SpsaParam] = [
     SpsaParam(
-        name="WatchdogCollapseThreshold",
-        default=280.0,
-        min_val=100.0,
-        max_val=600.0,
-        c=25.0,
-        a=500.0,
-    ),
-    SpsaParam(
-        name="WatchdogFallbackDelta",
-        default=120.0,
-        min_val=50.0,
-        max_val=300.0,
-        c=15.0,
-        a=300.0,
-    ),
-    SpsaParam(
         name="SyzygyProbeDepth",
-        default=6.0,
+        default=1.0,
         min_val=1.0,
         max_val=15.0,
         c=1.0,
         a=15.0,
     ),
-    SpsaParam(
-        name="QsCheckDepth",
-        default=1.0,
-        min_val=0.0,
-        max_val=2.0,
-        c=0.5,
-        a=5.0,
-    ),
 ]
 
-# Batch B: History Dynamics & Pawn Correction
+# Batch B: History Dynamics & Correction History (v1.3.28, v1.3.31, synced to v1.3.35)
 BATCH_B_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="HistoryBonusScale",
-        default=16.0,
-        min_val=4.0,
-        max_val=48.0,
-        c=2.0,
-        a=30.0,
-    ),
-    SpsaParam(
-        name="HistoryMaxBonus",
-        default=2000.0,
-        min_val=500.0,
-        max_val=4000.0,
-        c=150.0,
-        a=25000.0,
-    ),
-    SpsaParam(
-        name="HistoryMaxMalus",
-        default=2000.0,
-        min_val=400.0,
-        max_val=3000.0,
-        c=150.0,
-        a=25000.0,
-    ),
-    SpsaParam(
-        name="CorrHistDivisor",
-        default=2028.0,
-        min_val=512.0,
-        max_val=8192.0,
-        c=128.0,
-        a=15000.0,
-    ),
-    SpsaParam(
-        name="CorrHistMax",
-        default=110.0,
-        min_val=16.0,
-        max_val=256.0,
-        c=8.0,
-        a=1000.0,
-    ),
+    SpsaParam(name="HistoryBonusSlope", default=300.0, min_val=100.0, max_val=600.0, c=25.0, a=1000.0),
+    SpsaParam(name="HistoryBonusOffset", default=250.0, min_val=0.0, max_val=600.0, c=25.0, a=1000.0),
+    SpsaParam(name="HistoryMaxBonus", default=2000.0, min_val=500.0, max_val=4000.0, c=150.0, a=25000.0),
+    SpsaParam(name="HistoryMaxMalus", default=2000.0, min_val=400.0, max_val=3000.0, c=150.0, a=25000.0),
+    SpsaParam(name="HighMarginHistoryThreshold", default=140.0, min_val=40.0, max_val=350.0, c=15.0, a=350.0),
+    SpsaParam(name="FailLowParentBonusPct", default=25.0, min_val=0.0, max_val=100.0, c=5.0, a=80.0),
+    SpsaParam(name="CorrHistDivisor", default=2031.0, min_val=512.0, max_val=8192.0, c=128.0, a=15000.0),
+    SpsaParam(name="CorrHistMax", default=126.0, min_val=16.0, max_val=256.0, c=8.0, a=1000.0),
 ]
 
 # Batch Corr: Pawn Correction History Dynamics
 BATCH_CORR_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="CorrHistDivisor",
-        default=2028.0,
-        min_val=512.0,
-        max_val=8192.0,
-        c=128.0,
-        a=15000.0,
-    ),
-    SpsaParam(
-        name="CorrHistMax",
-        default=110.0,
-        min_val=16.0,
-        max_val=256.0,
-        c=8.0,
-        a=1000.0,
-    ),
+    SpsaParam(name="CorrHistDivisor", default=2031.0, min_val=512.0, max_val=8192.0, c=128.0, a=15000.0),
+    SpsaParam(name="CorrHistMax", default=126.0, min_val=16.0, max_val=256.0, c=8.0, a=1000.0),
 ]
 
-# Batch C: Dynamic Time Management Parameters
+# Batch C: Dynamic Time Management Parameters (synced to TimeManager.cs)
 TIME_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="TimeMovesToGo",
-        default=38.0,
-        min_val=15.0,
-        max_val=65.0,
-        c=3.0,
-        a=75.0,
-    ),
-    SpsaParam(
-        name="TimeIncFactor",
-        default=73.0,
-        min_val=25.0,
-        max_val=100.0,
-        c=5.0,
-        a=120.0,
-    ),
-    SpsaParam(
-        name="TimeHardMultiplier",
-        default=181.0,
-        min_val=120.0,
-        max_val=260.0,
-        c=8.0,
-        a=200.0,
-    ),
-    SpsaParam(
-        name="TimeSoftHardRatio",
-        default=60.0,
-        min_val=40.0,
-        max_val=80.0,
-        c=4.0,
-        a=100.0,
-    ),
-    SpsaParam(
-        name="TimeFlipScale",
-        default=150.0,
-        min_val=105.0,
-        max_val=240.0,
-        c=8.0,
-        a=200.0,
-    ),
-    SpsaParam(
-        name="TimeStableScale",
-        default=75.0,
-        min_val=45.0,
-        max_val=100.0,
-        c=5.0,
-        a=120.0,
-    ),
-    SpsaParam(
-        name="TimeScoreDropScale",
-        default=131.0,
-        min_val=105.0,
-        max_val=210.0,
-        c=7.0,
-        a=170.0,
-    ),
-    SpsaParam(
-        name="TimeFailLowScale",
-        default=140.0,
-        min_val=105.0,
-        max_val=220.0,
-        c=7.0,
-        a=170.0,
-    ),
-    SpsaParam(
-        name="ScoreDropThreshold",
-        default=45.0,
-        min_val=15.0,
-        max_val=120.0,
-        c=4.0,
-        a=100.0,
-    ),
+    SpsaParam(name="TimeMovesToGo", default=36.0, min_val=15.0, max_val=65.0, c=3.0, a=75.0),
+    SpsaParam(name="TimeIncFactor", default=78.0, min_val=25.0, max_val=100.0, c=5.0, a=120.0),
+    SpsaParam(name="TimeHardMultiplier", default=183.0, min_val=120.0, max_val=260.0, c=8.0, a=200.0),
+    SpsaParam(name="TimeSoftHardRatio", default=60.0, min_val=40.0, max_val=80.0, c=4.0, a=100.0),
+    SpsaParam(name="TimeFlipScale", default=149.0, min_val=105.0, max_val=240.0, c=8.0, a=200.0),
+    SpsaParam(name="TimeStableScale", default=76.0, min_val=45.0, max_val=100.0, c=5.0, a=120.0),
+    SpsaParam(name="TimeScoreDropScale", default=134.0, min_val=105.0, max_val=210.0, c=7.0, a=170.0),
+    SpsaParam(name="TimeFailLowScale", default=142.0, min_val=105.0, max_val=220.0, c=7.0, a=170.0),
+    SpsaParam(name="ScoreDropThreshold", default=45.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# v1.2.21 Unified Search & Pruning Retune Suite (exact v1.2.21 defaults + RazorMargin)
+# Unified Search & Pruning Retune Suite (synced to v1.3.35 defaults)
 V1221_SEARCH_PARAMETERS: List[SpsaParam] = [
-    SpsaParam("LmrBase", default=83.0, min_val=40.0, max_val=150.0, c=4.0, a=80.0),
-    SpsaParam("LmrDivision", default=228.0, min_val=140.0, max_val=360.0, c=8.0, a=160.0),
-    SpsaParam("RfpMargin", default=74.0, min_val=35.0, max_val=140.0, c=4.0, a=80.0),
-    SpsaParam("RfpImprovingMultiplier", default=111.0, min_val=100.0, max_val=180.0, c=5.0, a=100.0),
-    SpsaParam("RazorMargin", default=300.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
-    SpsaParam("NmpBase", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
-    SpsaParam("AspirationDelta", default=19.0, min_val=8.0, max_val=45.0, c=2.0, a=35.0),
+    SpsaParam("LmrBase", default=81.0, min_val=40.0, max_val=150.0, c=4.0, a=80.0),
+    SpsaParam("LmrDivision", default=226.0, min_val=140.0, max_val=360.0, c=8.0, a=160.0),
+    SpsaParam("RfpMargin", default=75.0, min_val=35.0, max_val=140.0, c=4.0, a=80.0),
+    SpsaParam("RfpImprovingMultiplier", default=109.0, min_val=100.0, max_val=180.0, c=5.0, a=100.0),
+    SpsaParam("RazorMargin", default=301.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
+    SpsaParam("NmpBase", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam("AspirationDelta", default=8.0, min_val=2.0, max_val=40.0, c=2.0, a=25.0),
     SpsaParam("SingularMargin", default=6.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
-    SpsaParam("QsDeltaMargin", default=188.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
-    SpsaParam("FutilityMarginD1D2", default=150.0, min_val=60.0, max_val=300.0, c=10.0, a=220.0),
-    SpsaParam("FutilityMarginD3", default=124.0, min_val=40.0, max_val=250.0, c=8.0, a=180.0),
+    SpsaParam("QsDeltaMargin", default=190.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
+    SpsaParam("FutilityMarginD1D2", default=149.0, min_val=60.0, max_val=300.0, c=10.0, a=220.0),
+    SpsaParam("FutilityMarginD3", default=125.0, min_val=40.0, max_val=250.0, c=8.0, a=180.0),
     SpsaParam("LmpBase", default=4.0, min_val=1.0, max_val=10.0, c=0.5, a=5.0),
-    SpsaParam("LmpMultiplier", default=2.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
-    SpsaParam("SeeCaptureMargin", default=61.0, min_val=15.0, max_val=150.0, c=5.0, a=100.0),
-    SpsaParam("SeeQuietMargin", default=34.0, min_val=10.0, max_val=100.0, c=4.0, a=75.0),
+    SpsaParam("LmpMultiplier", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam("SeeCaptureMargin", default=63.0, min_val=15.0, max_val=150.0, c=5.0, a=100.0),
+    SpsaParam("SeeQuietMargin", default=35.0, min_val=10.0, max_val=100.0, c=4.0, a=75.0),
 ]
 
-# Tier A Pruning Suite (Shallow Futility, LMP, Capture & Quiet SEE)
+# Tier A Pruning Suite (Shallow & Extended Futility, LMP, SEE, Razor, ProbCut, QS)
 PRUNING_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="FutilityMarginD1D2",
-        default=150.0,
-        min_val=60.0,
-        max_val=300.0,
-        c=10.0,
-        a=250.0,
-    ),
-    SpsaParam(
-        name="FutilityMarginD3",
-        default=120.0,
-        min_val=40.0,
-        max_val=250.0,
-        c=8.0,
-        a=200.0,
-    ),
-    SpsaParam(
-        name="LmpBase",
-        default=3.0,
-        min_val=1.0,
-        max_val=10.0,
-        c=0.5,
-        a=5.0,
-    ),
-    SpsaParam(
-        name="LmpMultiplier",
-        default=2.0,
-        min_val=1.0,
-        max_val=6.0,
-        c=0.5,
-        a=5.0,
-    ),
-    SpsaParam(
-        name="SeeCaptureMargin",
-        default=60.0,
-        min_val=15.0,
-        max_val=150.0,
-        c=5.0,
-        a=120.0,
-    ),
-    SpsaParam(
-        name="SeeQuietMargin",
-        default=35.0,
-        min_val=10.0,
-        max_val=100.0,
-        c=4.0,
-        a=80.0,
-    ),
+    SpsaParam(name="FutilityMarginD1D2", default=149.0, min_val=60.0, max_val=300.0, c=10.0, a=250.0),
+    SpsaParam(name="FutilityMarginD3", default=125.0, min_val=40.0, max_val=250.0, c=8.0, a=200.0),
+    SpsaParam(name="ExtFutilityBase", default=120.0, min_val=20.0, max_val=300.0, c=10.0, a=220.0),
+    SpsaParam(name="ExtFutilityMargin", default=90.0, min_val=20.0, max_val=200.0, c=8.0, a=180.0),
+    SpsaParam(name="LmpBase", default=4.0, min_val=1.0, max_val=10.0, c=0.5, a=5.0),
+    SpsaParam(name="LmpMultiplier", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="SeeCaptureMargin", default=63.0, min_val=15.0, max_val=150.0, c=5.0, a=120.0),
+    SpsaParam(name="SeeQuietMargin", default=35.0, min_val=10.0, max_val=100.0, c=4.0, a=80.0),
+    SpsaParam(name="RazorMargin", default=301.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
+    SpsaParam(name="ProbCutMargin", default=180.0, min_val=80.0, max_val=350.0, c=12.0, a=250.0),
+    SpsaParam(name="QsDeltaMargin", default=190.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
+    SpsaParam(name="QsSeeHistDiv", default=64.0, min_val=16.0, max_val=256.0, c=8.0, a=250.0),
 ]
 
 # Batch B, C, D Hidden Parameters Suite
 BATCH_BCD_PARAMETERS: List[SpsaParam] = BATCH_B_PARAMETERS + [p for p in TIME_PARAMETERS if p.name != "ScoreDropThreshold"] + [
-
-    # Batch D: Search & Pruning Thresholds
-    SpsaParam(
-        name="FutilityMarginD1D2",
-        default=150.0,
-        min_val=50.0,
-        max_val=300.0,
-        c=12.0,
-        a=300.0,
-    ),
-    SpsaParam(
-        name="FutilityMarginD3",
-        default=120.0,
-        min_val=30.0,
-        max_val=250.0,
-        c=8.0,
-        a=200.0,
-    ),
-    SpsaParam(
-        name="LmpBase",
-        default=3.0,
-        min_val=1.0,
-        max_val=10.0,
-        c=0.5,
-        a=5.0,
-    ),
-    SpsaParam(
-        name="LmpMultiplier",
-        default=2.0,
-        min_val=1.0,
-        max_val=6.0,
-        c=0.5,
-        a=5.0,
-    ),
-    SpsaParam(
-        name="IirMinDepth",
-        default=4.0,
-        min_val=3.0,
-        max_val=8.0,
-        c=0.5,
-        a=5.0,
-    ),
+    SpsaParam(name="FutilityMarginD1D2", default=149.0, min_val=50.0, max_val=300.0, c=12.0, a=300.0),
+    SpsaParam(name="FutilityMarginD3", default=125.0, min_val=30.0, max_val=250.0, c=8.0, a=200.0),
+    SpsaParam(name="LmpBase", default=4.0, min_val=1.0, max_val=10.0, c=0.5, a=5.0),
+    SpsaParam(name="LmpMultiplier", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="IirMinDepth", default=4.0, min_val=2.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="IirDepthDiff", default=4.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
 ]
 
-# History-Directed Late Move Pruning Parameter
+# History-Directed Late Move Pruning Parameter (root LMR threshold)
 HISTORY_PRUNING_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(
-        name="HistoryPruningThreshold",
-        default=4000.0,
-        min_val=1000.0,
-        max_val=8000.0,
-        c=300.0,
-        a=800000.0,
-    ),
+    SpsaParam(name="HistoryThreshold", default=2139.0, min_val=1000.0, max_val=3500.0, c=120.0, a=15000.0),
 ]
 
 # Zanak Time Management Parameters (Live TimeParams: clock division, dominance, panic, and ply-1 survivor scaling)
@@ -639,40 +313,20 @@ def generate_csharp_snippet(params: Dict[str, float]) -> str:
         "",
         "// In src/Anak.Search/Minimax/Pruning/SearchHeuristics.cs (Constants or UCI defaults):"
     ]
-    if "LmrBase" in params:
-        lines.append(f"public const int TunedLmrBase = {int(round(params['LmrBase']))};")
-    if "LmrDivision" in params:
-        lines.append(f"public const int TunedLmrDivision = {int(round(params['LmrDivision']))};")
-    if "RfpMargin" in params:
-        lines.append(f"public const int TunedRfpMargin = {int(round(params['RfpMargin']))};")
-    if "NmpBase" in params:
-        lines.append(f"public const int TunedNmpBase = {int(round(params['NmpBase']))};")
-    if "AspirationDelta" in params:
-        lines.append(f"public const int TunedAspirationDelta = {int(round(params['AspirationDelta']))};")
-    if "ConthistReward" in params:
-        lines.append(f"public const int TunedConthistReward = {int(round(params['ConthistReward']))};")
-    if "ConthistPenalty" in params:
-        lines.append(f"public const int TunedConthistPenalty = {int(round(params['ConthistPenalty']))};")
-    if "HistoryThreshold" in params:
-        lines.append(f"public const int TunedHistoryThreshold = {int(round(params['HistoryThreshold']))};")
-    if "RfpImprovingMultiplier" in params:
-        lines.append(f"public const int TunedRfpImprovingMultiplier = {int(round(params['RfpImprovingMultiplier']))};")
-    if "FutilityMargin" in params:
-        lines.append(f"public const int TunedFutilityMargin = {int(round(params['FutilityMargin']))};")
-    if "SingularMargin" in params:
-        lines.append(f"public const int TunedSingularMargin = {int(round(params['SingularMargin']))};")
-    if "QsDeltaMargin" in params:
-        lines.append(f"public const int TunedQsDeltaMargin = {int(round(params['QsDeltaMargin']))};")
-
-    # Batch B
-    if "HistoryBonusScale" in params:
-        lines.append(f"public const int TunedHistoryBonusScale = {int(round(params['HistoryBonusScale']))};")
-    if "HistoryMaxBonus" in params:
-        lines.append(f"public const int TunedHistoryMaxBonus = {int(round(params['HistoryMaxBonus']))};")
-    if "HistoryMaxMalus" in params:
-        lines.append(f"public const int TunedHistoryMaxMalus = {int(round(params['HistoryMaxMalus']))};")
-    if "CorrHistDivisor" in params:
-        lines.append(f"public const int TunedCorrHistDivisor = {int(round(params['CorrHistDivisor']))};")
+    for k in (
+        "LmrBase", "LmrDivision", "LmrPv", "LmrImproving", "LmrCutNode", "LmrTtCapture",
+        "LmrCounterMove", "LmrKingRing", "LmrOpponentWorsening", "LmrStatDiv",
+        "RfpMargin", "RfpImprovingMultiplier", "RazorMargin", "ProbCutMargin",
+        "NmpBase", "AspirationDelta", "HistoryThreshold", "SingularMargin",
+        "QsDeltaMargin", "QsSeeHistDiv", "IirMinDepth", "IirDepthDiff",
+        "HistoryBonusSlope", "HistoryBonusOffset", "HistoryMaxBonus", "HistoryMaxMalus",
+        "HighMarginHistoryThreshold", "FailLowParentBonusPct",
+        "CorrHistDivisor", "CorrHistMax",
+        "FutilityMarginD1D2", "FutilityMarginD3", "ExtFutilityBase", "ExtFutilityMargin",
+        "LmpBase", "LmpMultiplier", "SeeCaptureMargin", "SeeQuietMargin",
+    ):
+        if k in params:
+            lines.append(f"public const int Tuned{k} = {int(round(params[k]))};")
 
     # Batch C / TimeManager
     time_keys = [
@@ -1203,8 +857,8 @@ def parse_args():
     parser.add_argument("--engine", type=str, choices=["anak", "zanak"], default="anak",
                         help="Engine to tune: 'anak' (default) or 'zanak'")
     parser.add_argument("--zanak", type=str, default=None, help="Path to Zanak binary")
-    parser.add_argument("--batch", type=str, choices=["core", "pruning", "v1221_search", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
-                        help="Parameter batch to tune ('core', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_time', 'zanak_curve', 'zanak_search', 'zanak_pickup', 'zanak_all')")
+    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
+                        help="Parameter batch to tune ('core', 'lmr', 'extensions', 'history', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_*')")
     parser.add_argument("--param", type=str, default=None, help="Tune a single parameter by name (e.g. --param HistoryPruningThreshold)")
     parser.add_argument("--openings", type=str, default=None, help="Path to openings.epd suite")
     parser.add_argument("--early-stop", action="store_true", default=False, help="Enable early stopping when parameters converge/plateau")
@@ -1230,7 +884,7 @@ def main():
     progress_file = Path(args.output) if args.output else (repo_root / "tools" / "tuning" / default_progress_name)
 
     if args.param:
-        all_known = DEFAULT_PARAMETERS + PRUNING_PARAMETERS + BATCH_BCD_PARAMETERS + WEAKNESS_PARAMETERS + HISTORY_PRUNING_PARAMETERS + ZANAK_ALL_PARAMETERS
+        all_known = DEFAULT_PARAMETERS + LMR_PARAMETERS + EXTENSIONS_PARAMETERS + PRUNING_PARAMETERS + BATCH_BCD_PARAMETERS + WEAKNESS_PARAMETERS + HISTORY_PRUNING_PARAMETERS + ZANAK_ALL_PARAMETERS
         matched = [p for p in all_known if p.name.lower() == args.param.lower()]
         if not matched:
             print(f"[!] Error: Parameter '{args.param}' not recognized.")
@@ -1248,12 +902,16 @@ def main():
         param_set = ZANAK_ALL_PARAMETERS
     elif args.batch == "core":
         param_set = CORE_PARAMETERS
+    elif args.batch == "lmr":
+        param_set = LMR_PARAMETERS
+    elif args.batch == "extensions":
+        param_set = EXTENSIONS_PARAMETERS
+    elif args.batch == "history" or args.batch == "b":
+        param_set = BATCH_B_PARAMETERS
     elif args.batch == "pruning":
         param_set = PRUNING_PARAMETERS
     elif args.batch == "v1221_search":
         param_set = V1221_SEARCH_PARAMETERS
-    elif args.batch == "b":
-        param_set = BATCH_B_PARAMETERS
     elif args.batch == "corr":
         param_set = BATCH_CORR_PARAMETERS
     elif args.batch == "time":
@@ -1267,7 +925,12 @@ def main():
     elif args.batch == "history_pruning":
         param_set = HISTORY_PRUNING_PARAMETERS
     else:
-        param_set = DEFAULT_PARAMETERS + BATCH_BCD_PARAMETERS + WEAKNESS_PARAMETERS
+        seen = set()
+        param_set = []
+        for p in DEFAULT_PARAMETERS + LMR_PARAMETERS + EXTENSIONS_PARAMETERS + PRUNING_PARAMETERS + BATCH_B_PARAMETERS + TIME_PARAMETERS:
+            if p.name not in seen:
+                seen.add(p.name)
+                param_set.append(p)
 
     tuner = SpsaTuner(
         params=param_set,

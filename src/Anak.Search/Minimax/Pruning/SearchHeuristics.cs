@@ -17,27 +17,47 @@ public static class SearchHeuristics
     public const int MaxLmrDepth = 128;
     public const int MaxLmrMoves = 128;
 
-    // SPSA Tuned Search Parameters (from live engine self-play on v1.2.21)
-    public const int TunedLmrBase = 81;             // v1.2.21: 83, SPSA: 81
-    public const int TunedLmrDivision = 226;        // v1.2.21: 228, SPSA: 226
+    // SPSA Tuned Search Parameters (from live engine self-play on v1.2.21 - v1.3.35)
+    public const int TunedLmrBase = 82;             // v1.3.35: 81, SPSA core: 82
+    public const int TunedLmrDivision = 224;        // v1.3.35: 226, SPSA core: 224
     public const int TunedRfpMargin = 75;           // v1.2.21: 74, SPSA: 75
     public const int TunedNmpBase = 4;              // v1.2.21: 3, SPSA: 4
-    public const int TunedAspirationDelta = 18;     // v1.2.21: 19, SPSA: 18
-    public const int TunedConthistReward = 2611;    // default: 2598
-    public const int TunedConthistPenalty = 3805;   // default: 3839
-    public const int TunedHistoryThreshold = 2139;  // default: 2101, SPSA-tuned: 2139
-    public const int TunedRfpImprovingMultiplier = 109; // v1.2.21: 111, SPSA: 109
+    public const int TunedAspirationDelta = 12;     // v1.3.35: 8, SPSA core: 12
+    public const int TunedHistoryThreshold = 2139;  // default: 2101, SPSA-tuned: 2139 (SearchRoot LMR)
+    public const int TunedRfpImprovingMultiplier = 108; // v1.3.35: 109, SPSA core: 108
     public const int TunedSingularMargin = 6;           // default: 6
     public const int TunedQsDeltaMargin = 190;          // v1.2.21: 188, SPSA: 190
+    public const int TunedQsSeeHistDiv = 64;            // v1.3.32: -(capHist >> 6)
     public const int TunedCorrHistDivisor = 2031;       // v1.1.x: 2028, v1.2.0 SPSA: 2031
     public const int TunedCorrHistMax = 126;           // v1.1.x: 110, v1.2.0 SPSA: 126
     public const int TunedFutilityMarginD1D2 = 149;    // v1.2.21: 150, SPSA: 149
     public const int TunedFutilityMarginD3 = 125;      // v1.2.21: 124, SPSA: 125
+    public const int TunedExtFutilityBase = 120;       // Extended LMR-depth futility base (depth 4..8)
+    public const int TunedExtFutilityMargin = 90;      // Extended LMR-depth futility slope (depth 4..8)
     public const int TunedLmpBase = 4;                 // default: 3, SPSA-tuned: 4
     public const int TunedLmpMultiplier = 3;           // v1.2.21: 2, SPSA: 3
     public const int TunedSeeCaptureMargin = 63;       // v1.2.21: 61, SPSA: 63
     public const int TunedSeeQuietMargin = 35;         // v1.2.21: 34, SPSA: 35
     public const int TunedRazorMargin = 301;           // v1.2.21: 300, SPSA: 301
+    public const int TunedProbCutMargin = 180;         // ProbCut beta margin
+    public const int TunedIirMinDepth = 4;             // v1.3.30: IIR min depth
+    public const int TunedIirDepthDiff = 4;            // v1.3.30: IIR stale TT entry depth gap
+
+    // Fractional 1024-scaled LMR adjustments (v1.3.26, v1.3.27, v1.3.33)
+    public const int TunedLmrPv = 1024;
+    public const int TunedLmrImproving = 1024;
+    public const int TunedLmrCutNode = 1024;
+    public const int TunedLmrTtCapture = 1024;
+    public const int TunedLmrCounterMove = 1024;
+    public const int TunedLmrKingRing = 512;           // v1.3.27: middlegame king-ring aggression
+    public const int TunedLmrOpponentWorsening = 256;  // v1.3.33: opponentWorsening fractional nudge
+    public const int TunedLmrStatDiv = 8;              // v1.3.26: statScore >> 3
+
+    // History dynamics (v1.3.28, v1.3.31)
+    public const int TunedHistoryBonusSlope = 300;     // HistoryTable.CalculateBonus: slope * depth - offset
+    public const int TunedHistoryBonusOffset = 250;
+    public const int TunedHighMarginHistoryThreshold = 140; // v1.3.28: score > beta + threshold
+    public const int TunedFailLowParentBonusPct = 25;       // v1.3.31: bonus >> 2 (25%)
 
     /// <summary>
     /// Pre-computed LMR reduction table: [depth, moveIndex].
