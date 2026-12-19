@@ -34,6 +34,7 @@ public sealed class QuiescenceSearch
     public const int MaxQsDepth = 128;
     public const int DeltaMargin = 900;
     public int DeltaSafetyMargin { get; set; } = SearchHeuristics.TunedQsDeltaMargin;
+    public int SeeHistDiv { get; set; } = SearchHeuristics.TunedQsSeeHistDiv;
     public bool EnableQsChecks { get; set; } = true;
 
     public QuiescenceSearch(
@@ -302,7 +303,9 @@ public sealed class QuiescenceSearch
                     // SEE pruning: discard losing captures in quiescence (with tiny CaptureHistory adjustment)
                     int capHist = _captureHistory != null ? _captureHistory.GetScore(moved, m.To, captured) : 0;
                     int see = StaticExchangeEvaluator.Evaluate(in board, m);
-                    if (see < -(capHist >> 6)) continue;
+                    int seeHistDiv = SeeHistDiv;
+                    int seeHistAdj = seeHistDiv == 64 ? (capHist >> 6) : (capHist / seeHistDiv);
+                    if (see < -seeHistAdj) continue;
 
                     moveScore = MovePicker.GetMvvLva(moved, captured, m) + see;
                 }

@@ -2022,6 +2022,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.34_20261219_131132.pgn",
       "notes": "20-Epoch Fresh 2B (1B Stockfish + 1B Leela T76 K=450) Dual-Head NNUE (+8.77 logistic Elo / +14.42 fastchess nElo, 99.57% LOS)"
+    },
+    "v1.3.36": {
+      "version": "v1.3.36",
+      "date": "2026-12-19",
+      "estimated_elo": 3631,
+      "elo_margin": 8,
+      "baseline_opponent": "Anak v1.3.35 (Known Elo: 3625)",
+      "score": "2026.5 / 4000",
+      "wins": 950,
+      "losses": 897,
+      "draws": 2153,
+      "perf_percent": 50.66,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.35_20261219_222801.pgn",
+      "notes": "Core SPSA Search Retune: LmrBase=82, LmrDivision=224, RfpImprovingMultiplier=108, AspirationDelta=12 (+4.60 logistic Elo / +7.92 fastchess nElo, 92.53% LOS)"
     }
   }
 }

@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.35` (Estimated Rating: **3625 ± 8 Elo (1T)** — `+8.77` Elo / `+14.42` nElo 20-Epoch Fresh 2B SF+Leela NNUE)  
+> **Current Active Version:** `v1.3.36` (Estimated Rating: **3631 ± 8 Elo (1T)** — `+4.60` Elo / `+7.92` nElo Core SPSA Search Retune)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.36` (2026-12-19) — Core SPSA Search Retune (+4.60 Elo / +7.92 nElo)
+- **Category:** Search & Tuning Patch Release (Full Notes: [`RELEASE_v1.3.36.md`](RELEASE_v1.3.36.md))
+- **Estimated Elo:** **3631 &plusmn; 8** (**`+4.60 ± 6.26` logistic Elo** / **`+7.92 ± 10.77` fastchess nElo** vs `v1.3.35` in 4,000 games at `5+0.05`, **`92.53%` LOS**)
+- **Validation (`v1.3.36` vs `v1.3.35`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2026.5 / 4000` (`50.66%`, `950W / 897L / 2153D`, `Ptnml(0-2): [39, 479, 926, 502, 54]`, `LLR: +0.46`).
+- **Highlights:**
+  - **Core SPSA Retune (`SearchHeuristics.cs`):** `LmrBase: 81 -> 82`, `LmrDivision: 226 -> 224`, `RfpImprovingMultiplier: 109 -> 108`, `AspirationDelta: 8 -> 12` (unified main + helper threads).
 
 ### `v1.3.35` (2026-12-19) — 20-Epoch Fresh 2B (SF + Leela T76) NNUE (+8.77 Elo / +14.42 nElo)
 - **Category:** NNUE Training Release (Full Notes: [`RELEASE_v1.3.35.md`](RELEASE_v1.3.35.md))
