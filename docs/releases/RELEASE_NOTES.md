@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.34` (Estimated Rating: **3614 ± 8 Elo (1T)** — `+21.57` Elo / `+36.93` nElo Leela T76 + Stockfish 1B NNUE Fine-Tune)  
+> **Current Active Version:** `v1.3.35` (Estimated Rating: **3625 ± 8 Elo (1T)** — `+8.77` Elo / `+14.42` nElo 20-Epoch Fresh 2B SF+Leela NNUE)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.35` (2026-12-19) — 20-Epoch Fresh 2B (SF + Leela T76) NNUE (+8.77 Elo / +14.42 nElo)
+- **Category:** NNUE Training Release (Full Notes: [`RELEASE_v1.3.35.md`](RELEASE_v1.3.35.md))
+- **Estimated Elo:** **3625 &plusmn; 8** (**`+8.77 ± 6.55` logistic Elo** / **`+14.42 ± 10.77` fastchess nElo** vs `v1.3.34` in 4,000 games at `5+0.05`, **`99.57%` LOS**)
+- **Validation (`v1.3.35` vs `v1.3.34`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2050.5 / 4000` (`51.26%`, `1025W / 924L / 2051D`, `Ptnml(0-2): [46, 480, 875, 525, 74]`, `LLR: +0.89`).
+- **Highlights:**
+  - **20-Epoch Fresh 2B NNUE (`networks/anak.nnue`):** Trained from scratch on `1B Stockfish + 1B Leela farseerT76 (K=450)` for 20 epochs (`40B` views, `LR 1e-3 -> 1e-5`, `WDL 0.15 -> 0.35`, best EMA Val Loss `0.005061`).
 
 ### `v1.3.34` (2026-12-18) — Leela T76 + Stockfish 1B NNUE Fine-Tune (+21.57 Elo / +36.93 nElo)
 - **Category:** NNUE Training & Data Mixing Patch Release (Full Notes: [`RELEASE_v1.3.34.md`](RELEASE_v1.3.34.md))
