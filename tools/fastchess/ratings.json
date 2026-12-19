@@ -2007,6 +2007,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.33_20261218_181645.pgn",
       "notes": "Leela T76 (500M K=450) + Stockfish 1B NNUE Fine-Tune (+21.57 logistic Elo / +36.93 fastchess nElo, 100.00% LOS)"
+    },
+    "v1.3.35": {
+      "version": "v1.3.35",
+      "date": "2026-12-19",
+      "estimated_elo": 3625,
+      "elo_margin": 8,
+      "baseline_opponent": "Anak v1.3.34 (Known Elo: 3614)",
+      "score": "2050.5 / 4000",
+      "wins": 1025,
+      "losses": 924,
+      "draws": 2051,
+      "perf_percent": 51.26,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.34_20261219_131132.pgn",
+      "notes": "20-Epoch Fresh 2B (1B Stockfish + 1B Leela T76 K=450) Dual-Head NNUE (+8.77 logistic Elo / +14.42 fastchess nElo, 99.57% LOS)"
     }
   }
 }
