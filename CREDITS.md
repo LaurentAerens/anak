@@ -52,6 +52,7 @@ setoption name SyzygyPath value /path/to/syzygy/
 - **python-chess**: Python chess library used for dataset validation, verification, and preprocessing ([niklasf/python-chess](https://github.com/niklasf/python-chess)).
 - **lichess-bot**: Bridge used to host `@zanak-bot` on Lichess (`tools/lichess-bot/`, [lichess-bot-devs/lichess-bot](https://github.com/lichess-bot-devs/lichess-bot)).
 - **Stockfish `nnue-pytorch` / `nodchip` Binpack Format**: C++ `.binpack` decoding and training data entry headers in `training/cpp_binpack/` (`nodchip.h`, `binpack.h`, `arithmetic.h`, `chess.h`, `training_data_entry.h`), originating from **Stockfish / `nnue-pytorch`** (Tomasz Sobczyk / Sopel, Nodchip, and contributors).
+- **Leela Chess Zero (`lc0`) Training Data**: Self-play training data (`farseerT76`, paired 50/50 with Stockfish data for the 2B dual-head NNUE retrain in `v1.3.35` / `v2.0.0`) from the **Leela Chess Zero** project ([LeelaChessZero/lc0](https://github.com/LeelaChessZero/lc0) and contributors).
 - **TCEC & CCRL Reference Engines**: TCEC game archives (used in early dataset downloaders) and open-source CCRL reference engines (`Laser`, `Weiss`, `Ethereal`, `Koivisto`, `Berserk`, `Stormphrax`, `Clover`, `Seer`) used as external Elo anchors.
 
 ---
