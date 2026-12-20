@@ -18,8 +18,8 @@ public static class SearchHeuristics
     public const int MaxLmrMoves = 128;
 
     // SPSA Tuned Search Parameters (from live engine self-play on v1.2.21 - v1.3.35)
-    public const int TunedLmrBase = 82;             // v1.3.35: 81, SPSA core: 82
-    public const int TunedLmrDivision = 224;        // v1.3.35: 226, SPSA core: 224
+    public const int TunedLmrBase = 84;             // v1.3.36: 82, SPSA lmr: 84
+    public const int TunedLmrDivision = 225;        // v1.3.36: 224, SPSA lmr: 225
     public const int TunedRfpMargin = 75;           // v1.2.21: 74, SPSA: 75
     public const int TunedNmpBase = 4;              // v1.2.21: 3, SPSA: 4
     public const int TunedAspirationDelta = 12;     // v1.3.35: 8, SPSA core: 12
@@ -43,15 +43,15 @@ public static class SearchHeuristics
     public const int TunedIirMinDepth = 4;             // v1.3.30: IIR min depth
     public const int TunedIirDepthDiff = 4;            // v1.3.30: IIR stale TT entry depth gap
 
-    // Fractional 1024-scaled LMR adjustments (v1.3.26, v1.3.27, v1.3.33)
-    public const int TunedLmrPv = 1024;
-    public const int TunedLmrImproving = 1024;
-    public const int TunedLmrCutNode = 1024;
-    public const int TunedLmrTtCapture = 1024;
-    public const int TunedLmrCounterMove = 1024;
-    public const int TunedLmrKingRing = 512;           // v1.3.27: middlegame king-ring aggression
-    public const int TunedLmrOpponentWorsening = 256;  // v1.3.33: opponentWorsening fractional nudge
-    public const int TunedLmrStatDiv = 8;              // v1.3.26: statScore >> 3
+    // Fractional 1024-scaled LMR adjustments (v1.3.26, v1.3.27, v1.3.33, SPSA lmr)
+    public const int TunedLmrPv = 1000;
+    public const int TunedLmrImproving = 1039;
+    public const int TunedLmrCutNode = 1014;
+    public const int TunedLmrTtCapture = 1050;
+    public const int TunedLmrCounterMove = 1026;
+    public const int TunedLmrKingRing = 536;           // v1.3.27: middlegame king-ring aggression
+    public const int TunedLmrOpponentWorsening = 248;  // v1.3.33: opponentWorsening fractional nudge
+    public const int TunedLmrStatDiv = 9;              // v1.3.26: statScore / 9
 
     // History dynamics (v1.3.28, v1.3.31)
     public const int TunedHistoryBonusSlope = 300;     // HistoryTable.CalculateBonus: slope * depth - offset
