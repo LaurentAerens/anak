@@ -2052,6 +2052,21 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.36_20261220_001731.pgn",
       "notes": "Fractional LMR SPSA Retune: LmrBase=84, LmrDivision=225, LmrPv=1000, LmrImproving=1039, LmrCutNode=1014, LmrTtCapture=1050, LmrCounterMove=1026, LmrKingRing=536, LmrOpponentWorsening=248, LmrStatDiv=9 (+1.30 logistic Elo / +2.28 fastchess nElo, 66.09% LOS)"
+    },
+    "v1.3.38": {
+      "version": "v1.3.38",
+      "date": "2026-12-20",
+      "estimated_elo": 3635,
+      "elo_margin": 8,
+      "baseline_opponent": "Anak v1.3.37 (Known Elo: 3632)",
+      "score": "2014.0 / 4000",
+      "wins": 931,
+      "losses": 903,
+      "draws": 2166,
+      "perf_percent": 50.35,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.37_20261220_072434.pgn",
+      "notes": "Multi-TC Time Management SPSA Retune: TimeMovesToGo=30, TimeIncFactor=81, TimeHardMultiplier=180, TimeSoftHardRatio=57, TimeFlipScale=154, TimeStableScale=72, TimeScoreDropScale=139, TimeFailLowScale=138, ScoreDropThreshold=41 (+2.43 logistic Elo / +4.82 fastchess nElo, 81.00% LOS)"
     }
   }
 }

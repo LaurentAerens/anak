@@ -30,17 +30,17 @@ public sealed class TimeManager
     public bool HasTimeLimit => _hasTimeLimit;
     public bool IsTimeCrunch => _hasTimeLimit && (_softLimitMs < 20 || _hardLimitMs < 35);
     public int StableMoveDepths => _stableMoveDepths;
-    public int ScoreDropThreshold { get; set; } = 45;
+    public int ScoreDropThreshold { get; set; } = 41;
 
-    // SPSA-tuned Dynamic Time Management parameters (multi-TC SPSA on v1.2.22: 1+0.01, 3+0.03, 6+0.06, 3+0.0)
-    public int TimeMovesToGo { get; set; } = 36;
-    public int TimeIncFactor { get; set; } = 78;
-    public int TimeHardMultiplier { get; set; } = 183;
-    public int TimeSoftHardRatio { get; set; } = 60;
-    public int TimeFlipScale { get; set; } = 149;
-    public int TimeStableScale { get; set; } = 76;
-    public int TimeScoreDropScale { get; set; } = 134;
-    public int TimeFailLowScale { get; set; } = 142;
+    // SPSA-tuned Dynamic Time Management parameters (multi-TC SPSA on v1.3.37: 3+0.03, 6+0.06)
+    public int TimeMovesToGo { get; set; } = 30;
+    public int TimeIncFactor { get; set; } = 81;
+    public int TimeHardMultiplier { get; set; } = 180;
+    public int TimeSoftHardRatio { get; set; } = 57;
+    public int TimeFlipScale { get; set; } = 154;
+    public int TimeStableScale { get; set; } = 72;
+    public int TimeScoreDropScale { get; set; } = 139;
+    public int TimeFailLowScale { get; set; } = 138;
 
     /// <summary>
     /// Gets the estimated target depth achievable within the soft time limit.
