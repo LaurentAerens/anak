@@ -197,19 +197,16 @@ As demonstrated in recent benchmark runs against Stockfish 1320:
 3. **Throughput vs. Horizon:**
    - ZAP requires high node throughput on single cores. Bitboard intrinsics (`BMI2`, `AVX2`) and vectorized SEE are critical to keeping spine tracing sub-microsecond.
 
-### Time-Control Elo Profile (`v1.3.12+` vs `Stockfish-1500`)
+### Time-Control Elo Profile (`v1.3.13` vs `Stockfish-1500`)
 
-Measured with `Threads=1`, `Hash=64`, `concurrency=12` on [`openings.epd`](../../tools/fastchess/openings.epd) against Stockfish 19 (`UCI_LimitStrength=true`, `UCI_Elo=1500`):
+Measured with `Threads=1`, `Hash=64`, `concurrency=16` on [`openings.epd`](../../tools/fastchess/openings.epd) against Stockfish 19 (`UCI_LimitStrength=true`, `UCI_Elo=1500`) using the shared Anak `v2.0.0` (50% Stockfish / 50% Leela `farseerT76`) dual-head NNUE:
 
-| Time Control | Games | Score | W-L-D | Logistic Elo vs SF-1500 | Est. nElo | LOS |
+| Time Control | Games | Score | W-L-D | Logistic Elo vs SF-1500 | nElo vs SF-1500 | LOS |
 |---|---:|---:|---:|---:|---:|---:|
-| `1+0.01` | 100 | 57.00% | 56-42-2 | `+48.96 ± 69.02` | **~1535** | 94.81% |
-| `3+0.03` | 100 | 54.00% | 50-42-8 | `+27.85 ± 66.32` | **~1503** | 76.49% |
-| `5+0.05` | 100 | 48.50% | 47-50-3 | `-10.43 ± 67.95` | **~1497** | 38.78% |
+| `1+0.01` | 200 | 66.00% | 130-66-4 | `+115.23 ± 51.24` | `+117.51 ± 48.15` (**~1615**) | 100.00% |
+| `3+0.03` | 400 | 61.25% | 237-147-16 | `+79.53 ± 31.54` | `+89.16 ± 34.05` (**~1580**) | 100.00% |
 
-*(0 crashes across 300 games; `5+0.05` had 9 timeouts.)*
-
-### Strength & Release Progression (Current: `v1.3.12`)
+### Strength & Release Progression (Current: `v1.3.13`)
 
 - **Calibrated Anchor (`v1.3.0` vs `Stockfish-1450`, `1+0.01`, `Threads=1`, 200 games):** `92.0 / 200` (`46.00%`), **`1439 ± 34` nElo** (`1422 ± 48` logistic Elo; see [`ZANAK_RELEASE_v1.3.0.md`](../../docs/releases/ZANAK_RELEASE_v1.3.0.md)).
 - **Subsequent Self-Play Gains (`v1.3.2`–`v1.3.12`):**
@@ -218,6 +215,7 @@ Measured with `Threads=1`, `Hash=64`, `concurrency=12` on [`openings.epd`](../..
   - [`v1.3.10`](../../docs/releases/ZANAK_RELEASE_v1.3.10.md): **`+25.06 ± 42.52` Elo** (`3+0.03`, 250 games) / **`+5.56 ± 29.41` Elo** (`1+0.01`, 500 games) via SPSA-tuned pickup weights and `MaxSiblingExploration=2`.
   - [`v1.3.11`](../../docs/releases/ZANAK_RELEASE_v1.3.11.md): Protocol-hygiene patch rejecting unsupported `go nodes`.
   - [`v1.3.12`](../../docs/releases/ZANAK_RELEASE_v1.3.12.md): **`+10.43 ± 29.07` Elo** (`1+0.01`, 500 games) by reducing `MaxSiblingExploration` to `1` and removing unused UCI parameters.
+  - [`v1.3.13`](../../docs/releases/ZANAK_RELEASE_v1.3.13.md): Shared Anak `v2.0.0` 2B dual-head NNUE (Stockfish + Leela `farseerT76`) — **`+115.23 ± 51.24` Elo** (`1+0.01`, 200 games, `66.00%`) / **`+79.53 ± 31.54` Elo** (`3+0.03`, 400 games, `61.25%`) vs `Stockfish-1500` (**100.00% LOS** at both TCs).
 
 ---
 
