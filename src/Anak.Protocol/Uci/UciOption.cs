@@ -313,7 +313,7 @@ public sealed class UciOptionRegistry
         NmpBase = new SpinOption("NmpBase", defaultValue: SearchHeuristics.TunedNmpBase, min: 1, max: 10);
         AspirationDelta = new SpinOption("AspirationDelta", defaultValue: SearchHeuristics.TunedAspirationDelta, min: 2, max: 60);
         HistoryThreshold = new SpinOption("HistoryThreshold", defaultValue: SearchHeuristics.TunedHistoryThreshold, min: 500, max: 5000);
-        ScoreDropThreshold = new SpinOption("ScoreDropThreshold", defaultValue: 45, min: 10, max: 150);
+        ScoreDropThreshold = new SpinOption("ScoreDropThreshold", defaultValue: 41, min: 10, max: 150);
         RfpImprovingMultiplier = new SpinOption("RfpImprovingMultiplier", defaultValue: SearchHeuristics.TunedRfpImprovingMultiplier, min: 100, max: 250);
         SingularMargin = new SpinOption("SingularMargin", defaultValue: SearchHeuristics.TunedSingularMargin, min: 1, max: 8);
         QsDeltaMargin = new SpinOption("QsDeltaMargin", defaultValue: SearchHeuristics.TunedQsDeltaMargin, min: 50, max: 500);
@@ -347,14 +347,14 @@ public sealed class UciOptionRegistry
         LmrOpponentWorsening = new SpinOption("LmrOpponentWorsening", defaultValue: SearchHeuristics.TunedLmrOpponentWorsening, min: 0, max: 1024);
         LmrStatDiv = new SpinOption("LmrStatDiv", defaultValue: SearchHeuristics.TunedLmrStatDiv, min: 2, max: 32);
         MoveOverhead = new SpinOption("Move Overhead", defaultValue: TimeManager.SafetyLagMs, min: 0, max: 5000);
-        TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 36, min: 15, max: 65);
-        TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 78, min: 20, max: 100);
-        TimeHardMultiplier = new SpinOption("TimeHardMultiplier", defaultValue: 183, min: 110, max: 260);
-        TimeSoftHardRatio = new SpinOption("TimeSoftHardRatio", defaultValue: 60, min: 40, max: 80);
-        TimeFlipScale = new SpinOption("TimeFlipScale", defaultValue: 149, min: 105, max: 250);
-        TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 76, min: 40, max: 100);
-        TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 134, min: 105, max: 220);
-        TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 142, min: 105, max: 230);
+        TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 30, min: 15, max: 65);
+        TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 81, min: 20, max: 100);
+        TimeHardMultiplier = new SpinOption("TimeHardMultiplier", defaultValue: 180, min: 110, max: 260);
+        TimeSoftHardRatio = new SpinOption("TimeSoftHardRatio", defaultValue: 57, min: 40, max: 80);
+        TimeFlipScale = new SpinOption("TimeFlipScale", defaultValue: 154, min: 105, max: 250);
+        TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 72, min: 40, max: 100);
+        TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 139, min: 105, max: 220);
+        TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 138, min: 105, max: 230);
 
         Register(SearchTraceFile);
         Register(Hash);

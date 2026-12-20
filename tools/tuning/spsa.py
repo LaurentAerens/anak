@@ -124,15 +124,15 @@ BATCH_CORR_PARAMETERS: List[SpsaParam] = [
 
 # Batch C: Dynamic Time Management Parameters (synced to TimeManager.cs)
 TIME_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="TimeMovesToGo", default=36.0, min_val=15.0, max_val=65.0, c=3.0, a=75.0),
-    SpsaParam(name="TimeIncFactor", default=78.0, min_val=25.0, max_val=100.0, c=5.0, a=120.0),
-    SpsaParam(name="TimeHardMultiplier", default=183.0, min_val=120.0, max_val=260.0, c=8.0, a=200.0),
-    SpsaParam(name="TimeSoftHardRatio", default=60.0, min_val=40.0, max_val=80.0, c=4.0, a=100.0),
-    SpsaParam(name="TimeFlipScale", default=149.0, min_val=105.0, max_val=240.0, c=8.0, a=200.0),
-    SpsaParam(name="TimeStableScale", default=76.0, min_val=45.0, max_val=100.0, c=5.0, a=120.0),
-    SpsaParam(name="TimeScoreDropScale", default=134.0, min_val=105.0, max_val=210.0, c=7.0, a=170.0),
-    SpsaParam(name="TimeFailLowScale", default=142.0, min_val=105.0, max_val=220.0, c=7.0, a=170.0),
-    SpsaParam(name="ScoreDropThreshold", default=45.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
+    SpsaParam(name="TimeMovesToGo", default=30.0, min_val=15.0, max_val=65.0, c=3.0, a=75.0),
+    SpsaParam(name="TimeIncFactor", default=81.0, min_val=25.0, max_val=100.0, c=5.0, a=120.0),
+    SpsaParam(name="TimeHardMultiplier", default=180.0, min_val=120.0, max_val=260.0, c=8.0, a=200.0),
+    SpsaParam(name="TimeSoftHardRatio", default=57.0, min_val=40.0, max_val=80.0, c=4.0, a=100.0),
+    SpsaParam(name="TimeFlipScale", default=154.0, min_val=105.0, max_val=240.0, c=8.0, a=200.0),
+    SpsaParam(name="TimeStableScale", default=72.0, min_val=45.0, max_val=100.0, c=5.0, a=120.0),
+    SpsaParam(name="TimeScoreDropScale", default=139.0, min_val=105.0, max_val=210.0, c=7.0, a=170.0),
+    SpsaParam(name="TimeFailLowScale", default=138.0, min_val=105.0, max_val=220.0, c=7.0, a=170.0),
+    SpsaParam(name="ScoreDropThreshold", default=41.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
 # Unified Search & Pruning Retune Suite (synced to v1.3.35 defaults)

@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.37` (Estimated Rating: **3632 ± 8 Elo (1T)** — `+1.30` Elo / `+2.28` nElo Fractional LMR SPSA Retune)  
+> **Current Active Version:** `v1.3.38` (Estimated Rating: **3635 ± 8 Elo (1T)** — `+2.43` Elo / `+4.82` nElo Multi-TC Time Management SPSA Retune)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,13 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v1.3.38` (2026-12-20) — Multi-TC Time Management SPSA Retune (+2.43 Elo / +4.82 nElo)
+- **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.38.md`](RELEASE_v1.3.38.md))
+- **Estimated Elo:** **3635 &plusmn; 8** (**`+2.43 ± 5.43` logistic Elo** / **`+4.82 ± 10.77` fastchess nElo** vs `v1.3.37` in 4,000 games at `5+0.05`, **`81.00%` LOS**)
+- **Validation (`v1.3.38` vs `v1.3.37`, 4,000 games at `5+0.05`, `64 MB` hash, 1T):** `2014.0 / 4000` (`50.35%`, `931W / 903L / 2166D`, `Ptnml(0-2): [29, 377, 1162, 401, 31]`, `LLR: +0.25`).
+- **Highlights:**
+  - **Multi-TC Time Retune (`TimeManager.cs`):** `TimeMovesToGo: 36->30`, `TimeIncFactor: 78->81`, `TimeHardMultiplier: 183->180`, `TimeSoftHardRatio: 60->57`, `TimeFlipScale: 149->154`, `TimeStableScale: 76->72`, `TimeScoreDropScale: 134->139`, `TimeFailLowScale: 142->138`, `ScoreDropThreshold: 45->41`.
 
 ### `v1.3.37` (2026-12-20) — Fractional LMR SPSA Retune (+1.30 Elo / +2.28 nElo)
 - **Category:** Search & Reductions Patch Release (Full Notes: [`RELEASE_v1.3.37.md`](RELEASE_v1.3.37.md))
