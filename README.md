@@ -4,7 +4,7 @@
 [![Release](https://github.com/LaurentAerens/anak/actions/workflows/release.yml/badge.svg)](https://github.com/LaurentAerens/anak/actions/workflows/release.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-11.0-512BD4.svg)](https://dotnet.microsoft.com/)
-[![Elo Rating](https://img.shields.io/badge/Self--play%20Anchored%20Elo-3592-brightgreen.svg)](docs/BENCHMARKS.md)
+[![Elo Rating](https://img.shields.io/badge/CCRL%20Anchored%20Elo-3515%20%C2%B1%2019-brightgreen.svg)](docs/BENCHMARKS.md)
 
 **Anak** is a high-performance UCI chess engine authored by **Laurent Aerens** (Belgium), architected for `.NET 11` (`net11.0`) and compiled with NativeAOT. It combines hardware SIMD intrinsics, zero-GC allocation discipline, Magic Bitboards, an **Alpha-Beta (Negamax / PVS)** search engine with Lazy SMP, pure managed **Syzygy endgame tablebase probing**, a **PolyGlot opening book reader**, and a **Shared-FT Dual-Head NNUE** evaluation pipeline.
 
