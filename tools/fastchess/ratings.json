@@ -2067,6 +2067,36 @@
       "tc": "5+0.05",
       "pgn": "tools/fastchess/results/anak_dev_vs_v1.3.37_20261220_072434.pgn",
       "notes": "Multi-TC Time Management SPSA Retune: TimeMovesToGo=30, TimeIncFactor=81, TimeHardMultiplier=180, TimeSoftHardRatio=57, TimeFlipScale=154, TimeStableScale=72, TimeScoreDropScale=139, TimeFailLowScale=138, ScoreDropThreshold=41 (+2.43 logistic Elo / +4.82 fastchess nElo, 81.00% LOS)"
+    },
+    "v1.3.38-ccrl-anchor": {
+      "version": "v1.3.38-ccrl-anchor",
+      "date": "2026-12-20",
+      "estimated_elo": 3515,
+      "elo_margin": 19,
+      "baseline_opponent": "7-Engine CCRL Gauntlet (Clover-3.1 to Alexandria-7.0.0)",
+      "score": "638.5 / 1400",
+      "wins": 366,
+      "losses": 489,
+      "draws": 545,
+      "perf_percent": 45.61,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/gauntlet_20261220_100358/gauntlet_report_20261220_100358.json",
+      "notes": "Pre-v2.0.0 CCRL Elo re-anchor (standard logistic MLE across 7 engines: Clover-3.1 71.8%, Seer-2.4.0 63.5%, Ethereal-13.00 64.0%, Berserk-8 43.5%, Koivisto-8.0 36.5%, Clover-6.2 18.2%, Alexandria-7.0.0 21.8%). Grounded from drifted self-play estimate 3635 to 3515 +/- 19 (95% CI). Top-5 closer engines (excluding >3620) fit 3539 +/- 22."
+    },
+    "v2.0.0": {
+      "version": "v2.0.0",
+      "date": "2026-12-20",
+      "estimated_elo": 3515,
+      "elo_margin": 19,
+      "baseline_opponent": "7-Engine CCRL Gauntlet (Clover-3.1 to Alexandria-7.0.0)",
+      "score": "638.5 / 1400",
+      "wins": 366,
+      "losses": 489,
+      "draws": 545,
+      "perf_percent": 45.61,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/gauntlet_20261220_100358/gauntlet_report_20261220_100358.json",
+      "notes": "Major milestone release consolidating v1.0.0 -> v1.3.38. Same search/eval code as v1.3.38, grounded at 3515 +/- 19 CCRL (95% CI logistic MLE), with freshly retuned & conservatively pruned book.bin (1,200 from-startpos games)."
     }
   }
 }

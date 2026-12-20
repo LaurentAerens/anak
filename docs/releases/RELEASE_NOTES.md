@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v1.3.38` (Estimated Rating: **3635 ± 8 Elo (1T)** — `+2.43` Elo / `+4.82` nElo Multi-TC Time Management SPSA Retune)  
+> **Current Active Version:** `v2.0.0` (Grounded Rating: **3515 ± 19 CCRL (1T)** — Milestone release wrapping up `v1.0.0` → `v1.3.38`, 7-engine CCRL gauntlet re-anchor, and retuned opening book)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,14 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v2.0.0` (2026-12-20) — Major Milestone Release (3515 ± 19 CCRL)
+- **Category:** Major Milestone Release (Full Notes: [`RELEASE_v2.0.0.md`](RELEASE_v2.0.0.md))
+- **Grounded CCRL Elo:** **`3515 ± 19` CCRL** (95% CI logistic MLE across 1,400 games at `5+0.05` against Clover-3.1, Seer-2.4.0, Ethereal-13.00, Berserk-8, Koivisto-8.0, Clover-6.2, and Alexandria-7.0.0; top-5 closer bracket fits `3539 ± 22`).
+- **Highlights:**
+  - Milestone consolidating everything from `v1.0.0` through `v1.3.38` (~2261 Elo → **3515 ± 19 CCRL**, no separate search/eval changes over `v1.3.38`).
+  - Re-anchored `ratings.json` from drifted self-play (`3635`) back to CCRL (`3515 ± 19`).
+  - Retuned and conservatively pruned `book.bin` from 1,200 fresh from-startpos games against `Ethereal-13.00` (82.6%), `Berserk-8` (54.5%), and `Koivisto-8.0` (36.4%) — `97,197` entries, zero drawing lines deleted.
 
 ### `v1.3.38` (2026-12-20) — Multi-TC Time Management SPSA Retune (+2.43 Elo / +4.82 nElo)
 - **Category:** Time Management Patch Release (Full Notes: [`RELEASE_v1.3.38.md`](RELEASE_v1.3.38.md))
