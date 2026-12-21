@@ -18,7 +18,7 @@ public static class Program
         ?? typeof(Program).Assembly.GetName().Version?.ToString(3)
         ?? "1.0.19";
     public static readonly string EngineName = $"Anak {Version}";
-    public const string Author = "Anak Contributors";
+    public const string Author = "Laurent Aerens";
 
     public static async Task Main(string[] args)
     {
