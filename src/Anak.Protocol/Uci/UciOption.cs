@@ -293,7 +293,6 @@ public sealed class UciOptionRegistry
     public SpinOption TimeStableScale { get; }
     public SpinOption TimeScoreDropScale { get; }
     public SpinOption TimeFailLowScale { get; }
-    public ComboOption TimeNetMode { get; }
     public StringOption TimeNetFile { get; }
     public SpinOption TimeNetFastPathMs { get; }
     public SpinOption SoftScaleClampMin { get; }
@@ -304,10 +303,6 @@ public sealed class UciOptionRegistry
     public SpinOption TimeNetFlipScale { get; }
     public SpinOption TimeNetScoreDropScale { get; }
     public SpinOption TimeNetNodeFracWeight { get; }
-    public CheckOption TimeNetRelaxEarlyCheck { get; }
-    public CheckOption TimeNetSmartIterStop { get; }
-    public CheckOption TimeNetAspirationPrior { get; }
-    public CheckOption TimeNetHorizonPruning { get; }
 #if TIME_TELEMETRY
     public StringOption TimeTelemetryPath { get; }
     public SpinOption TimeTelemetryJitterPct { get; }
@@ -374,7 +369,6 @@ public sealed class UciOptionRegistry
         TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 72, min: 40, max: 100);
         TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 139, min: 105, max: 220);
         TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 138, min: 105, max: 230);
-        TimeNetMode = new ComboOption("TimeNetMode", defaultValue: "Full", ["Off", "DepthOnly", "Full"]);
         TimeNetFile = new StringOption("TimeNetFile", defaultValue: string.Empty);
         TimeNetFastPathMs = new SpinOption("TimeNetFastPathMs", defaultValue: 5000, min: 0, max: 30000);
         SoftScaleClampMin = new SpinOption("SoftScaleClampMin", defaultValue: 65, min: 30, max: 100);
@@ -385,10 +379,6 @@ public sealed class UciOptionRegistry
         TimeNetFlipScale = new SpinOption("TimeNetFlipScale", defaultValue: 125, min: 100, max: 200);
         TimeNetScoreDropScale = new SpinOption("TimeNetScoreDropScale", defaultValue: 120, min: 100, max: 200);
         TimeNetNodeFracWeight = new SpinOption("TimeNetNodeFracWeight", defaultValue: 50, min: 0, max: 150);
-        TimeNetRelaxEarlyCheck = new CheckOption("TimeNetRelaxEarlyCheck", defaultValue: false);
-        TimeNetSmartIterStop = new CheckOption("TimeNetSmartIterStop", defaultValue: true);
-        TimeNetAspirationPrior = new CheckOption("TimeNetAspirationPrior", defaultValue: false);
-        TimeNetHorizonPruning = new CheckOption("TimeNetHorizonPruning", defaultValue: false);
 #if TIME_TELEMETRY
         TimeTelemetryPath = new StringOption("TimeTelemetryPath", defaultValue: string.Empty);
         TimeTelemetryJitterPct = new SpinOption("TimeTelemetryJitterPct", defaultValue: 0, min: 0, max: 50);
@@ -453,7 +443,6 @@ public sealed class UciOptionRegistry
         Register(TimeStableScale);
         Register(TimeScoreDropScale);
         Register(TimeFailLowScale);
-        Register(TimeNetMode);
         Register(TimeNetFile);
         Register(TimeNetFastPathMs);
         Register(SoftScaleClampMin);
@@ -464,10 +453,6 @@ public sealed class UciOptionRegistry
         Register(TimeNetFlipScale);
         Register(TimeNetScoreDropScale);
         Register(TimeNetNodeFracWeight);
-        Register(TimeNetRelaxEarlyCheck);
-        Register(TimeNetSmartIterStop);
-        Register(TimeNetAspirationPrior);
-        Register(TimeNetHorizonPruning);
 #if TIME_TELEMETRY
         Register(TimeTelemetryPath);
         Register(TimeTelemetryJitterPct);

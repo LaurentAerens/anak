@@ -6,16 +6,6 @@ using Anak.Core;
 namespace Anak.Search;
 
 /// <summary>
-/// Controls how <see cref="TimeNet"/> participates in <see cref="TimeManager"/>.
-/// </summary>
-public enum TimeNetMode
-{
-    Off = 0,
-    DepthOnly = 1,
-    Full = 2,
-}
-
-/// <summary>
 /// Manages dynamic time allocation for search moves and periodic time expiration checks.
 /// </summary>
 public sealed class TimeManager
@@ -36,7 +26,6 @@ public sealed class TimeManager
     private int _estimatedTargetDepth = 64;
     private float _predictedLogSoftRatio;
     private bool _usedTimeNetThisMove;
-    private ulong _normalCheckMask = 1023;
     private int _lastRemainingMs;
 
     private int _moveBestMoveChanges;
@@ -94,8 +83,7 @@ public sealed class TimeManager
     public int TimeScoreDropScale { get; set; } = 139;
     public int TimeFailLowScale { get; set; } = 138;
 
-    // Phase 2A: TimeNet experimental harness parameters
-    public TimeNetMode TimeNetMode { get; set; } = TimeNetMode.Full;
+    // Phase 2: TimeNet tuning parameters (always active when TimeNet is loaded & outside fast-path)
     public int TimeNetFastPathMs { get; set; } = 5000;
     public int SoftScaleClampMin { get; set; } = 65;
     public int SoftScaleClampMax { get; set; } = 160;
@@ -159,7 +147,7 @@ public sealed class TimeManager
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool NeedsRootFeatures(in SearchLimits limits, Color sideToMove)
     {
-        if (TimeNetMode == TimeNetMode.Off || _timeNet == null) return false;
+        if (_timeNet == null) return false;
         if (limits.Infinite || limits.MoveTime > 0) return false;
 
         int rem = sideToMove == Color.White ? limits.WhiteTime : limits.BlackTime;
@@ -243,7 +231,7 @@ public sealed class TimeManager
 
         _history.CaptureInitialClock(remainingTime);
 
-        if (TimeNetMode == TimeNetMode.Off || _timeNet == null)
+        if (_timeNet == null)
         {
             return;
         }
@@ -277,38 +265,34 @@ public sealed class TimeManager
         _estimatedTargetDepth = Math.Clamp((int)MathF.Round(pred.TargetDepthNorm * 30.0f), 4, 30);
         _usedTimeNetThisMove = true;
 
-        if (TimeNetMode == TimeNetMode.Full)
+        long tBase = Math.Max(5L, _baseSoftLimitMs);
+        float softMult = MathF.Exp(_predictedLogSoftRatio);
+        long nnSoft = Math.Clamp((long)(tBase * softMult), 5L, Math.Max(5L, _maxAllowedMs - 1));
+
+        float rawHardRatio = MathF.Exp(Math.Clamp(pred.LogHardRatio, 0.0f, 2.0f));
+        float minHeadroom = HardHeadroomMin / 100.0f;
+        float maxHeadroom = Math.Max(minHeadroom, HardHeadroomMax / 100.0f);
+        float headroom = Math.Clamp(rawHardRatio / Math.Max(softMult, 0.22f), minHeadroom, maxHeadroom);
+
+        long nnHard = Math.Clamp((long)(nnSoft * headroom), nnSoft + 1, _maxAllowedMs);
+        if (nnHard <= nnSoft)
         {
-            long tBase = Math.Max(5L, _baseSoftLimitMs);
-            float softMult = MathF.Exp(_predictedLogSoftRatio);
-            long nnSoft = Math.Clamp((long)(tBase * softMult), 5L, Math.Max(5L, _maxAllowedMs - 1));
-
-            float rawHardRatio = MathF.Exp(Math.Clamp(pred.LogHardRatio, 0.0f, 2.0f));
-            float minHeadroom = HardHeadroomMin / 100.0f;
-            float maxHeadroom = Math.Max(minHeadroom, HardHeadroomMax / 100.0f);
-            float headroom = Math.Clamp(rawHardRatio / Math.Max(softMult, 0.22f), minHeadroom, maxHeadroom);
-
-            long nnHard = Math.Clamp((long)(nnSoft * headroom), nnSoft + 1, _maxAllowedMs);
-            if (nnHard <= nnSoft)
-            {
-                nnSoft = Math.Max(5L, nnHard - 1);
-            }
-
-            _baseSoftLimitMs = nnSoft;
-            _softLimitMs = nnSoft;
-            _hardLimitMs = nnHard;
-            _moveBaseSoftForHistory = (int)Math.Clamp(nnSoft, 0, int.MaxValue);
-            _moveHardForHistory = (int)Math.Clamp(nnHard, 0, int.MaxValue);
-
-            UpdateCheckMask(remainingTime);
+            nnSoft = Math.Max(5L, nnHard - 1);
         }
+
+        _baseSoftLimitMs = nnSoft;
+        _softLimitMs = nnSoft;
+        _hardLimitMs = nnHard;
+        _moveBaseSoftForHistory = (int)Math.Clamp(nnSoft, 0, int.MaxValue);
+        _moveHardForHistory = (int)Math.Clamp(nnHard, 0, int.MaxValue);
+
+        UpdateCheckMask(remainingTime);
     }
 
     private void InitAnalytical(in SearchLimits limits, Color sideToMove, int fullmoveNumber, int pieceCount)
     {
         _stopwatch.Restart();
         CheckMask = 1023;
-        _normalCheckMask = 1023;
         _lastBestMove = Move.Null;
         _stableMoveDepths = 0;
         _hadFailLowThisIter = false;
@@ -344,8 +328,7 @@ public sealed class TimeManager
             _baseSoftLimitMs = _softLimitMs;
             _maxAllowedMs = limits.MoveTime;
             _estimatedTargetDepth = ComputeLegacyEstimatedDepth(_softLimitMs);
-            _normalCheckMask = _hardLimitMs < 100 ? 63UL : (_hardLimitMs < 250 ? 127UL : 1023UL);
-            CheckMask = _normalCheckMask;
+            CheckMask = _hardLimitMs < 100 ? 63UL : (_hardLimitMs < 250 ? 127UL : 1023UL);
             return;
         }
 
@@ -389,7 +372,6 @@ public sealed class TimeManager
             _softLimitMs = Math.Max(5, (long)(_hardLimitMs * 0.5f));
             _baseSoftLimitMs = _softLimitMs;
             _estimatedTargetDepth = ComputeLegacyEstimatedDepth(_softLimitMs);
-            _normalCheckMask = 31;
             CheckMask = 31;
             _moveBaseSoftForHistory = (int)_baseSoftLimitMs;
             _moveHardForHistory = (int)_hardLimitMs;
@@ -445,34 +427,15 @@ public sealed class TimeManager
     {
         if (_hardLimitMs < 100 || remainingTime < 500)
         {
-            _normalCheckMask = 31;
+            CheckMask = 31;
         }
         else if (_hardLimitMs < 250 || remainingTime < 1500)
         {
-            _normalCheckMask = 63;
+            CheckMask = 63;
         }
         else
         {
-            _normalCheckMask = 511;
-        }
-        CheckMask = _normalCheckMask;
-    }
-
-    /// <summary>
-    /// Phase 2B shortcut: relaxes CheckMask to 8191 on early depths well below expectedDepth
-    /// when plenty of clock remains, restoring normal CheckMask as search approaches target depth.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void UpdateCheckMaskForDepth(int currentDepth, bool relaxEarlyCheck)
-    {
-        if (!_hasTimeLimit) return;
-        if (relaxEarlyCheck && _lastRemainingMs >= 2000 && _estimatedTargetDepth >= 12 && currentDepth <= _estimatedTargetDepth - 4)
-        {
-            CheckMask = 8191;
-        }
-        else
-        {
-            CheckMask = _normalCheckMask;
+            CheckMask = 511;
         }
     }
 
@@ -481,7 +444,6 @@ public sealed class TimeManager
         if (!_hasTimeLimit) return;
         _hardLimitMs = Math.Min(_hardLimitMs, maxHardMs);
         _softLimitMs = Math.Min(_softLimitMs, Math.Min(maxSoftMs, Math.Max(1, _hardLimitMs - 1)));
-        _normalCheckMask = 31;
         CheckMask = 31;
     }
 
@@ -500,7 +462,7 @@ public sealed class TimeManager
     {
         if (!_hasTimeLimit || currentBest.IsNull) return;
 
-        bool useNnRules = TimeNetMode == TimeNetMode.Full && _usedTimeNetThisMove;
+        bool useNnRules = _usedTimeNetThisMove;
 
         if (currentBest == _lastBestMove)
         {
@@ -553,7 +515,7 @@ public sealed class TimeManager
         if (Math.Abs(prevScore) < Value.MateValue - 100 && currentScore < prevScore - ScoreDropThreshold)
         {
             _moveHadScoreDrop = true;
-            if (TimeNetMode == TimeNetMode.Full && _usedTimeNetThisMove)
+            if (_usedTimeNetThisMove)
             {
                 _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetScoreDropScale / 100.0f)));
             }
@@ -576,7 +538,7 @@ public sealed class TimeManager
         _hadFailLowThisIter = true;
         _moveHadFailLow = true;
 
-        if (TimeNetMode == TimeNetMode.Full && _usedTimeNetThisMove)
+        if (_usedTimeNetThisMove)
         {
             // Strict Phase 2 contract: HardLimit is strictly immutable after Init.
             _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetFlipScale / 100.0f)));
@@ -599,7 +561,7 @@ public sealed class TimeManager
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public long ApplyNodeScale(long targetTime, double rawNodeScale)
     {
-        if (TimeNetMode == TimeNetMode.Full && _usedTimeNetThisMove)
+        if (_usedTimeNetThisMove)
         {
             double w = TimeNetNodeFracWeight / 100.0;
             double blended = 1.0 + (rawNodeScale - 1.0) * w;

@@ -95,7 +95,7 @@ public sealed class TimeNetTests
         TimeNet? net = TimeNet.LoadEmbedded();
         Assert.NotNull(net);
 
-        var tm = new TimeManager { TimeNetMode = TimeNetMode.Full };
+        var tm = new TimeManager();
         Board board = Fen.Parse(Fen.StartPosition);
         var limits = new SearchLimits { WhiteTime = 30_000, BlackTime = 30_000, WhiteIncrement = 300, BlackIncrement = 300 };
 
@@ -140,7 +140,7 @@ public sealed class TimeNetTests
     [Fact]
     public void FullMode_HardLimitIsStrictlyImmutableAndDepthIsConstant()
     {
-        var tm = new TimeManager { TimeNetMode = TimeNetMode.Full };
+        var tm = new TimeManager();
         Board board = Fen.Parse(Fen.StartPosition);
         var limits = new SearchLimits { WhiteTime = 30_000, BlackTime = 30_000, WhiteIncrement = 300, BlackIncrement = 300 };
 
@@ -169,44 +169,46 @@ public sealed class TimeNetTests
         Board board = Fen.Parse(Fen.StartPosition);
 
         // 1. Live remaining_time < 500ms
-        var tmScramble = new TimeManager { TimeNetMode = TimeNetMode.Full, TimeNetFastPathMs = 5000 };
+        var tmScramble = new TimeManager { TimeNetFastPathMs = 5000 };
         var scrambleLimits = new SearchLimits { WhiteTime = 450, BlackTime = 10_000, WhiteIncrement = 50, BlackIncrement = 50 };
         tmScramble.Init(in scrambleLimits, in board, 20, 0, false, 0, false, 0, 0.5f);
         Assert.False(tmScramble.UsedTimeNetThisMove);
 
         // 2. remaining_time < 3 * increment
-        var tmLowInc = new TimeManager { TimeNetMode = TimeNetMode.Full, TimeNetFastPathMs = 5000 };
+        var tmLowInc = new TimeManager { TimeNetFastPathMs = 5000 };
         var lowIncLimits = new SearchLimits { WhiteTime = 800, BlackTime = 10_000, WhiteIncrement = 300, BlackIncrement = 300 };
         tmLowInc.Init(in lowIncLimits, in board, 20, 0, false, 0, false, 0, 0.5f);
         Assert.False(tmLowInc.UsedTimeNetThisMove);
 
         // 3. Ultra-bullet TC (2+0.02 => 2000 + 800 = 2800 < 5000)
-        var tmBullet = new TimeManager { TimeNetMode = TimeNetMode.Full, TimeNetFastPathMs = 5000 };
+        var tmBullet = new TimeManager { TimeNetFastPathMs = 5000 };
         var bulletLimits = new SearchLimits { WhiteTime = 2000, BlackTime = 2000, WhiteIncrement = 20, BlackIncrement = 20 };
         tmBullet.Init(in bulletLimits, in board, 20, 0, false, 0, false, 0, 0.5f);
         Assert.False(tmBullet.UsedTimeNetThisMove);
 
         // 4. 10+0.1 (10000 + 4000 = 14000 >= 5000) uses TimeNet
-        var tmBlitz = new TimeManager { TimeNetMode = TimeNetMode.Full, TimeNetFastPathMs = 5000 };
+        var tmBlitz = new TimeManager { TimeNetFastPathMs = 5000 };
         var blitzLimits = new SearchLimits { WhiteTime = 10_000, BlackTime = 10_000, WhiteIncrement = 100, BlackIncrement = 100 };
         tmBlitz.Init(in blitzLimits, in board, 20, 0, false, 0, false, 0, 0.5f);
         Assert.True(tmBlitz.UsedTimeNetThisMove);
     }
 
     [Fact]
-    public void OffMode_MatchesAnalyticalBaselineBitIdentically()
+    public void NullTimeNet_FallsBackToAnalyticalBaselineBitIdentically()
     {
-        var tmOff = new TimeManager { TimeNetMode = TimeNetMode.Off };
-        var tmLegacy = new TimeManager { TimeNetMode = TimeNetMode.Off };
+        var tmFallback = new TimeManager();
+        tmFallback.SetTimeNet(null);
+        var tmLegacy = new TimeManager();
+        tmLegacy.SetTimeNet(null);
         Board board = Fen.Parse(Fen.StartPosition);
         var limits = new SearchLimits { WhiteTime = 15_000, BlackTime = 15_000, WhiteIncrement = 150, BlackIncrement = 150 };
 
-        tmOff.Init(in limits, in board, 20, 0, false, 0, false, 0, 0.5f);
+        tmFallback.Init(in limits, in board, 20, 0, false, 0, false, 0, 0.5f);
         tmLegacy.Init(in limits, Color.White, board.FullmoveNumber, 32);
 
-        Assert.False(tmOff.UsedTimeNetThisMove);
-        Assert.Equal(tmLegacy.SoftLimitMs, tmOff.SoftLimitMs);
-        Assert.Equal(tmLegacy.HardLimitMs, tmOff.HardLimitMs);
-        Assert.Equal(tmLegacy.EstimateTargetDepth(), tmOff.GetEstimatedTargetDepth());
+        Assert.False(tmFallback.UsedTimeNetThisMove);
+        Assert.Equal(tmLegacy.SoftLimitMs, tmFallback.SoftLimitMs);
+        Assert.Equal(tmLegacy.HardLimitMs, tmFallback.HardLimitMs);
+        Assert.Equal(tmLegacy.EstimateTargetDepth(), tmFallback.GetEstimatedTargetDepth());
     }
 }

@@ -420,13 +420,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         set => _timeManager.TimeFailLowScale = value;
     }
 
-    // Phase 2A: TimeNet experimental harness pass-throughs
-    public TimeNetMode TimeNetMode
-    {
-        get => _timeManager.TimeNetMode;
-        set => _timeManager.TimeNetMode = value;
-    }
-
+    // TimeNet numeric tuning pass-throughs
     public int TimeNetFastPathMs
     {
         get => _timeManager.TimeNetFastPathMs;
@@ -480,12 +474,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         get => _timeManager.TimeNetNodeFracWeight;
         set => _timeManager.TimeNetNodeFracWeight = value;
     }
-
-    // Phase 2B: Horizon- & volatility-aware search shortcuts (each independently toggleable)
-    public bool TimeNetRelaxEarlyCheck { get; set; }
-    public bool TimeNetSmartIterStop { get; set; } = true;
-    public bool TimeNetAspirationPrior { get; set; }
-    public bool TimeNetHorizonPruning { get; set; }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetLmrReduction(int depth, int moveIndex)
@@ -1310,7 +1298,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             for (int currentDepth = 1; currentDepth <= maxDepth; currentDepth++)
             {
                 _rootDepth = currentDepth;
-                _engine._timeManager.UpdateCheckMaskForDepth(currentDepth, _engine.TimeNetRelaxEarlyCheck);
                 long currentElapsed = _engine._timeManager.ElapsedMilliseconds;
                 long iterDuration = currentElapsed - lastIterElapsed;
                 lastIterElapsed = currentElapsed;
@@ -1352,9 +1339,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                         targetTime = _engine._timeManager.ApplyNodeScale(targetTime, nodeScale);
                     }
-                    // Phase 2B: Doomed half-iteration cutoff once accurate expectedDepth is reached & move is stable
-                    if (_engine.TimeNetSmartIterStop &&
-                        currentDepth >= expectedDepth &&
+                    // Doomed half-iteration cutoff once accurate expectedDepth is reached & move is stable
+                    if (currentDepth >= expectedDepth &&
                         _engine._timeManager.StableMoveDepths >= 3 &&
                         currentElapsed >= (targetTime * 3) / 5)
                     {
@@ -1372,12 +1358,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 Move iterBestMove = Move.Null;
                 Move failHighBestMove = Move.Null;
 
-                // Aspiration Windows for depth >= 6
+                // Aspiration Windows for depth >= 6 (volatility-adaptive using TimeNet root prior)
                 if (currentDepth >= 6)
                 {
                     int clampedPrev = Math.Clamp(prevScore, -3000, 3000);
                     int baseAspDelta = _engine.AspirationDelta;
-                    if (_engine.TimeNetAspirationPrior && _engine._timeManager.UsedTimeNetThisMove)
+                    if (_engine._timeManager.UsedTimeNetThisMove)
                     {
                         float volScale = Math.Clamp(1.0f + _engine._timeManager.PredictedLogSoftRatio * 0.45f, 0.75f, 1.45f);
                         baseAspDelta = Math.Max(4, (int)MathF.Round(baseAspDelta * volScale));
@@ -2302,9 +2288,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             // 9. ProbCut: if a shallow tactical search beats beta + margin, prune early
-            int probCutMinDepth = (_engine.TimeNetHorizonPruning && _engine._timeManager.GetEstimatedTargetDepth() <= 11) ? 6 : 5;
             int probCutBeta = beta + _engine.ProbCutMargin;
-            if (!isPv && !inCheck && depth >= probCutMinDepth && _stack[ply].ExcludedMove.IsNull &&
+            if (!isPv && !inCheck && depth >= 5 && _stack[ply].ExcludedMove.IsNull &&
                 Math.Abs(beta) < TTEntry.MateBound &&
                 (!ttHit || entry.Depth < depth - 3 || ttScore >= probCutBeta))
             {
@@ -2316,8 +2301,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             // 10. Singular Extensions
             int singularExtension = 0;
-            int singularMinDepth = (_engine.TimeNetHorizonPruning && _engine._timeManager.GetEstimatedTargetDepth() <= 11) ? 7 : 6;
-            if (depth >= singularMinDepth && ply > 0 && ply < 2 * _rootDepth && depth < MaxSearchDepth - 2 &&
+            if (depth >= 6 && ply > 0 && ply < 2 * _rootDepth && depth < MaxSearchDepth - 2 &&
                 ttHit && !entry.BestMove.IsNull &&
                 Math.Abs(ttScore) < TTEntry.MateBound &&
                 entry.Depth >= depth - 3 && entry.Flags != TTFlags.UpperBound &&

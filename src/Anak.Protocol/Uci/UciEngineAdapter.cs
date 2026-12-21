@@ -139,7 +139,6 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.TimeStableScale = _options.TimeStableScale.Value;
         _alphaBetaEngine.TimeScoreDropScale = _options.TimeScoreDropScale.Value;
         _alphaBetaEngine.TimeFailLowScale = _options.TimeFailLowScale.Value;
-        _alphaBetaEngine.TimeNetMode = ParseTimeNetMode(_options.TimeNetMode.Value);
         _alphaBetaEngine.TimeNetFastPathMs = _options.TimeNetFastPathMs.Value;
         _alphaBetaEngine.SoftScaleClampMin = _options.SoftScaleClampMin.Value;
         _alphaBetaEngine.SoftScaleClampMax = _options.SoftScaleClampMax.Value;
@@ -149,10 +148,6 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.TimeNetFlipScale = _options.TimeNetFlipScale.Value;
         _alphaBetaEngine.TimeNetScoreDropScale = _options.TimeNetScoreDropScale.Value;
         _alphaBetaEngine.TimeNetNodeFracWeight = _options.TimeNetNodeFracWeight.Value;
-        _alphaBetaEngine.TimeNetRelaxEarlyCheck = _options.TimeNetRelaxEarlyCheck.Value;
-        _alphaBetaEngine.TimeNetSmartIterStop = _options.TimeNetSmartIterStop.Value;
-        _alphaBetaEngine.TimeNetAspirationPrior = _options.TimeNetAspirationPrior.Value;
-        _alphaBetaEngine.TimeNetHorizonPruning = _options.TimeNetHorizonPruning.Value;
 
         _options.LmrBase.ValueChanged += val => _alphaBetaEngine.LmrBase = val;
         _options.LmrDivision.ValueChanged += val => _alphaBetaEngine.LmrDivision = val;
@@ -202,7 +197,6 @@ public sealed class UciEngineAdapter
         _options.TimeStableScale.ValueChanged += val => _alphaBetaEngine.TimeStableScale = val;
         _options.TimeScoreDropScale.ValueChanged += val => _alphaBetaEngine.TimeScoreDropScale = val;
         _options.TimeFailLowScale.ValueChanged += val => _alphaBetaEngine.TimeFailLowScale = val;
-        _options.TimeNetMode.ValueChanged += mode => _alphaBetaEngine.TimeNetMode = ParseTimeNetMode(mode);
         _options.TimeNetFile.ValueChanged += path =>
         {
             if (!_alphaBetaEngine.TimeManager.TryLoadTimeNetFromFile(path, out string? err))
@@ -219,10 +213,6 @@ public sealed class UciEngineAdapter
         _options.TimeNetFlipScale.ValueChanged += val => _alphaBetaEngine.TimeNetFlipScale = val;
         _options.TimeNetScoreDropScale.ValueChanged += val => _alphaBetaEngine.TimeNetScoreDropScale = val;
         _options.TimeNetNodeFracWeight.ValueChanged += val => _alphaBetaEngine.TimeNetNodeFracWeight = val;
-        _options.TimeNetRelaxEarlyCheck.ValueChanged += val => _alphaBetaEngine.TimeNetRelaxEarlyCheck = val;
-        _options.TimeNetSmartIterStop.ValueChanged += val => _alphaBetaEngine.TimeNetSmartIterStop = val;
-        _options.TimeNetAspirationPrior.ValueChanged += val => _alphaBetaEngine.TimeNetAspirationPrior = val;
-        _options.TimeNetHorizonPruning.ValueChanged += val => _alphaBetaEngine.TimeNetHorizonPruning = val;
 #if TIME_TELEMETRY
         _options.TimeTelemetryPath.ValueChanged += OnTimeTelemetryPathChanged;
         _options.TimeTelemetryJitterPct.ValueChanged += val =>
@@ -579,13 +569,6 @@ public sealed class UciEngineAdapter
 
         return Move.Null;
     }
-
-    private static TimeNetMode ParseTimeNetMode(string modeStr) => modeStr.ToLowerInvariant() switch
-    {
-        "depthonly" => TimeNetMode.DepthOnly,
-        "full" => TimeNetMode.Full,
-        _ => TimeNetMode.Off
-    };
 
     private static Anak.Data.PolyGlot.BookMode ParseBookMode(string modeStr) => modeStr switch
     {
