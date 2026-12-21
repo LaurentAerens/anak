@@ -1339,12 +1339,16 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                         targetTime = _engine._timeManager.ApplyNodeScale(targetTime, nodeScale);
                     }
-                    // Doomed half-iteration cutoff once accurate expectedDepth is reached & move is stable
-                    if (currentDepth >= expectedDepth &&
-                        _engine._timeManager.StableMoveDepths >= 3 &&
-                        currentElapsed >= (targetTime * 3) / 5)
+                    // NN-guided doomed half-iteration cutoff: stop earlier (~48%) on quiet positions, hold longer (~75%) on complex positions
+                    if (currentDepth >= expectedDepth && _engine._timeManager.StableMoveDepths >= 3)
                     {
-                        break;
+                        int stopPct = _engine._timeManager.UsedTimeNetThisMove
+                            ? Math.Clamp(60 + (int)MathF.Round(_engine._timeManager.PredictedLogSoftRatio * 18.0f), 48, 75)
+                            : 60;
+                        if (currentElapsed >= (targetTime * stopPct) / 100)
+                        {
+                            break;
+                        }
                     }
                     // Minimum-depth guard: avoid aborting at depth <= 4 while >= 30% of hard time remains
                     bool allowEarlyExit = currentDepth > 4 || currentElapsed >= (_engine._timeManager.HardLimitMs * 7) / 10;
