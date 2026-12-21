@@ -420,6 +420,73 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         set => _timeManager.TimeFailLowScale = value;
     }
 
+    // Phase 2A: TimeNet experimental harness pass-throughs
+    public TimeNetMode TimeNetMode
+    {
+        get => _timeManager.TimeNetMode;
+        set => _timeManager.TimeNetMode = value;
+    }
+
+    public int TimeNetFastPathMs
+    {
+        get => _timeManager.TimeNetFastPathMs;
+        set => _timeManager.TimeNetFastPathMs = value;
+    }
+
+    public int SoftScaleClampMin
+    {
+        get => _timeManager.SoftScaleClampMin;
+        set => _timeManager.SoftScaleClampMin = value;
+    }
+
+    public int SoftScaleClampMax
+    {
+        get => _timeManager.SoftScaleClampMax;
+        set => _timeManager.SoftScaleClampMax = value;
+    }
+
+    public int HardHeadroomMin
+    {
+        get => _timeManager.HardHeadroomMin;
+        set => _timeManager.HardHeadroomMin = value;
+    }
+
+    public int HardHeadroomMax
+    {
+        get => _timeManager.HardHeadroomMax;
+        set => _timeManager.HardHeadroomMax = value;
+    }
+
+    public int TimeNetStabilityScale
+    {
+        get => _timeManager.TimeNetStabilityScale;
+        set => _timeManager.TimeNetStabilityScale = value;
+    }
+
+    public int TimeNetFlipScale
+    {
+        get => _timeManager.TimeNetFlipScale;
+        set => _timeManager.TimeNetFlipScale = value;
+    }
+
+    public int TimeNetScoreDropScale
+    {
+        get => _timeManager.TimeNetScoreDropScale;
+        set => _timeManager.TimeNetScoreDropScale = value;
+    }
+
+    public int TimeNetNodeFracWeight
+    {
+        get => _timeManager.TimeNetNodeFracWeight;
+        set => _timeManager.TimeNetNodeFracWeight = value;
+    }
+
+    // Phase 2B: Horizon- & volatility-aware search shortcuts (each independently toggleable)
+    public bool TimeNetRelaxEarlyCheck { get; set; }
+    public bool TimeNetSmartIterStop { get; set; }
+    public bool TimeNetAspirationPrior { get; set; }
+    public bool TimeNetHorizonPruning { get; set; }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetLmrReduction(int depth, int moveIndex)
     {
@@ -542,6 +609,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     /// </summary>
     public string SearchTraceFile { get; set; } = string.Empty;
     private SearchTraceWriter? _searchTrace;
+#if TIME_TELEMETRY
+    public TimeTelemetryLogger? TimeTelemetry { get; set; }
+    private TimeTelemetryRecord _pendingTelemetry;
+    private bool _hasPendingTelemetry;
+#endif
 
     public Move Search(
         in Board board,
@@ -573,10 +645,66 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         // 1. Advance TT generation age
         _tt.NewSearch();
 
-        // 2. Initialize time manager & node limit
-        _timeManager.Init(in limits, board.SideToMove, board.FullmoveNumber, BitOperations.PopCount(board.Occupied));
+        // 2. Generate legal moves early so TimeNet.Init can inspect root mobility without extra movegen
+        MoveList legalMoves = default;
+        MoveGenerator.GenerateLegalMoves(in board, ref legalMoves);
+        if (legalMoves.Count == 0)
+        {
+            return Move.Null;
+        }
+
+        // 3. Initialize time manager & node limit
+        if (_timeManager.NeedsRootFeatures(in limits, board.SideToMove))
+        {
+            bool inCheck = board.IsInCheck();
+            bool ttHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
+            int staticEvalCp = inCheck
+                ? 0
+                : (ttHit && rootTtEntry.StaticEval != short.MinValue
+                    ? rootTtEntry.StaticEval
+                    : _evaluator.Evaluate(in board).Raw);
+            int tacticalCount = 0;
+            for (int i = 0; i < legalMoves.Count; i++)
+            {
+                if (legalMoves[i].IsTactical) tacticalCount++;
+            }
+            float openness = PawnTopology.CalculateOpenness(in board);
+            _timeManager.Init(
+                in limits,
+                in board,
+                legalMoves.Count,
+                tacticalCount,
+                inCheck,
+                staticEvalCp,
+                ttHit,
+                ttHit ? rootTtEntry.Depth : 0,
+                openness);
+        }
+        else
+        {
+            _timeManager.Init(in limits, board.SideToMove, board.FullmoveNumber, BitOperations.PopCount(board.Occupied));
+        }
+
         _nodeLimit = limits.HasNodeLimit ? limits.Nodes : 0UL;
         _stopped = false;
+#if TIME_TELEMETRY
+        _hasPendingTelemetry = false;
+        TimeTelemetryLogger? telemetry = TimeTelemetry;
+        int telemetryRemMs = 0;
+        int telemetryOppRemMs = 0;
+        int telemetryIncMs = 0;
+        bool telemetryJitterApplied = false;
+        int telemetryLegacySoft = 0;
+        int telemetryLegacyHard = 0;
+        if (telemetry != null && _timeManager.HasTimeLimit && !limits.Infinite && !limits.Ponder && limits.MoveTime <= 0)
+        {
+            telemetryRemMs = board.SideToMove == Color.White ? limits.WhiteTime : limits.BlackTime;
+            telemetryOppRemMs = board.SideToMove == Color.White ? limits.BlackTime : limits.WhiteTime;
+            telemetryIncMs = board.SideToMove == Color.White ? limits.WhiteIncrement : limits.BlackIncrement;
+            telemetryLegacySoft = (int)Math.Clamp(_timeManager.BaseSoftLimitMs, 0, int.MaxValue);
+            telemetryLegacyHard = (int)Math.Clamp(_timeManager.InitialHardLimitMs, 0, int.MaxValue);
+        }
+#endif
 
         // 4. Ensure workers array matches thread count
         if (_workers.Length != _threads)
@@ -588,14 +716,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         {
             _workers[i].ResetForSearch();
             _workers[i]._qsearch.SearchTrace = _searchTrace;
-        }
-
-        // 5. Check if position has zero legal moves
-        MoveList legalMoves = default;
-        MoveGenerator.GenerateLegalMoves(in board, ref legalMoves);
-        if (legalMoves.Count == 0)
-        {
-            return Move.Null;
         }
 
         // 5b. Root Syzygy WDL Draw Filter (isolated in NoInlining helper to keep SearchCore stack frame tiny)
@@ -636,6 +756,66 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
         }
 
+#if TIME_TELEMETRY
+        if (telemetry != null && _timeManager.HasTimeLimit && !limits.Infinite && !limits.Ponder && limits.MoveTime <= 0)
+        {
+            bool isSingleMove = effectiveLegalCount == 1;
+            bool isLowTime = telemetryRemMs < 300;
+            if (telemetry.JitterPct > 0 && !isSingleMove && !isLowTime)
+            {
+                float jitterScale = telemetry.SampleJitterScale();
+                _timeManager.ApplySoftLimitJitter(jitterScale);
+                telemetryJitterApplied = true;
+            }
+
+            _pendingTelemetry = default;
+            _pendingTelemetry.RemainingTimeMs = telemetryRemMs;
+            _pendingTelemetry.IncrementMs = (ushort)Math.Clamp(telemetryIncMs, 0, ushort.MaxValue);
+            _pendingTelemetry.MovesToGo = (ushort)Math.Clamp(limits.MovesToGo, 0, ushort.MaxValue);
+            _pendingTelemetry.LegacySoftLimitMs = telemetryLegacySoft;
+            _pendingTelemetry.LegacyHardLimitMs = telemetryLegacyHard;
+            _pendingTelemetry.GameResult = 127; // Unknown in live UCI mode
+
+            TimeTelemetryFlags flags = TimeTelemetryFlags.None;
+            if (isSingleMove) flags |= TimeTelemetryFlags.IsSingleMove | TimeTelemetryFlags.IsFilteredOut;
+            if (isLowTime) flags |= TimeTelemetryFlags.IsLowTimeScramble | TimeTelemetryFlags.IsFilteredOut;
+            if (telemetryJitterApplied) flags |= TimeTelemetryFlags.JitterApplied;
+            _pendingTelemetry.Flags = (byte)flags;
+
+            bool ttHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
+            bool inCheck = board.IsInCheck();
+            int staticEvalCp = inCheck
+                ? 0
+                : (ttHit && rootTtEntry.StaticEval != short.MinValue
+                    ? rootTtEntry.StaticEval
+                    : _evaluator.Evaluate(in board).Raw);
+            float openness = PawnTopology.CalculateOpenness(in board);
+
+            unsafe
+            {
+                fixed (float* featPtr = _pendingTelemetry.Features)
+                {
+                    TimeTelemetryLogger.PopulateRootFeatures(
+                        featPtr,
+                        in board,
+                        telemetryRemMs,
+                        telemetryOppRemMs,
+                        telemetryIncMs,
+                        limits.MovesToGo,
+                        in legalMoves,
+                        inCheck,
+                        staticEvalCp,
+                        ttHit,
+                        ttHit ? rootTtEntry.Depth : 0,
+                        openness);
+                    telemetry.History.PopulateHistoryFeatures(featPtr, telemetryOppRemMs, telemetryIncMs);
+                }
+            }
+
+            _hasPendingTelemetry = true;
+        }
+#endif
+
         // 6. Wake persistent Lazy SMP helper threads if Threads > 1
         bool hasHelpers = _threads > 1;
         if (hasHelpers)
@@ -668,7 +848,76 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
         }
 
-        return _threads > 1 ? SelectBestThread(mainBestMove) : mainBestMove;
+        Move selectedMove = _threads > 1 ? SelectBestThread(mainBestMove) : mainBestMove;
+
+        if (_timeManager.HasTimeLimit && !limits.Infinite && !limits.Ponder && limits.MoveTime <= 0)
+        {
+            var w0 = _workers[0];
+            int compDepth = Math.Clamp(w0.CompletedDepth, 0, 255);
+            int elapsedMs = (int)Math.Clamp(_timeManager.ElapsedMilliseconds, 0, int.MaxValue);
+            int rawSc = compDepth > 0 ? w0.CompletedBestScore : 0;
+            bool mateSc = Math.Abs(rawSc) >= TTEntry.MateBound;
+            int oppRem = board.SideToMove == Color.White ? limits.BlackTime : limits.WhiteTime;
+            float nodeFrac = !selectedMove.IsNull ? w0.GetRootBestMoveNodeFraction(selectedMove) : 0.0f;
+            _timeManager.RecordSearchCompleted(
+                compDepth,
+                elapsedMs,
+                nodeFrac,
+                Math.Clamp(rawSc, -32000, 32000),
+                oppRem,
+                mateSc,
+                isSingleMove: effectiveLegalCount == 1);
+        }
+
+#if TIME_TELEMETRY
+        if (_hasPendingTelemetry && telemetry != null)
+        {
+            _hasPendingTelemetry = false;
+            var mainWorker = _workers[0];
+            int completedDepth = Math.Clamp(mainWorker.CompletedDepth, 0, 255);
+            int actualMs = (int)Math.Clamp(_timeManager.ElapsedMilliseconds, 0, int.MaxValue);
+            int rawScore = mainWorker.CompletedDepth > 0 ? mainWorker.CompletedBestScore : 0;
+            bool isMate = Math.Abs(rawScore) >= TTEntry.MateBound;
+            short rootEvalCp = (short)Math.Clamp(rawScore, -32000, 32000);
+            int evalDelta = isMate ? 0 : telemetry.History.ComputeEvalDelta(rootEvalCp);
+
+            float bestNodeFrac = 0.0f;
+            if (!selectedMove.IsNull)
+            {
+                bestNodeFrac = mainWorker.GetRootBestMoveNodeFraction(selectedMove);
+            }
+
+            TimeTelemetryFlags flags = (TimeTelemetryFlags)_pendingTelemetry.Flags;
+            if (isMate) flags |= TimeTelemetryFlags.IsMateScore | TimeTelemetryFlags.IsFilteredOut;
+            if (_timeManager.HadFailLowSearch) flags |= TimeTelemetryFlags.HadFailLow;
+            if (_timeManager.HadScoreDropSearch) flags |= TimeTelemetryFlags.HadScoreDrop;
+            if (completedDepth == 0) flags |= TimeTelemetryFlags.IsFilteredOut;
+
+            _pendingTelemetry.ActualTimeSpentMs = actualMs;
+            _pendingTelemetry.BestMoveNodeFraction = bestNodeFrac;
+            _pendingTelemetry.RootEvalCp = rootEvalCp;
+            _pendingTelemetry.EvalDeltaFromPrev = (short)Math.Clamp(evalDelta, short.MinValue, short.MaxValue);
+            _pendingTelemetry.ActualCompletedDepth = (byte)completedDepth;
+            _pendingTelemetry.BestMoveChanges = (byte)Math.Clamp(_timeManager.BestMoveChanges, 0, 255);
+            _pendingTelemetry.Flags = (byte)flags;
+
+            telemetry.WriteRecord(in _pendingTelemetry);
+
+            bool hadCrisis = _timeManager.HadFailLowSearch || _timeManager.HadScoreDropSearch;
+            telemetry.History.RecordMove(
+                completedDepth,
+                actualMs,
+                telemetryLegacySoft,
+                telemetryLegacyHard,
+                _timeManager.BestMoveChanges,
+                bestNodeFrac,
+                rootEvalCp,
+                telemetryOppRemMs,
+                hadCrisis,
+                isMate);
+        }
+#endif
+        return selectedMove;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -976,6 +1225,13 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _qsearch.SeeHistDiv = div;
         }
 
+        public float GetRootBestMoveNodeFraction(Move bestMove)
+        {
+            if (_totalRootNodesThisSearch == 0 || bestMove.IsNull) return 0.0f;
+            ulong nodes = _rootMoveNodes[((int)bestMove.From << 6) | (int)bestMove.To];
+            return Math.Clamp((float)((double)nodes / _totalRootNodesThisSearch), 0.0f, 1.0f);
+        }
+
         public void ResetForSearch()
         {
             _qsearch.Nodes = 0;
@@ -1054,6 +1310,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             for (int currentDepth = 1; currentDepth <= maxDepth; currentDepth++)
             {
                 _rootDepth = currentDepth;
+                _engine._timeManager.UpdateCheckMaskForDepth(currentDepth, _engine.TimeNetRelaxEarlyCheck);
                 long currentElapsed = _engine._timeManager.ElapsedMilliseconds;
                 long iterDuration = currentElapsed - lastIterElapsed;
                 lastIterElapsed = currentElapsed;
@@ -1093,7 +1350,15 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             nodeScale = Math.Clamp(nodeScale * entropyScale, 0.50, 1.80);
                         }
 
-                        targetTime = Math.Min(Math.Max(1, _engine._timeManager.HardLimitMs - 1), (long)(targetTime * nodeScale));
+                        targetTime = _engine._timeManager.ApplyNodeScale(targetTime, nodeScale);
+                    }
+                    // Phase 2B: Doomed half-iteration cutoff once accurate expectedDepth is reached & move is stable
+                    if (_engine.TimeNetSmartIterStop &&
+                        currentDepth >= expectedDepth &&
+                        _engine._timeManager.StableMoveDepths >= 3 &&
+                        currentElapsed >= (targetTime * 3) / 5)
+                    {
+                        break;
                     }
                     // Minimum-depth guard: avoid aborting at depth <= 4 while >= 30% of hard time remains
                     bool allowEarlyExit = currentDepth > 4 || currentElapsed >= (_engine._timeManager.HardLimitMs * 7) / 10;
@@ -1111,7 +1376,13 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (currentDepth >= 6)
                 {
                     int clampedPrev = Math.Clamp(prevScore, -3000, 3000);
-                    int delta = _engine.AspirationDelta + (clampedPrev * clampedPrev) / 16384;
+                    int baseAspDelta = _engine.AspirationDelta;
+                    if (_engine.TimeNetAspirationPrior && _engine._timeManager.UsedTimeNetThisMove)
+                    {
+                        float volScale = Math.Clamp(1.0f + _engine._timeManager.PredictedLogSoftRatio * 0.45f, 0.75f, 1.45f);
+                        baseAspDelta = Math.Max(4, (int)MathF.Round(baseAspDelta * volScale));
+                    }
+                    int delta = baseAspDelta + (clampedPrev * clampedPrev) / 16384;
                     int alpha = Math.Max(-Value.InfiniteValue, prevScore - delta);
                     int beta = Math.Min(Value.InfiniteValue, prevScore + delta);
                     int failHighCount = 0;
@@ -1211,6 +1482,35 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _engine._timeManager.UpdateMoveStability(bestMove, currentDepth);
                 _engine._timeManager.HandleScoreDrop(score, prevScore, currentDepth);
                 prevScore = score;
+#if TIME_TELEMETRY
+                if (_engine._hasPendingTelemetry && currentDepth <= 2 && _rootCandidates.Count > 1)
+                {
+                    int top1 = int.MinValue;
+                    int top2 = int.MinValue;
+                    for (int ci = 0; ci < _rootCandidates.Count; ci++)
+                    {
+                        int cs = _rootCandidates[ci].MateIn > 0
+                            ? 32000 - _rootCandidates[ci].MateIn
+                            : (_rootCandidates[ci].MateIn < 0 ? -32000 - _rootCandidates[ci].MateIn : _rootCandidates[ci].ScoreCp);
+                        if (cs > top1)
+                        {
+                            top2 = top1;
+                            top1 = cs;
+                        }
+                        else if (cs > top2)
+                        {
+                            top2 = cs;
+                        }
+                    }
+                    if (top2 > int.MinValue)
+                    {
+                        unsafe
+                        {
+                            _engine._pendingTelemetry.Features[13] = MathF.Tanh(Math.Max(0, top1 - top2) / 200.0f);
+                        }
+                    }
+                }
+#endif
 
                 // Extract PV from Transposition Table
                 List<Move> pv = ExtractPv(in board, bestMove);
@@ -2002,8 +2302,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             // 9. ProbCut: if a shallow tactical search beats beta + margin, prune early
+            int probCutMinDepth = (_engine.TimeNetHorizonPruning && _engine._timeManager.GetEstimatedTargetDepth() <= 11) ? 6 : 5;
             int probCutBeta = beta + _engine.ProbCutMargin;
-            if (!isPv && !inCheck && depth >= 5 && _stack[ply].ExcludedMove.IsNull &&
+            if (!isPv && !inCheck && depth >= probCutMinDepth && _stack[ply].ExcludedMove.IsNull &&
                 Math.Abs(beta) < TTEntry.MateBound &&
                 (!ttHit || entry.Depth < depth - 3 || ttScore >= probCutBeta))
             {
@@ -2015,7 +2316,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             // 10. Singular Extensions
             int singularExtension = 0;
-            if (depth >= 6 && ply > 0 && ply < 2 * _rootDepth && depth < MaxSearchDepth - 2 &&
+            int singularMinDepth = (_engine.TimeNetHorizonPruning && _engine._timeManager.GetEstimatedTargetDepth() <= 11) ? 7 : 6;
+            if (depth >= singularMinDepth && ply > 0 && ply < 2 * _rootDepth && depth < MaxSearchDepth - 2 &&
                 ttHit && !entry.BestMove.IsNull &&
                 Math.Abs(ttScore) < TTEntry.MateBound &&
                 entry.Depth >= depth - 3 && entry.Flags != TTFlags.UpperBound &&

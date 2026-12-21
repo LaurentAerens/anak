@@ -28,6 +28,9 @@ public sealed class UciEngineAdapter
     private bool _searchHasTrace;
     private long _searchSessionId;
     private readonly object _syncLock = new();
+#if TIME_TELEMETRY
+    private TimeTelemetryLogger? _timeTelemetry;
+#endif
 
     public UciOptionRegistry Options => _options;
     public Board CurrentBoard => _board;
@@ -136,6 +139,20 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.TimeStableScale = _options.TimeStableScale.Value;
         _alphaBetaEngine.TimeScoreDropScale = _options.TimeScoreDropScale.Value;
         _alphaBetaEngine.TimeFailLowScale = _options.TimeFailLowScale.Value;
+        _alphaBetaEngine.TimeNetMode = ParseTimeNetMode(_options.TimeNetMode.Value);
+        _alphaBetaEngine.TimeNetFastPathMs = _options.TimeNetFastPathMs.Value;
+        _alphaBetaEngine.SoftScaleClampMin = _options.SoftScaleClampMin.Value;
+        _alphaBetaEngine.SoftScaleClampMax = _options.SoftScaleClampMax.Value;
+        _alphaBetaEngine.HardHeadroomMin = _options.HardHeadroomMin.Value;
+        _alphaBetaEngine.HardHeadroomMax = _options.HardHeadroomMax.Value;
+        _alphaBetaEngine.TimeNetStabilityScale = _options.TimeNetStabilityScale.Value;
+        _alphaBetaEngine.TimeNetFlipScale = _options.TimeNetFlipScale.Value;
+        _alphaBetaEngine.TimeNetScoreDropScale = _options.TimeNetScoreDropScale.Value;
+        _alphaBetaEngine.TimeNetNodeFracWeight = _options.TimeNetNodeFracWeight.Value;
+        _alphaBetaEngine.TimeNetRelaxEarlyCheck = _options.TimeNetRelaxEarlyCheck.Value;
+        _alphaBetaEngine.TimeNetSmartIterStop = _options.TimeNetSmartIterStop.Value;
+        _alphaBetaEngine.TimeNetAspirationPrior = _options.TimeNetAspirationPrior.Value;
+        _alphaBetaEngine.TimeNetHorizonPruning = _options.TimeNetHorizonPruning.Value;
 
         _options.LmrBase.ValueChanged += val => _alphaBetaEngine.LmrBase = val;
         _options.LmrDivision.ValueChanged += val => _alphaBetaEngine.LmrDivision = val;
@@ -185,10 +202,57 @@ public sealed class UciEngineAdapter
         _options.TimeStableScale.ValueChanged += val => _alphaBetaEngine.TimeStableScale = val;
         _options.TimeScoreDropScale.ValueChanged += val => _alphaBetaEngine.TimeScoreDropScale = val;
         _options.TimeFailLowScale.ValueChanged += val => _alphaBetaEngine.TimeFailLowScale = val;
+        _options.TimeNetMode.ValueChanged += mode => _alphaBetaEngine.TimeNetMode = ParseTimeNetMode(mode);
+        _options.TimeNetFile.ValueChanged += path =>
+        {
+            if (!_alphaBetaEngine.TimeManager.TryLoadTimeNetFromFile(path, out string? err))
+            {
+                _outputWriter($"info string TimeNet load failed: {err} (falling back to analytical TimeManager)");
+            }
+        };
+        _options.TimeNetFastPathMs.ValueChanged += val => _alphaBetaEngine.TimeNetFastPathMs = val;
+        _options.SoftScaleClampMin.ValueChanged += val => _alphaBetaEngine.SoftScaleClampMin = val;
+        _options.SoftScaleClampMax.ValueChanged += val => _alphaBetaEngine.SoftScaleClampMax = val;
+        _options.HardHeadroomMin.ValueChanged += val => _alphaBetaEngine.HardHeadroomMin = val;
+        _options.HardHeadroomMax.ValueChanged += val => _alphaBetaEngine.HardHeadroomMax = val;
+        _options.TimeNetStabilityScale.ValueChanged += val => _alphaBetaEngine.TimeNetStabilityScale = val;
+        _options.TimeNetFlipScale.ValueChanged += val => _alphaBetaEngine.TimeNetFlipScale = val;
+        _options.TimeNetScoreDropScale.ValueChanged += val => _alphaBetaEngine.TimeNetScoreDropScale = val;
+        _options.TimeNetNodeFracWeight.ValueChanged += val => _alphaBetaEngine.TimeNetNodeFracWeight = val;
+        _options.TimeNetRelaxEarlyCheck.ValueChanged += val => _alphaBetaEngine.TimeNetRelaxEarlyCheck = val;
+        _options.TimeNetSmartIterStop.ValueChanged += val => _alphaBetaEngine.TimeNetSmartIterStop = val;
+        _options.TimeNetAspirationPrior.ValueChanged += val => _alphaBetaEngine.TimeNetAspirationPrior = val;
+        _options.TimeNetHorizonPruning.ValueChanged += val => _alphaBetaEngine.TimeNetHorizonPruning = val;
+#if TIME_TELEMETRY
+        _options.TimeTelemetryPath.ValueChanged += OnTimeTelemetryPathChanged;
+        _options.TimeTelemetryJitterPct.ValueChanged += val =>
+        {
+            if (_timeTelemetry != null) _timeTelemetry.JitterPct = val;
+        };
+#endif
 
         // Initialize board to standard start position
         _board = Fen.Parse(Fen.StartPosition);
     }
+
+#if TIME_TELEMETRY
+    private void OnTimeTelemetryPathChanged(string path)
+    {
+        lock (_syncLock)
+        {
+            StopSearchInternal();
+            _timeTelemetry?.Dispose();
+            _timeTelemetry = null;
+            _alphaBetaEngine.TimeTelemetry = null;
+
+            if (!string.IsNullOrWhiteSpace(path) && path != "<empty>")
+            {
+                _timeTelemetry = new TimeTelemetryLogger(path, _options.TimeTelemetryJitterPct.Value);
+                _alphaBetaEngine.TimeTelemetry = _timeTelemetry;
+            }
+        }
+    }
+#endif
 
     private void OnHashChanged(int hashMb)
     {
@@ -238,6 +302,10 @@ public sealed class UciEngineAdapter
             _alphaBetaEngine.ClearHistory();
             _gameMoves.Clear();
             _board = Fen.Parse(Fen.StartPosition);
+            _alphaBetaEngine.TimeManager.ResetGameHistory();
+#if TIME_TELEMETRY
+            _timeTelemetry?.ResetGame();
+#endif
         }
     }
 
@@ -406,6 +474,9 @@ public sealed class UciEngineAdapter
         lock (_syncLock)
         {
             StopSearchInternal();
+#if TIME_TELEMETRY
+            _timeTelemetry?.Flush();
+#endif
         }
     }
 
@@ -508,6 +579,13 @@ public sealed class UciEngineAdapter
 
         return Move.Null;
     }
+
+    private static TimeNetMode ParseTimeNetMode(string modeStr) => modeStr.ToLowerInvariant() switch
+    {
+        "depthonly" => TimeNetMode.DepthOnly,
+        "full" => TimeNetMode.Full,
+        _ => TimeNetMode.Off
+    };
 
     private static Anak.Data.PolyGlot.BookMode ParseBookMode(string modeStr) => modeStr switch
     {
