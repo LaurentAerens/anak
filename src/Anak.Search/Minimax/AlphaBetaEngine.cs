@@ -102,6 +102,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     public IEvaluator Evaluator => _evaluator;
     public ITablebaseProber? Tablebase { get; set; }
     public int LastScoreCp { get; internal set; }
+    public bool PopulateTopMoves { get; set; }
 
     private bool _enableQsChecks = true;
     public bool EnableQsChecks
@@ -1549,8 +1550,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     stats.RootScore = MathF.Tanh(score / 400.0f);
                 }
 
-                // Populate top candidate moves
-                if (infoCallback != null && _rootCandidates.Count > 0)
+                // Populate top candidate moves only when requested by UI callers (UCI ignores TopMoves)
+                if (_engine.PopulateTopMoves && infoCallback != null && _rootCandidates.Count > 0)
                 {
                     var byMove = new Dictionary<Move, RootMoveCandidate>();
                     foreach (var c in _rootCandidates)

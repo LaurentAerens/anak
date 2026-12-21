@@ -158,7 +158,7 @@ public sealed class MainForm : Form
             ? "[NNUE Active]"
             : "[Classical Fallback]";
         Text = $"Anak Chess Engine — Local Debugging & Visualizer {evalTag}";
-        _alphaBetaEngine = new AlphaBetaEngine(_evaluator, defaultHashMb: 64);
+        _alphaBetaEngine = new AlphaBetaEngine(_evaluator, defaultHashMb: 64) { PopulateTopMoves = true };
         _engine = _alphaBetaEngine;
         _book.LoadOrDefault("book.bin");
 
