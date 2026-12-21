@@ -95,7 +95,7 @@ public sealed class TimeManager
     public int TimeFailLowScale { get; set; } = 138;
 
     // Phase 2A: TimeNet experimental harness parameters
-    public TimeNetMode TimeNetMode { get; set; } = TimeNetMode.Off;
+    public TimeNetMode TimeNetMode { get; set; } = TimeNetMode.Full;
     public int TimeNetFastPathMs { get; set; } = 5000;
     public int SoftScaleClampMin { get; set; } = 65;
     public int SoftScaleClampMax { get; set; } = 160;

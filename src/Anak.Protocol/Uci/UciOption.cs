@@ -374,7 +374,7 @@ public sealed class UciOptionRegistry
         TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 72, min: 40, max: 100);
         TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 139, min: 105, max: 220);
         TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 138, min: 105, max: 230);
-        TimeNetMode = new ComboOption("TimeNetMode", defaultValue: "Off", ["Off", "DepthOnly", "Full"]);
+        TimeNetMode = new ComboOption("TimeNetMode", defaultValue: "Full", ["Off", "DepthOnly", "Full"]);
         TimeNetFile = new StringOption("TimeNetFile", defaultValue: string.Empty);
         TimeNetFastPathMs = new SpinOption("TimeNetFastPathMs", defaultValue: 5000, min: 0, max: 30000);
         SoftScaleClampMin = new SpinOption("SoftScaleClampMin", defaultValue: 65, min: 30, max: 100);
