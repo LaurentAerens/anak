@@ -373,11 +373,11 @@ public sealed class UciOptionRegistry
         TimeNetFastPathMs = new SpinOption("TimeNetFastPathMs", defaultValue: 5000, min: 0, max: 30000);
         SoftScaleClampMin = new SpinOption("SoftScaleClampMin", defaultValue: 65, min: 30, max: 100);
         SoftScaleClampMax = new SpinOption("SoftScaleClampMax", defaultValue: 160, min: 100, max: 250);
-        HardHeadroomMin = new SpinOption("HardHeadroomMin", defaultValue: 120, min: 100, max: 250);
-        HardHeadroomMax = new SpinOption("HardHeadroomMax", defaultValue: 260, min: 150, max: 500);
-        TimeNetStabilityScale = new SpinOption("TimeNetStabilityScale", defaultValue: 85, min: 50, max: 110);
-        TimeNetFlipScale = new SpinOption("TimeNetFlipScale", defaultValue: 125, min: 100, max: 200);
-        TimeNetScoreDropScale = new SpinOption("TimeNetScoreDropScale", defaultValue: 120, min: 100, max: 200);
+        HardHeadroomMin = new SpinOption("HardHeadroomMin", defaultValue: 124, min: 100, max: 250);
+        HardHeadroomMax = new SpinOption("HardHeadroomMax", defaultValue: 257, min: 150, max: 500);
+        TimeNetStabilityScale = new SpinOption("TimeNetStabilityScale", defaultValue: 86, min: 50, max: 110);
+        TimeNetFlipScale = new SpinOption("TimeNetFlipScale", defaultValue: 124, min: 100, max: 200);
+        TimeNetScoreDropScale = new SpinOption("TimeNetScoreDropScale", defaultValue: 118, min: 100, max: 200);
         TimeNetNodeFracWeight = new SpinOption("TimeNetNodeFracWeight", defaultValue: 50, min: 0, max: 150);
 #if TIME_TELEMETRY
         TimeTelemetryPath = new StringOption("TimeTelemetryPath", defaultValue: string.Empty);

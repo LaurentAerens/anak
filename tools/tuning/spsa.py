@@ -135,6 +135,18 @@ TIME_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="ScoreDropThreshold", default=41.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
+# TimeNet Neural Time Management Parameters (Phase 2)
+TIMENET_PARAMETERS: List[SpsaParam] = [
+    SpsaParam(name="SoftScaleClampMin", default=65.0, min_val=35.0, max_val=95.0, c=5.0, a=100.0),
+    SpsaParam(name="SoftScaleClampMax", default=160.0, min_val=110.0, max_val=230.0, c=8.0, a=180.0),
+    SpsaParam(name="HardHeadroomMin", default=120.0, min_val=105.0, max_val=190.0, c=6.0, a=140.0),
+    SpsaParam(name="HardHeadroomMax", default=260.0, min_val=160.0, max_val=420.0, c=14.0, a=320.0),
+    SpsaParam(name="TimeNetStabilityScale", default=85.0, min_val=55.0, max_val=105.0, c=5.0, a=100.0),
+    SpsaParam(name="TimeNetFlipScale", default=125.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
+    SpsaParam(name="TimeNetScoreDropScale", default=120.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
+    SpsaParam(name="TimeNetNodeFracWeight", default=50.0, min_val=0.0, max_val=120.0, c=8.0, a=180.0),
+]
+
 # Unified Search & Pruning Retune Suite (synced to v1.3.35 defaults)
 V1221_SEARCH_PARAMETERS: List[SpsaParam] = [
     SpsaParam("LmrBase", default=81.0, min_val=40.0, max_val=150.0, c=4.0, a=80.0),
@@ -857,7 +869,7 @@ def parse_args():
     parser.add_argument("--engine", type=str, choices=["anak", "zanak"], default="anak",
                         help="Engine to tune: 'anak' (default) or 'zanak'")
     parser.add_argument("--zanak", type=str, default=None, help="Path to Zanak binary")
-    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
+    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "timenet", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
                         help="Parameter batch to tune ('core', 'lmr', 'extensions', 'history', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_*')")
     parser.add_argument("--param", type=str, default=None, help="Tune a single parameter by name (e.g. --param HistoryPruningThreshold)")
     parser.add_argument("--openings", type=str, default=None, help="Path to openings.epd suite")
@@ -916,6 +928,8 @@ def main():
         param_set = BATCH_CORR_PARAMETERS
     elif args.batch == "time":
         param_set = TIME_PARAMETERS
+    elif args.batch == "timenet":
+        param_set = TIMENET_PARAMETERS
     elif args.batch == "bcd":
         param_set = BATCH_BCD_PARAMETERS
     elif args.batch == "search":

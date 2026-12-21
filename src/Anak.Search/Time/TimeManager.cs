@@ -87,11 +87,11 @@ public sealed class TimeManager
     public int TimeNetFastPathMs { get; set; } = 5000;
     public int SoftScaleClampMin { get; set; } = 65;
     public int SoftScaleClampMax { get; set; } = 160;
-    public int HardHeadroomMin { get; set; } = 120;
-    public int HardHeadroomMax { get; set; } = 260;
-    public int TimeNetStabilityScale { get; set; } = 85;
-    public int TimeNetFlipScale { get; set; } = 125;
-    public int TimeNetScoreDropScale { get; set; } = 120;
+    public int HardHeadroomMin { get; set; } = 124;
+    public int HardHeadroomMax { get; set; } = 257;
+    public int TimeNetStabilityScale { get; set; } = 86;
+    public int TimeNetFlipScale { get; set; } = 124;
+    public int TimeNetScoreDropScale { get; set; } = 118;
     public int TimeNetNodeFracWeight { get; set; } = 50;
 
     public TimeManager()
