@@ -386,7 +386,7 @@ public sealed class UciOptionRegistry
         TimeNetScoreDropScale = new SpinOption("TimeNetScoreDropScale", defaultValue: 120, min: 100, max: 200);
         TimeNetNodeFracWeight = new SpinOption("TimeNetNodeFracWeight", defaultValue: 50, min: 0, max: 150);
         TimeNetRelaxEarlyCheck = new CheckOption("TimeNetRelaxEarlyCheck", defaultValue: false);
-        TimeNetSmartIterStop = new CheckOption("TimeNetSmartIterStop", defaultValue: false);
+        TimeNetSmartIterStop = new CheckOption("TimeNetSmartIterStop", defaultValue: true);
         TimeNetAspirationPrior = new CheckOption("TimeNetAspirationPrior", defaultValue: false);
         TimeNetHorizonPruning = new CheckOption("TimeNetHorizonPruning", defaultValue: false);
 #if TIME_TELEMETRY

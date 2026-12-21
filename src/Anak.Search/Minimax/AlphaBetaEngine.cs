@@ -483,7 +483,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
     // Phase 2B: Horizon- & volatility-aware search shortcuts (each independently toggleable)
     public bool TimeNetRelaxEarlyCheck { get; set; }
-    public bool TimeNetSmartIterStop { get; set; }
+    public bool TimeNetSmartIterStop { get; set; } = true;
     public bool TimeNetAspirationPrior { get; set; }
     public bool TimeNetHorizonPruning { get; set; }
 
