@@ -211,4 +211,19 @@ public sealed class TimeNetTests
         Assert.Equal(tmLegacy.HardLimitMs, tmFallback.HardLimitMs);
         Assert.Equal(tmLegacy.GetEstimatedTargetDepth(), tmFallback.GetEstimatedTargetDepth());
     }
+
+    [Fact]
+    public void ApplyNodeScale_DoesNotClampUpOverDiscountedTarget()
+    {
+        var tm = new TimeManager { SoftScaleClampMin = 65, TimeNetNodeFracWeight = 50 };
+        Board board = Fen.Parse(Fen.StartPosition);
+        var limits = new SearchLimits { WhiteTime = 30_000, BlackTime = 30_000, WhiteIncrement = 300, BlackIncrement = 300 };
+
+        tm.Init(in limits, in board, 20, 0, false, 0, false, 0, 0.5f);
+        Assert.True(tm.UsedTimeNetThisMove);
+
+        long discounted = (long)(tm.BaseSoftLimit * 0.60);
+        long result = tm.ApplyNodeScale(discounted, 1.0);
+        Assert.Equal(discounted, result);
+    }
 }

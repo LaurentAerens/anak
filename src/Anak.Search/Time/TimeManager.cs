@@ -70,6 +70,7 @@ public sealed class TimeManager
     public int ScoreDropThreshold { get; set; } = 41;
     public float PredictedLogSoftRatio => _predictedLogSoftRatio;
     public bool UsedTimeNetThisMove => _usedTimeNetThisMove;
+    public bool IsPondering => _isPondering;
     public TimeSearchHistory History => _history;
 
     // Internal defaults for analytical fallback / MoveTime / bullet scramble fast-path
@@ -220,6 +221,7 @@ public sealed class TimeManager
         int remainingTime = board.SideToMove == Color.White ? limits.WhiteTime : limits.BlackTime;
         int oppRemainingTime = board.SideToMove == Color.White ? limits.BlackTime : limits.WhiteTime;
         int increment = board.SideToMove == Color.White ? limits.WhiteIncrement : limits.BlackIncrement;
+        int oppIncrement = board.SideToMove == Color.White ? limits.BlackIncrement : limits.WhiteIncrement;
         if (remainingTime <= 0) return;
 
         _history.CaptureInitialClock(remainingTime);
@@ -251,7 +253,8 @@ public sealed class TimeManager
             staticEvalCp,
             ttHit,
             ttDepth,
-            pawnOpenness);
+            pawnOpenness,
+            oppIncrement);
 
         TimeNetOutput pred = _timeNet.Evaluate(features);
         _predictedLogSoftRatio = Math.Clamp(pred.LogSoftRatio, -1.5f, 1.5f);
@@ -558,7 +561,11 @@ public sealed class TimeManager
         {
             double w = TimeNetNodeFracWeight / 100.0;
             double blended = 1.0 + (rawNodeScale - 1.0) * w;
-            return ClampTimeNetSoft((long)(targetTime * blended));
+            long scaled = (long)(targetTime * blended);
+            long minSoft = Math.Min(targetTime, Math.Max(5L, (long)(_baseSoftLimitMs * (SoftScaleClampMin / 100.0f))));
+            long maxByClamp = Math.Max(minSoft, (long)(_baseSoftLimitMs * (SoftScaleClampMax / 100.0f)));
+            long maxSoft = Math.Max(1L, Math.Min(_hardLimitMs - 1, maxByClamp));
+            return Math.Clamp(scaled, Math.Min(minSoft, maxSoft), maxSoft);
         }
 
         return Math.Min(Math.Max(1, _hardLimitMs - 1), (long)(targetTime * rawNodeScale));

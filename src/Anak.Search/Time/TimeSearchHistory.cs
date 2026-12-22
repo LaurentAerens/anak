@@ -70,7 +70,8 @@ public sealed class TimeSearchHistory
         int staticEvalCp,
         bool ttHit,
         int ttDepth,
-        float pawnOpenness)
+        float pawnOpenness,
+        int oppIncrementMs = -1)
     {
         // Clock (0..3)
         dst[0] = MathF.Log10(Math.Max(remainingMs, 10)) / 6.0f;
@@ -155,7 +156,8 @@ public sealed class TimeSearchHistory
         int oppActualMs = -1;
         if (HasPrevOppRemaining && oppRemainingMs >= 0)
         {
-            oppActualMs = Math.Max(0, PrevOppRemainingMs + Math.Max(0, incrementMs) - oppRemainingMs);
+            int effectiveOppInc = oppIncrementMs >= 0 ? oppIncrementMs : incrementMs;
+            oppActualMs = Math.Max(0, PrevOppRemainingMs + Math.Max(0, effectiveOppInc) - oppRemainingMs);
         }
 
         if (oppActualMs >= 0 && PrevOppRemainingMs > 0)

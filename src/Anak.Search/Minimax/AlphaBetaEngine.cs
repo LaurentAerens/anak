@@ -812,7 +812,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
         Move selectedMove = _threads > 1 ? SelectBestThread(mainBestMove) : mainBestMove;
 
-        if (_timeManager.HasTimeLimit && !limits.Infinite && !limits.Ponder && limits.MoveTime <= 0)
+        if (_timeManager.HasTimeLimit && !limits.Infinite && !_timeManager.IsPondering && limits.MoveTime <= 0)
         {
             var w0 = _workers[0];
             int compDepth = Math.Clamp(w0.CompletedDepth, 0, 255);
