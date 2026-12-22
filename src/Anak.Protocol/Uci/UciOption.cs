@@ -366,7 +366,7 @@ public sealed class UciOptionRegistry
         TimeNetFlipScale = new SpinOption("TimeNetFlipScale", defaultValue: 123, min: 100, max: 200);
         TimeNetScoreDropScale = new SpinOption("TimeNetScoreDropScale", defaultValue: 115, min: 100, max: 200);
         TimeNetNodeFracWeight = new SpinOption("TimeNetNodeFracWeight", defaultValue: 50, min: 0, max: 150);
-        StopNetChangeTenths = new SpinOption("StopNetChangeTenths", defaultValue: 30, min: 5, max: 250);
+        StopNetChangeTenths = new SpinOption("StopNetChangeTenths", defaultValue: 20, min: 5, max: 250);
         StopNetSoftGatePct = new SpinOption("StopNetSoftGatePct", defaultValue: 45, min: 10, max: 100);
         StopNetDoomedPct = new SpinOption("StopNetDoomedPct", defaultValue: 100, min: 50, max: 180);
 #if TIME_TELEMETRY
