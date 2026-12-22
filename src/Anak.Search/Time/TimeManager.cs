@@ -83,12 +83,12 @@ public sealed class TimeManager
     // Phase 2: TimeNet tuning parameters (always active when TimeNet is loaded & outside fast-path)
     public int TimeNetFastPathMs { get; set; } = 0;
     public int SoftScaleClampMin { get; set; } = 65;
-    public int SoftScaleClampMax { get; set; } = 160;
-    public int HardHeadroomMin { get; set; } = 124;
-    public int HardHeadroomMax { get; set; } = 257;
-    public int TimeNetStabilityScale { get; set; } = 86;
-    public int TimeNetFlipScale { get; set; } = 124;
-    public int TimeNetScoreDropScale { get; set; } = 118;
+    public int SoftScaleClampMax { get; set; } = 161;
+    public int HardHeadroomMin { get; set; } = 121;
+    public int HardHeadroomMax { get; set; } = 259;
+    public int TimeNetStabilityScale { get; set; } = 88;
+    public int TimeNetFlipScale { get; set; } = 123;
+    public int TimeNetScoreDropScale { get; set; } = 115;
     public int TimeNetNodeFracWeight { get; set; } = 50;
 
     public TimeManager()
