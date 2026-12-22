@@ -1233,6 +1233,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             BetaCutoffs = 0;
             FirstMoveCutoffs = 0;
             _rootCandidates.Clear();
+            // Reset CorrectionHistory per move: tuned for single-move horizon; persisting unhashed/high-LR
+            // entries across full games degrades late-game play (~-93 Elo vs per-move reset).
+            _correctionHistory.Clear();
             for (int i = 0; i < MaxStackSize; i++)
             {
                 _stack[i].Reset();

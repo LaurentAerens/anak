@@ -265,21 +265,18 @@ public sealed class UciEngineAdapter
 
     /// <summary>
     /// Warms up evaluation and search JIT compilation paths once before games start.
-    /// Repeated isready pings must never clear the transposition table.
+    /// Repeated isready pings must never clear the transposition table or search histories.
     /// </summary>
     public void Warmup()
     {
         lock (_syncLock)
         {
-            if (IsSearching) return;
-            if (!_warmedUp)
-            {
-                _warmedUp = true;
-                Board b = Fen.Parse(Fen.StartPosition);
-                _evaluator.Evaluate(in b, ReadOnlySpan<Move>.Empty);
-                _alphaBetaEngine.Search(in b, new SearchLimits { Depth = 1 });
-                _alphaBetaEngine.TranspositionTable.Clear();
-            }
+            if (_warmedUp || IsSearching) return;
+            _warmedUp = true;
+            Board b = Fen.Parse(Fen.StartPosition);
+            _evaluator.Evaluate(in b, ReadOnlySpan<Move>.Empty);
+            _alphaBetaEngine.Search(in b, new SearchLimits { Depth = 1 });
+            _alphaBetaEngine.TranspositionTable.Clear();
             _alphaBetaEngine.ClearHistory();
         }
     }
