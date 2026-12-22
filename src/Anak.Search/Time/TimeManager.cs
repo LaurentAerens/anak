@@ -83,7 +83,7 @@ public sealed class TimeManager
     private const int TimeFailLowScale = 138;
 
     // Phase 2: TimeNet tuning parameters (always active when TimeNet is loaded & outside fast-path)
-    public int TimeNetFastPathMs { get; set; } = 5000;
+    public int TimeNetFastPathMs { get; set; } = 0;
     public int SoftScaleClampMin { get; set; } = 65;
     public int SoftScaleClampMax { get; set; } = 160;
     public int HardHeadroomMin { get; set; } = 124;

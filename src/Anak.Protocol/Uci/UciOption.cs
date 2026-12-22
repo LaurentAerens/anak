@@ -354,7 +354,7 @@ public sealed class UciOptionRegistry
         LmrStatDiv = new SpinOption("LmrStatDiv", defaultValue: SearchHeuristics.TunedLmrStatDiv, min: 2, max: 32);
         MoveOverhead = new SpinOption("Move Overhead", defaultValue: TimeManager.SafetyLagMs, min: 0, max: 5000);
         TimeNetFile = new StringOption("TimeNetFile", defaultValue: string.Empty);
-        TimeNetFastPathMs = new SpinOption("TimeNetFastPathMs", defaultValue: 5000, min: 0, max: 30000);
+        TimeNetFastPathMs = new SpinOption("TimeNetFastPathMs", defaultValue: 0, min: 0, max: 30000);
         SoftScaleClampMin = new SpinOption("SoftScaleClampMin", defaultValue: 65, min: 30, max: 100);
         SoftScaleClampMax = new SpinOption("SoftScaleClampMax", defaultValue: 160, min: 100, max: 250);
         HardHeadroomMin = new SpinOption("HardHeadroomMin", defaultValue: 124, min: 100, max: 250);
