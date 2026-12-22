@@ -74,15 +74,11 @@ public sealed class TimeManager
     public bool IsPondering => _isPondering;
     public TimeSearchHistory History => _history;
 
-    // Internal defaults for analytical fallback / MoveTime / bullet scramble fast-path
+    // Internal defaults for InitAnalytical base time anchor (used by TimeNet and scramble/movetime fallback)
     private const int TimeMovesToGo = 30;
     private const int TimeIncFactor = 81;
     private const int TimeHardMultiplier = 180;
     private const int TimeSoftHardRatio = 57;
-    private const int TimeFlipScale = 154;
-    private const int TimeStableScale = 72;
-    private const int TimeScoreDropScale = 139;
-    private const int TimeFailLowScale = 138;
 
     // Phase 2: TimeNet tuning parameters (always active when TimeNet is loaded & outside fast-path)
     public int TimeNetFastPathMs { get; set; } = 0;
@@ -175,17 +171,7 @@ public sealed class TimeManager
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetEstimatedTargetDepth() => _estimatedTargetDepth;
 
-    private static int ComputeLegacyEstimatedDepth(long softLimitMs)
-    {
-        if (softLimitMs < 30) return 9;
-        if (softLimitMs < 80) return 11;
-        if (softLimitMs < 250) return 13;
-        if (softLimitMs < 1000) return 15;
-        if (softLimitMs < 5000) return 18;
-        return 22;
-    }
-
-    private static int ComputeFastPathEstimatedDepth(long softLimitMs)
+    private static int ComputeFallbackEstimatedDepth(long softLimitMs)
     {
         ulong clamped = (ulong)Math.Max(1L, softLimitMs);
         int log2Ms = BitOperations.Log2(clamped);
@@ -235,7 +221,6 @@ public sealed class TimeManager
         // Fast-path bypass for extreme bullet / low-time scrambles
         if (IsFastPath(remainingTime, increment))
         {
-            _estimatedTargetDepth = ComputeFastPathEstimatedDepth(_softLimitMs);
             return;
         }
 
@@ -325,7 +310,7 @@ public sealed class TimeManager
             _hardLimitMs = limits.MoveTime;
             _baseSoftLimitMs = _softLimitMs;
             _maxAllowedMs = limits.MoveTime;
-            _estimatedTargetDepth = ComputeLegacyEstimatedDepth(_softLimitMs);
+            _estimatedTargetDepth = ComputeFallbackEstimatedDepth(_softLimitMs);
             CheckMask = _hardLimitMs < 100 ? 63UL : (_hardLimitMs < 250 ? 127UL : 1023UL);
             return;
         }
@@ -342,7 +327,7 @@ public sealed class TimeManager
                 _hardLimitMs = 3000;
                 _baseSoftLimitMs = _softLimitMs;
                 _maxAllowedMs = 3000;
-                _estimatedTargetDepth = ComputeLegacyEstimatedDepth(_softLimitMs);
+                _estimatedTargetDepth = ComputeFallbackEstimatedDepth(_softLimitMs);
                 return;
             }
 
@@ -368,7 +353,7 @@ public sealed class TimeManager
             _hardLimitMs = Math.Clamp(remainingTime / 2, 5, maxLow);
             _softLimitMs = Math.Max(5, (long)(_hardLimitMs * 0.5f));
             _baseSoftLimitMs = _softLimitMs;
-            _estimatedTargetDepth = ComputeLegacyEstimatedDepth(_softLimitMs);
+            _estimatedTargetDepth = ComputeFallbackEstimatedDepth(_softLimitMs);
             CheckMask = 31;
             _moveBaseSoftForHistory = (int)_baseSoftLimitMs;
             _moveHardForHistory = (int)_hardLimitMs;
@@ -411,7 +396,7 @@ public sealed class TimeManager
         float softCapRatio = remainingTime < 2000 ? 0.80f : (TimeSoftHardRatio / 100.0f);
         _softLimitMs = Math.Min(_softLimitMs, Math.Max(5, (long)(_hardLimitMs * softCapRatio)));
         _baseSoftLimitMs = _softLimitMs;
-        _estimatedTargetDepth = ComputeLegacyEstimatedDepth(_softLimitMs);
+        _estimatedTargetDepth = ComputeFallbackEstimatedDepth(_softLimitMs);
         _moveBaseSoftForHistory = (int)Math.Clamp(_baseSoftLimitMs, 0, int.MaxValue);
         _moveHardForHistory = (int)Math.Clamp(_hardLimitMs, 0, int.MaxValue);
 #if TIME_TELEMETRY
@@ -455,12 +440,11 @@ public sealed class TimeManager
 
     /// <summary>
     /// Adjusts soft time limits based on root best move stability and late move flips.
+    /// In scramble / movetime fallback mode (non-TimeNet), tracks stability only and keeps limits fixed.
     /// </summary>
     public void UpdateMoveStability(Move currentBest, int depth)
     {
         if (!_hasTimeLimit || currentBest.IsNull) return;
-
-        bool useNnRules = _usedTimeNetThisMove;
 
         if (currentBest == _lastBestMove)
         {
@@ -472,33 +456,17 @@ public sealed class TimeManager
             {
                 _moveBestMoveChanges++;
             }
-            if (depth >= 8 && _stableMoveDepths >= 2)
+            if (_usedTimeNetThisMove && depth >= 8 && _stableMoveDepths >= 2)
             {
-                if (useNnRules)
-                {
-                    _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetFlipScale / 100.0f)));
-                }
-                else
-                {
-                    long maxSoft = Math.Max(1, Math.Min(_hardLimitMs - 1, (long)(_hardLimitMs * 0.80f)));
-                    _softLimitMs = Math.Clamp((long)(_softLimitMs * (TimeFlipScale / 100.0f)), 1, maxSoft);
-                }
+                _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetFlipScale / 100.0f)));
             }
             _lastBestMove = currentBest;
             _stableMoveDepths = 1;
         }
 
-        if (_stableMoveDepths >= 4 && !_hadFailLowThisIter)
+        if (_usedTimeNetThisMove && _stableMoveDepths >= 4 && !_hadFailLowThisIter)
         {
-            if (useNnRules)
-            {
-                _softLimitMs = ClampTimeNetSoft((long)(_baseSoftLimitMs * (TimeNetStabilityScale / 100.0f)));
-            }
-            else
-            {
-                long maxSoft = Math.Max(1, _hardLimitMs - 1);
-                _softLimitMs = Math.Clamp((long)(_baseSoftLimitMs * (TimeStableScale / 100.0f)), Math.Min(10, maxSoft), maxSoft);
-            }
+            _softLimitMs = ClampTimeNetSoft((long)(_baseSoftLimitMs * (TimeNetStabilityScale / 100.0f)));
         }
 
         _hadFailLowThisIter = false;
@@ -517,17 +485,11 @@ public sealed class TimeManager
             {
                 _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetScoreDropScale / 100.0f)));
             }
-            else
-            {
-                long maxSoft = Math.Max(1, Math.Min(_hardLimitMs - 1, (long)(_hardLimitMs * 0.80f)));
-                _softLimitMs = Math.Clamp((long)(_softLimitMs * (TimeScoreDropScale / 100.0f)), 1, maxSoft);
-            }
         }
     }
 
     /// <summary>
     /// Extends time budget when an aspiration search fails low at the root on depth >= 6.
-    /// When TimeNet is active in Full mode, HardLimit remains strictly immutable.
     /// </summary>
     public void ExtendForFailLow(int depth)
     {
@@ -536,29 +498,18 @@ public sealed class TimeManager
         _hadFailLowThisIter = true;
         _moveHadFailLow = true;
 
-        if (_usedTimeNetThisMove)
-        {
-            // One-shot bounded emergency valve: when TimeNet predicted a calm position (< 0)
-            // and a surprise deep fail-low hits at depth >= 10, allow a single +25% hard extension.
-            if (!_usedCrisisValve && depth >= 10 && _predictedLogSoftRatio < 0.0f && _maxAllowedMs > _hardLimitMs)
-            {
-                _usedCrisisValve = true;
-                long extCap = _hardLimitMs + (_maxAllowedMs - _hardLimitMs) / 4;
-                long targetHard = Math.Min((long)(_hardLimitMs * 1.25f), extCap);
-                _hardLimitMs = Math.Clamp(targetHard, _hardLimitMs, _maxAllowedMs);
-            }
-            _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetFlipScale / 100.0f)));
-            return;
-        }
+        if (!_usedTimeNetThisMove) return;
 
-        if (_maxAllowedMs > _hardLimitMs)
+        // One-shot bounded emergency valve: when TimeNet predicted a calm position (< 0)
+        // and a surprise deep fail-low hits at depth >= 10, allow a single +25% hard extension.
+        if (!_usedCrisisValve && depth >= 10 && _predictedLogSoftRatio < 0.0f && _maxAllowedMs > _hardLimitMs)
         {
-            long potentialHard = (long)(_baseSoftLimitMs * 2.2f);
-            _hardLimitMs = Math.Clamp(potentialHard, _hardLimitMs, _maxAllowedMs);
+            _usedCrisisValve = true;
+            long extCap = _hardLimitMs + (_maxAllowedMs - _hardLimitMs) / 4;
+            long targetHard = Math.Min((long)(_hardLimitMs * 1.25f), extCap);
+            _hardLimitMs = Math.Clamp(targetHard, _hardLimitMs, _maxAllowedMs);
         }
-
-        long maxSoft = Math.Max(1, Math.Min(_hardLimitMs - 1, (long)(_hardLimitMs * 0.80f)));
-        _softLimitMs = Math.Clamp((long)(_softLimitMs * (TimeFailLowScale / 100.0f)), 1, maxSoft);
+        _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetFlipScale / 100.0f)));
     }
 
     /// <summary>
@@ -567,18 +518,18 @@ public sealed class TimeManager
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public long ApplyNodeScale(long targetTime, double rawNodeScale)
     {
-        if (_usedTimeNetThisMove)
+        if (!_usedTimeNetThisMove)
         {
-            double w = TimeNetNodeFracWeight / 100.0;
-            double blended = 1.0 + (rawNodeScale - 1.0) * w;
-            long scaled = (long)(targetTime * blended);
-            long minSoft = Math.Min(targetTime, Math.Max(5L, (long)(_baseSoftLimitMs * (SoftScaleClampMin / 100.0f))));
-            long maxByClamp = Math.Max(minSoft, (long)(_baseSoftLimitMs * (SoftScaleClampMax / 100.0f)));
-            long maxSoft = Math.Max(1L, Math.Min(_hardLimitMs - 1, maxByClamp));
-            return Math.Clamp(scaled, Math.Min(minSoft, maxSoft), maxSoft);
+            return Math.Min(Math.Max(1, _hardLimitMs - 1), targetTime);
         }
 
-        return Math.Min(Math.Max(1, _hardLimitMs - 1), (long)(targetTime * rawNodeScale));
+        double w = TimeNetNodeFracWeight / 100.0;
+        double blended = 1.0 + (rawNodeScale - 1.0) * w;
+        long scaled = (long)(targetTime * blended);
+        long minSoft = Math.Min(targetTime, Math.Max(5L, (long)(_baseSoftLimitMs * (SoftScaleClampMin / 100.0f))));
+        long maxByClamp = Math.Max(minSoft, (long)(_baseSoftLimitMs * (SoftScaleClampMax / 100.0f)));
+        long maxSoft = Math.Max(1L, Math.Min(_hardLimitMs - 1, maxByClamp));
+        return Math.Clamp(scaled, Math.Min(minSoft, maxSoft), maxSoft);
     }
 
     /// <summary>
