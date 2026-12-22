@@ -26,6 +26,7 @@ public sealed class TimeManager
     private int _estimatedTargetDepth = 64;
     private float _predictedLogSoftRatio;
     private bool _usedTimeNetThisMove;
+    private bool _usedCrisisValve;
 
     private int _moveBestMoveChanges;
     private bool _moveHadFailLow;
@@ -295,6 +296,7 @@ public sealed class TimeManager
         _isPondering = limits.Ponder;
         _predictedLogSoftRatio = 0.0f;
         _usedTimeNetThisMove = false;
+        _usedCrisisValve = false;
         _moveBestMoveChanges = 0;
         _moveHadFailLow = false;
         _moveHadScoreDrop = false;
@@ -536,7 +538,15 @@ public sealed class TimeManager
 
         if (_usedTimeNetThisMove)
         {
-            // Strict Phase 2 contract: HardLimit is strictly immutable after Init.
+            // One-shot bounded emergency valve: when TimeNet predicted a calm position (< 0)
+            // and a surprise deep fail-low hits at depth >= 10, allow a single +25% hard extension.
+            if (!_usedCrisisValve && depth >= 10 && _predictedLogSoftRatio < 0.0f && _maxAllowedMs > _hardLimitMs)
+            {
+                _usedCrisisValve = true;
+                long extCap = _hardLimitMs + (_maxAllowedMs - _hardLimitMs) / 4;
+                long targetHard = Math.Min((long)(_hardLimitMs * 1.25f), extCap);
+                _hardLimitMs = Math.Clamp(targetHard, _hardLimitMs, _maxAllowedMs);
+            }
             _softLimitMs = ClampTimeNetSoft((long)(_softLimitMs * (TimeNetFlipScale / 100.0f)));
             return;
         }
