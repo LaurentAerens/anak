@@ -135,15 +135,15 @@ TIME_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="ScoreDropThreshold", default=41.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# TimeNet Neural Time Management Parameters (Phase 2)
+# TimeNet Neural Time Management Parameters (Phase 2, synced to v2.0.5)
 TIMENET_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="SoftScaleClampMin", default=65.0, min_val=35.0, max_val=95.0, c=5.0, a=100.0),
     SpsaParam(name="SoftScaleClampMax", default=160.0, min_val=110.0, max_val=230.0, c=8.0, a=180.0),
-    SpsaParam(name="HardHeadroomMin", default=120.0, min_val=105.0, max_val=190.0, c=6.0, a=140.0),
-    SpsaParam(name="HardHeadroomMax", default=260.0, min_val=160.0, max_val=420.0, c=14.0, a=320.0),
-    SpsaParam(name="TimeNetStabilityScale", default=85.0, min_val=55.0, max_val=105.0, c=5.0, a=100.0),
-    SpsaParam(name="TimeNetFlipScale", default=125.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
-    SpsaParam(name="TimeNetScoreDropScale", default=120.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
+    SpsaParam(name="HardHeadroomMin", default=124.0, min_val=105.0, max_val=190.0, c=6.0, a=140.0),
+    SpsaParam(name="HardHeadroomMax", default=257.0, min_val=160.0, max_val=420.0, c=14.0, a=320.0),
+    SpsaParam(name="TimeNetStabilityScale", default=86.0, min_val=55.0, max_val=105.0, c=5.0, a=100.0),
+    SpsaParam(name="TimeNetFlipScale", default=124.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
+    SpsaParam(name="TimeNetScoreDropScale", default=118.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
     SpsaParam(name="TimeNetNodeFracWeight", default=50.0, min_val=0.0, max_val=120.0, c=8.0, a=180.0),
 ]
 
@@ -343,14 +343,14 @@ def generate_csharp_snippet(params: Dict[str, float]) -> str:
     # Batch C / TimeManager
     time_keys = [
         "ScoreDropThreshold",
-        "TimeMovesToGo",
-        "TimeIncFactor",
-        "TimeHardMultiplier",
-        "TimeSoftHardRatio",
-        "TimeFlipScale",
-        "TimeStableScale",
-        "TimeScoreDropScale",
-        "TimeFailLowScale",
+        "SoftScaleClampMin",
+        "SoftScaleClampMax",
+        "HardHeadroomMin",
+        "HardHeadroomMax",
+        "TimeNetStabilityScale",
+        "TimeNetFlipScale",
+        "TimeNetScoreDropScale",
+        "TimeNetNodeFracWeight",
     ]
     if any(k in params for k in time_keys):
         lines.append("")

@@ -285,14 +285,6 @@ public sealed class UciOptionRegistry
     public SpinOption LmrOpponentWorsening { get; }
     public SpinOption LmrStatDiv { get; }
     public SpinOption MoveOverhead { get; }
-    public SpinOption TimeMovesToGo { get; }
-    public SpinOption TimeIncFactor { get; }
-    public SpinOption TimeHardMultiplier { get; }
-    public SpinOption TimeSoftHardRatio { get; }
-    public SpinOption TimeFlipScale { get; }
-    public SpinOption TimeStableScale { get; }
-    public SpinOption TimeScoreDropScale { get; }
-    public SpinOption TimeFailLowScale { get; }
     public StringOption TimeNetFile { get; }
     public SpinOption TimeNetFastPathMs { get; }
     public SpinOption SoftScaleClampMin { get; }
@@ -361,14 +353,6 @@ public sealed class UciOptionRegistry
         LmrOpponentWorsening = new SpinOption("LmrOpponentWorsening", defaultValue: SearchHeuristics.TunedLmrOpponentWorsening, min: 0, max: 1024);
         LmrStatDiv = new SpinOption("LmrStatDiv", defaultValue: SearchHeuristics.TunedLmrStatDiv, min: 2, max: 32);
         MoveOverhead = new SpinOption("Move Overhead", defaultValue: TimeManager.SafetyLagMs, min: 0, max: 5000);
-        TimeMovesToGo = new SpinOption("TimeMovesToGo", defaultValue: 30, min: 15, max: 65);
-        TimeIncFactor = new SpinOption("TimeIncFactor", defaultValue: 81, min: 20, max: 100);
-        TimeHardMultiplier = new SpinOption("TimeHardMultiplier", defaultValue: 180, min: 110, max: 260);
-        TimeSoftHardRatio = new SpinOption("TimeSoftHardRatio", defaultValue: 57, min: 40, max: 80);
-        TimeFlipScale = new SpinOption("TimeFlipScale", defaultValue: 154, min: 105, max: 250);
-        TimeStableScale = new SpinOption("TimeStableScale", defaultValue: 72, min: 40, max: 100);
-        TimeScoreDropScale = new SpinOption("TimeScoreDropScale", defaultValue: 139, min: 105, max: 220);
-        TimeFailLowScale = new SpinOption("TimeFailLowScale", defaultValue: 138, min: 105, max: 230);
         TimeNetFile = new StringOption("TimeNetFile", defaultValue: string.Empty);
         TimeNetFastPathMs = new SpinOption("TimeNetFastPathMs", defaultValue: 5000, min: 0, max: 30000);
         SoftScaleClampMin = new SpinOption("SoftScaleClampMin", defaultValue: 65, min: 30, max: 100);
@@ -435,14 +419,6 @@ public sealed class UciOptionRegistry
         Register(LmrOpponentWorsening);
         Register(LmrStatDiv);
         Register(MoveOverhead);
-        Register(TimeMovesToGo);
-        Register(TimeIncFactor);
-        Register(TimeHardMultiplier);
-        Register(TimeSoftHardRatio);
-        Register(TimeFlipScale);
-        Register(TimeStableScale);
-        Register(TimeScoreDropScale);
-        Register(TimeFailLowScale);
         Register(TimeNetFile);
         Register(TimeNetFastPathMs);
         Register(SoftScaleClampMin);

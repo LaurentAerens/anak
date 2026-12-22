@@ -209,6 +209,6 @@ public sealed class TimeNetTests
         Assert.False(tmFallback.UsedTimeNetThisMove);
         Assert.Equal(tmLegacy.SoftLimitMs, tmFallback.SoftLimitMs);
         Assert.Equal(tmLegacy.HardLimitMs, tmFallback.HardLimitMs);
-        Assert.Equal(tmLegacy.EstimateTargetDepth(), tmFallback.GetEstimatedTargetDepth());
+        Assert.Equal(tmLegacy.GetEstimatedTargetDepth(), tmFallback.GetEstimatedTargetDepth());
     }
 }

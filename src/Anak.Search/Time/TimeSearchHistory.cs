@@ -174,6 +174,11 @@ public sealed class TimeSearchHistory
         dst[31] = MathF.Tanh(PrevRootEvalCp / 400.0f);
     }
 
+    public int ComputeEvalDelta(int currentRootEvalCp)
+    {
+        return HasPreviousMove ? currentRootEvalCp - PrevRootEvalCp : 0;
+    }
+
     public void RecordMove(
         int completedDepth,
         int actualMs,

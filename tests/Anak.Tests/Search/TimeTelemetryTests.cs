@@ -31,11 +31,12 @@ public sealed class TimeTelemetryTests
     }
 
     [Fact]
-    public unsafe void History_ColdStartDefaults_MatchSpecification()
+    public void History_ColdStartDefaults_MatchSpecification()
     {
-        var history = new TimeTelemetryHistory();
-        float* features = stackalloc float[TimeTelemetryRecord.FeatureCount];
-        history.PopulateHistoryFeatures(features, oppRemainingMs: 10_000, incrementMs: 100);
+        var history = new TimeSearchHistory();
+        Board board = Fen.Parse(Fen.StartPosition);
+        Span<float> features = stackalloc float[TimeTelemetryRecord.FeatureCount];
+        history.PopulateFeatures(features, in board, 10_000, 10_000, 100, 0, 20, 0, false, 0, false, 0, 0.5f);
 
         Assert.Equal(0.40f, features[20], precision: 3);
         Assert.Equal(0.333f, features[21], precision: 3);

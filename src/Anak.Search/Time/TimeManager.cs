@@ -26,7 +26,6 @@ public sealed class TimeManager
     private int _estimatedTargetDepth = 64;
     private float _predictedLogSoftRatio;
     private bool _usedTimeNetThisMove;
-    private int _lastRemainingMs;
 
     private int _moveBestMoveChanges;
     private bool _moveHadFailLow;
@@ -35,8 +34,10 @@ public sealed class TimeManager
     private int _moveHardForHistory;
 
 #if TIME_TELEMETRY
+    private long _initialAnalyticalSoftMs;
     private long _initialHardLimitMs;
     public long BaseSoftLimitMs => _baseSoftLimitMs;
+    public long InitialAnalyticalSoftLimitMs => _initialAnalyticalSoftMs;
     public long InitialHardLimitMs => _initialHardLimitMs;
     public int BestMoveChanges => _moveBestMoveChanges;
     public bool HadFailLowSearch => _moveHadFailLow;
@@ -69,19 +70,17 @@ public sealed class TimeManager
     public int ScoreDropThreshold { get; set; } = 41;
     public float PredictedLogSoftRatio => _predictedLogSoftRatio;
     public bool UsedTimeNetThisMove => _usedTimeNetThisMove;
-    public int LastRemainingMs => _lastRemainingMs;
-    public TimeNet? ActiveTimeNet => _timeNet;
     public TimeSearchHistory History => _history;
 
-    // SPSA-tuned legacy Dynamic Time Management parameters
-    public int TimeMovesToGo { get; set; } = 30;
-    public int TimeIncFactor { get; set; } = 81;
-    public int TimeHardMultiplier { get; set; } = 180;
-    public int TimeSoftHardRatio { get; set; } = 57;
-    public int TimeFlipScale { get; set; } = 154;
-    public int TimeStableScale { get; set; } = 72;
-    public int TimeScoreDropScale { get; set; } = 139;
-    public int TimeFailLowScale { get; set; } = 138;
+    // Internal defaults for analytical fallback / MoveTime / bullet scramble fast-path
+    private const int TimeMovesToGo = 30;
+    private const int TimeIncFactor = 81;
+    private const int TimeHardMultiplier = 180;
+    private const int TimeSoftHardRatio = 57;
+    private const int TimeFlipScale = 154;
+    private const int TimeStableScale = 72;
+    private const int TimeScoreDropScale = 139;
+    private const int TimeFailLowScale = 138;
 
     // Phase 2: TimeNet tuning parameters (always active when TimeNet is loaded & outside fast-path)
     public int TimeNetFastPathMs { get; set; } = 5000;
@@ -173,12 +172,6 @@ public sealed class TimeManager
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetEstimatedTargetDepth() => _estimatedTargetDepth;
-
-    /// <summary>
-    /// Backward-compatible alias for <see cref="GetEstimatedTargetDepth"/>.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public int EstimateTargetDepth() => _estimatedTargetDepth;
 
     private static int ComputeLegacyEstimatedDepth(long softLimitMs)
     {
@@ -304,8 +297,8 @@ public sealed class TimeManager
         _moveHadScoreDrop = false;
         _moveBaseSoftForHistory = 0;
         _moveHardForHistory = 0;
-        _lastRemainingMs = 0;
 #if TIME_TELEMETRY
+        _initialAnalyticalSoftMs = 0;
         _initialHardLimitMs = 0;
 #endif
 
@@ -334,7 +327,6 @@ public sealed class TimeManager
 
         int remainingTime = sideToMove == Color.White ? limits.WhiteTime : limits.BlackTime;
         int increment = sideToMove == Color.White ? limits.WhiteIncrement : limits.BlackIncrement;
-        _lastRemainingMs = Math.Max(0, remainingTime);
 
         if (remainingTime <= 0)
         {
@@ -418,6 +410,7 @@ public sealed class TimeManager
         _moveBaseSoftForHistory = (int)Math.Clamp(_baseSoftLimitMs, 0, int.MaxValue);
         _moveHardForHistory = (int)Math.Clamp(_hardLimitMs, 0, int.MaxValue);
 #if TIME_TELEMETRY
+        _initialAnalyticalSoftMs = _baseSoftLimitMs;
         _initialHardLimitMs = _hardLimitMs;
 #endif
         UpdateCheckMask(remainingTime);

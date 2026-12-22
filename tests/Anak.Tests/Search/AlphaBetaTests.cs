@@ -291,14 +291,6 @@ public class AlphaBetaTests
         Assert.Equal(SearchHeuristics.TunedHighMarginHistoryThreshold, adapter.Options.HighMarginHistoryThreshold.Value);
         Assert.Equal(SearchHeuristics.TunedFailLowParentBonusPct, adapter.Options.FailLowParentBonusPct.Value);
         Assert.Equal(41, adapter.Options.ScoreDropThreshold.Value);
-        Assert.Equal(30, adapter.Options.TimeMovesToGo.Value);
-        Assert.Equal(81, adapter.Options.TimeIncFactor.Value);
-        Assert.Equal(180, adapter.Options.TimeHardMultiplier.Value);
-        Assert.Equal(57, adapter.Options.TimeSoftHardRatio.Value);
-        Assert.Equal(154, adapter.Options.TimeFlipScale.Value);
-        Assert.Equal(72, adapter.Options.TimeStableScale.Value);
-        Assert.Equal(139, adapter.Options.TimeScoreDropScale.Value);
-        Assert.Equal(138, adapter.Options.TimeFailLowScale.Value);
         Assert.Equal(SearchHeuristics.TunedRfpImprovingMultiplier, adapter.Options.RfpImprovingMultiplier.Value);
         Assert.Equal(SearchHeuristics.TunedSingularMargin, adapter.Options.SingularMargin.Value);
         Assert.Equal(SearchHeuristics.TunedQsDeltaMargin, adapter.Options.QsDeltaMargin.Value);

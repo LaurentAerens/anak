@@ -373,54 +373,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         set => _timeManager.MoveOverheadMs = value;
     }
 
-    public int TimeMovesToGo
-    {
-        get => _timeManager.TimeMovesToGo;
-        set => _timeManager.TimeMovesToGo = value;
-    }
-
-    public int TimeIncFactor
-    {
-        get => _timeManager.TimeIncFactor;
-        set => _timeManager.TimeIncFactor = value;
-    }
-
-    public int TimeHardMultiplier
-    {
-        get => _timeManager.TimeHardMultiplier;
-        set => _timeManager.TimeHardMultiplier = value;
-    }
-
-    public int TimeSoftHardRatio
-    {
-        get => _timeManager.TimeSoftHardRatio;
-        set => _timeManager.TimeSoftHardRatio = value;
-    }
-
-    public int TimeFlipScale
-    {
-        get => _timeManager.TimeFlipScale;
-        set => _timeManager.TimeFlipScale = value;
-    }
-
-    public int TimeStableScale
-    {
-        get => _timeManager.TimeStableScale;
-        set => _timeManager.TimeStableScale = value;
-    }
-
-    public int TimeScoreDropScale
-    {
-        get => _timeManager.TimeScoreDropScale;
-        set => _timeManager.TimeScoreDropScale = value;
-    }
-
-    public int TimeFailLowScale
-    {
-        get => _timeManager.TimeFailLowScale;
-        set => _timeManager.TimeFailLowScale = value;
-    }
-
     // TimeNet numeric tuning pass-throughs
     public int TimeNetFastPathMs
     {
@@ -643,31 +595,43 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         }
 
         // 3. Initialize time manager & node limit
+#if TIME_TELEMETRY
+        bool rootFeaturesReady = false;
+#endif
+        bool rootInCheck = false;
+        bool rootTtHit = false;
+        int rootTtDepth = 0;
+        int rootStaticEvalCp = 0;
+        int rootTacticalCount = 0;
+        float rootOpenness = 0.0f;
         if (_timeManager.NeedsRootFeatures(in limits, board.SideToMove))
         {
-            bool inCheck = board.IsInCheck();
-            bool ttHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
-            int staticEvalCp = inCheck
+            rootInCheck = board.IsInCheck();
+            rootTtHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
+            rootTtDepth = rootTtHit ? rootTtEntry.Depth : 0;
+            rootStaticEvalCp = rootInCheck
                 ? 0
-                : (ttHit && rootTtEntry.StaticEval != short.MinValue
+                : (rootTtHit && rootTtEntry.StaticEval != short.MinValue
                     ? rootTtEntry.StaticEval
                     : _evaluator.Evaluate(in board).Raw);
-            int tacticalCount = 0;
             for (int i = 0; i < legalMoves.Count; i++)
             {
-                if (legalMoves[i].IsTactical) tacticalCount++;
+                if (legalMoves[i].IsTactical) rootTacticalCount++;
             }
-            float openness = PawnTopology.CalculateOpenness(in board);
+            rootOpenness = PawnTopology.CalculateOpenness(in board);
+#if TIME_TELEMETRY
+            rootFeaturesReady = true;
+#endif
             _timeManager.Init(
                 in limits,
                 in board,
                 legalMoves.Count,
-                tacticalCount,
-                inCheck,
-                staticEvalCp,
-                ttHit,
-                ttHit ? rootTtEntry.Depth : 0,
-                openness);
+                rootTacticalCount,
+                rootInCheck,
+                rootStaticEvalCp,
+                rootTtHit,
+                rootTtDepth,
+                rootOpenness);
         }
         else
         {
@@ -690,7 +654,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             telemetryRemMs = board.SideToMove == Color.White ? limits.WhiteTime : limits.BlackTime;
             telemetryOppRemMs = board.SideToMove == Color.White ? limits.BlackTime : limits.WhiteTime;
             telemetryIncMs = board.SideToMove == Color.White ? limits.WhiteIncrement : limits.BlackIncrement;
-            telemetryLegacySoft = (int)Math.Clamp(_timeManager.BaseSoftLimitMs, 0, int.MaxValue);
+            telemetryLegacySoft = (int)Math.Clamp(_timeManager.InitialAnalyticalSoftLimitMs, 0, int.MaxValue);
             telemetryLegacyHard = (int)Math.Clamp(_timeManager.InitialHardLimitMs, 0, int.MaxValue);
         }
 #endif
@@ -771,33 +735,42 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             if (telemetryJitterApplied) flags |= TimeTelemetryFlags.JitterApplied;
             _pendingTelemetry.Flags = (byte)flags;
 
-            bool ttHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
-            bool inCheck = board.IsInCheck();
-            int staticEvalCp = inCheck
-                ? 0
-                : (ttHit && rootTtEntry.StaticEval != short.MinValue
-                    ? rootTtEntry.StaticEval
-                    : _evaluator.Evaluate(in board).Raw);
-            float openness = PawnTopology.CalculateOpenness(in board);
+            if (!rootFeaturesReady)
+            {
+                rootTtHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
+                rootTtDepth = rootTtHit ? rootTtEntry.Depth : 0;
+                rootInCheck = board.IsInCheck();
+                rootStaticEvalCp = rootInCheck
+                    ? 0
+                    : (rootTtHit && rootTtEntry.StaticEval != short.MinValue
+                        ? rootTtEntry.StaticEval
+                        : _evaluator.Evaluate(in board).Raw);
+                rootTacticalCount = 0;
+                for (int i = 0; i < legalMoves.Count; i++)
+                {
+                    if (legalMoves[i].IsTactical) rootTacticalCount++;
+                }
+                rootOpenness = PawnTopology.CalculateOpenness(in board);
+            }
 
             unsafe
             {
                 fixed (float* featPtr = _pendingTelemetry.Features)
                 {
-                    TimeTelemetryLogger.PopulateRootFeatures(
-                        featPtr,
+                    telemetry.History.PopulateFeatures(
+                        new Span<float>(featPtr, TimeTelemetryRecord.FeatureCount),
                         in board,
                         telemetryRemMs,
                         telemetryOppRemMs,
                         telemetryIncMs,
                         limits.MovesToGo,
-                        in legalMoves,
-                        inCheck,
-                        staticEvalCp,
-                        ttHit,
-                        ttHit ? rootTtEntry.Depth : 0,
-                        openness);
-                    telemetry.History.PopulateHistoryFeatures(featPtr, telemetryOppRemMs, telemetryIncMs);
+                        legalMoves.Count,
+                        rootTacticalCount,
+                        rootInCheck,
+                        rootStaticEvalCp,
+                        rootTtHit,
+                        rootTtDepth,
+                        rootOpenness);
                 }
             }
 
@@ -1234,7 +1207,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             FirstMoveCutoffs = 0;
             _rootCandidates.Clear();
             // Reset CorrectionHistory per move: tuned for single-move horizon; persisting unhashed/high-LR
-            // entries across full games degrades late-game play (~-93 Elo vs per-move reset).
+            // entries across full games degrades late-game play (~-100 Elo vs per-move reset).
             _correctionHistory.Clear();
             for (int i = 0; i < MaxStackSize; i++)
             {
@@ -1293,7 +1266,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             long lastIterElapsed = 0;
             _incEval?.InitSearch(in board);
-            int expectedDepth = _engine._timeManager.EstimateTargetDepth();
+            int expectedDepth = _engine._timeManager.GetEstimatedTargetDepth();
             int completedDepth = 0;
             Array.Clear(_rootMoveNodes);
             _totalRootNodesThisSearch = 0;
@@ -1742,7 +1715,6 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             return val;
         }
 
-        /// <summary>
         /// <summary>
         /// Root search with PVS move ordering and TT update.
         /// </summary>

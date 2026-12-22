@@ -132,14 +132,6 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.HighMarginHistoryThreshold = _options.HighMarginHistoryThreshold.Value;
         _alphaBetaEngine.FailLowParentBonusPct = _options.FailLowParentBonusPct.Value;
         _alphaBetaEngine.MoveOverheadMs = _options.MoveOverhead.Value;
-        _alphaBetaEngine.TimeMovesToGo = _options.TimeMovesToGo.Value;
-        _alphaBetaEngine.TimeIncFactor = _options.TimeIncFactor.Value;
-        _alphaBetaEngine.TimeHardMultiplier = _options.TimeHardMultiplier.Value;
-        _alphaBetaEngine.TimeSoftHardRatio = _options.TimeSoftHardRatio.Value;
-        _alphaBetaEngine.TimeFlipScale = _options.TimeFlipScale.Value;
-        _alphaBetaEngine.TimeStableScale = _options.TimeStableScale.Value;
-        _alphaBetaEngine.TimeScoreDropScale = _options.TimeScoreDropScale.Value;
-        _alphaBetaEngine.TimeFailLowScale = _options.TimeFailLowScale.Value;
         _alphaBetaEngine.TimeNetFastPathMs = _options.TimeNetFastPathMs.Value;
         _alphaBetaEngine.SoftScaleClampMin = _options.SoftScaleClampMin.Value;
         _alphaBetaEngine.SoftScaleClampMax = _options.SoftScaleClampMax.Value;
@@ -190,14 +182,6 @@ public sealed class UciEngineAdapter
         _options.CorrHistDivisor.ValueChanged += val => CorrectionHistory.WeightDivisor = val;
         _options.CorrHistMax.ValueChanged += val => CorrectionHistory.MaxCorrection = val;
         _options.MoveOverhead.ValueChanged += val => _alphaBetaEngine.MoveOverheadMs = val;
-        _options.TimeMovesToGo.ValueChanged += val => _alphaBetaEngine.TimeMovesToGo = val;
-        _options.TimeIncFactor.ValueChanged += val => _alphaBetaEngine.TimeIncFactor = val;
-        _options.TimeHardMultiplier.ValueChanged += val => _alphaBetaEngine.TimeHardMultiplier = val;
-        _options.TimeSoftHardRatio.ValueChanged += val => _alphaBetaEngine.TimeSoftHardRatio = val;
-        _options.TimeFlipScale.ValueChanged += val => _alphaBetaEngine.TimeFlipScale = val;
-        _options.TimeStableScale.ValueChanged += val => _alphaBetaEngine.TimeStableScale = val;
-        _options.TimeScoreDropScale.ValueChanged += val => _alphaBetaEngine.TimeScoreDropScale = val;
-        _options.TimeFailLowScale.ValueChanged += val => _alphaBetaEngine.TimeFailLowScale = val;
         _options.TimeNetFile.ValueChanged += path =>
         {
             if (!_alphaBetaEngine.TimeManager.TryLoadTimeNetFromFile(path, out string? err))
