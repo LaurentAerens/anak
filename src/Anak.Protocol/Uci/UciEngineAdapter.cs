@@ -26,6 +26,7 @@ public sealed class UciEngineAdapter
     private CancellationTokenSource? _searchCts;
     private Task? _searchTask;
     private bool _searchHasTrace;
+    private bool _warmedUp;
     private long _searchSessionId;
     private readonly object _syncLock = new();
 #if TIME_TELEMETRY
@@ -263,18 +264,22 @@ public sealed class UciEngineAdapter
 
 
     /// <summary>
-    /// Warms up evaluation and search JIT compilation paths before games start.
+    /// Warms up evaluation and search JIT compilation paths once before games start.
+    /// Repeated isready pings must never clear the transposition table.
     /// </summary>
     public void Warmup()
     {
         lock (_syncLock)
         {
-            // isready may arrive during go; never let a warmup overwrite a live diagnostic trace.
-            if (_searchHasTrace && IsSearching) return;
-            Board b = Fen.Parse(Fen.StartPosition);
-            _evaluator.Evaluate(in b, ReadOnlySpan<Move>.Empty);
-            _alphaBetaEngine.Search(in b, new SearchLimits { Depth = 1 });
-            _alphaBetaEngine.TranspositionTable.Clear();
+            if (IsSearching) return;
+            if (!_warmedUp)
+            {
+                _warmedUp = true;
+                Board b = Fen.Parse(Fen.StartPosition);
+                _evaluator.Evaluate(in b, ReadOnlySpan<Move>.Empty);
+                _alphaBetaEngine.Search(in b, new SearchLimits { Depth = 1 });
+                _alphaBetaEngine.TranspositionTable.Clear();
+            }
             _alphaBetaEngine.ClearHistory();
         }
     }
