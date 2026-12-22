@@ -93,6 +93,11 @@ public sealed class TimeManager
     public int TimeNetScoreDropScale { get; set; } = 115;
     public int TimeNetNodeFracWeight { get; set; } = 50;
 
+    // Stage-2 StopNet thresholds (defaults match v2.0.16)
+    public int StopNetChangeTenths { get; set; } = 30; // 30 => 0.030 (3.0% P(change))
+    public int StopNetSoftGatePct { get; set; } = 45;  // 45% of SoftLimitMs
+    public int StopNetDoomedPct { get; set; } = 100;   // 100% multiplier on predicted next iter ms
+
     public TimeManager()
     {
         try

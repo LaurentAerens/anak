@@ -141,6 +141,9 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.TimeNetFlipScale = _options.TimeNetFlipScale.Value;
         _alphaBetaEngine.TimeNetScoreDropScale = _options.TimeNetScoreDropScale.Value;
         _alphaBetaEngine.TimeNetNodeFracWeight = _options.TimeNetNodeFracWeight.Value;
+        _alphaBetaEngine.StopNetChangeTenths = _options.StopNetChangeTenths.Value;
+        _alphaBetaEngine.StopNetSoftGatePct = _options.StopNetSoftGatePct.Value;
+        _alphaBetaEngine.StopNetDoomedPct = _options.StopNetDoomedPct.Value;
 
         _options.LmrBase.ValueChanged += val => _alphaBetaEngine.LmrBase = val;
         _options.LmrDivision.ValueChanged += val => _alphaBetaEngine.LmrDivision = val;
@@ -198,6 +201,9 @@ public sealed class UciEngineAdapter
         _options.TimeNetFlipScale.ValueChanged += val => _alphaBetaEngine.TimeNetFlipScale = val;
         _options.TimeNetScoreDropScale.ValueChanged += val => _alphaBetaEngine.TimeNetScoreDropScale = val;
         _options.TimeNetNodeFracWeight.ValueChanged += val => _alphaBetaEngine.TimeNetNodeFracWeight = val;
+        _options.StopNetChangeTenths.ValueChanged += val => _alphaBetaEngine.StopNetChangeTenths = val;
+        _options.StopNetSoftGatePct.ValueChanged += val => _alphaBetaEngine.StopNetSoftGatePct = val;
+        _options.StopNetDoomedPct.ValueChanged += val => _alphaBetaEngine.StopNetDoomedPct = val;
 #if TIME_TELEMETRY
         _options.TimeTelemetryPath.ValueChanged += OnTimeTelemetryPathChanged;
         _options.TimeTelemetryJitterPct.ValueChanged += val =>

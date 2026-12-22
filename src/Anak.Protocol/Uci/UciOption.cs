@@ -295,6 +295,9 @@ public sealed class UciOptionRegistry
     public SpinOption TimeNetFlipScale { get; }
     public SpinOption TimeNetScoreDropScale { get; }
     public SpinOption TimeNetNodeFracWeight { get; }
+    public SpinOption StopNetChangeTenths { get; }
+    public SpinOption StopNetSoftGatePct { get; }
+    public SpinOption StopNetDoomedPct { get; }
 #if TIME_TELEMETRY
     public StringOption TimeTelemetryPath { get; }
     public SpinOption TimeTelemetryJitterPct { get; }
@@ -363,6 +366,9 @@ public sealed class UciOptionRegistry
         TimeNetFlipScale = new SpinOption("TimeNetFlipScale", defaultValue: 123, min: 100, max: 200);
         TimeNetScoreDropScale = new SpinOption("TimeNetScoreDropScale", defaultValue: 115, min: 100, max: 200);
         TimeNetNodeFracWeight = new SpinOption("TimeNetNodeFracWeight", defaultValue: 50, min: 0, max: 150);
+        StopNetChangeTenths = new SpinOption("StopNetChangeTenths", defaultValue: 30, min: 5, max: 250);
+        StopNetSoftGatePct = new SpinOption("StopNetSoftGatePct", defaultValue: 45, min: 10, max: 100);
+        StopNetDoomedPct = new SpinOption("StopNetDoomedPct", defaultValue: 100, min: 50, max: 180);
 #if TIME_TELEMETRY
         TimeTelemetryPath = new StringOption("TimeTelemetryPath", defaultValue: string.Empty);
         TimeTelemetryJitterPct = new SpinOption("TimeTelemetryJitterPct", defaultValue: 0, min: 0, max: 50);
@@ -429,6 +435,9 @@ public sealed class UciOptionRegistry
         Register(TimeNetFlipScale);
         Register(TimeNetScoreDropScale);
         Register(TimeNetNodeFracWeight);
+        Register(StopNetChangeTenths);
+        Register(StopNetSoftGatePct);
+        Register(StopNetDoomedPct);
 #if TIME_TELEMETRY
         Register(TimeTelemetryPath);
         Register(TimeTelemetryJitterPct);

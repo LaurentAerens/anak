@@ -135,16 +135,23 @@ TIME_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="ScoreDropThreshold", default=41.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# TimeNet Neural Time Management Parameters (Phase 2, synced to v2.0.5)
+# TimeNet Neural Time Management Parameters (synced to v2.0.15 warm-TT SPSA)
 TIMENET_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="SoftScaleClampMin", default=65.0, min_val=35.0, max_val=95.0, c=5.0, a=100.0),
-    SpsaParam(name="SoftScaleClampMax", default=160.0, min_val=110.0, max_val=230.0, c=8.0, a=180.0),
-    SpsaParam(name="HardHeadroomMin", default=124.0, min_val=105.0, max_val=190.0, c=6.0, a=140.0),
-    SpsaParam(name="HardHeadroomMax", default=257.0, min_val=160.0, max_val=420.0, c=14.0, a=320.0),
-    SpsaParam(name="TimeNetStabilityScale", default=86.0, min_val=55.0, max_val=105.0, c=5.0, a=100.0),
-    SpsaParam(name="TimeNetFlipScale", default=124.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
-    SpsaParam(name="TimeNetScoreDropScale", default=118.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
+    SpsaParam(name="SoftScaleClampMax", default=161.0, min_val=110.0, max_val=230.0, c=8.0, a=180.0),
+    SpsaParam(name="HardHeadroomMin", default=121.0, min_val=105.0, max_val=190.0, c=6.0, a=140.0),
+    SpsaParam(name="HardHeadroomMax", default=259.0, min_val=160.0, max_val=420.0, c=14.0, a=320.0),
+    SpsaParam(name="TimeNetStabilityScale", default=88.0, min_val=55.0, max_val=105.0, c=5.0, a=100.0),
+    SpsaParam(name="TimeNetFlipScale", default=123.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
+    SpsaParam(name="TimeNetScoreDropScale", default=115.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
     SpsaParam(name="TimeNetNodeFracWeight", default=50.0, min_val=0.0, max_val=120.0, c=8.0, a=180.0),
+]
+
+# Stage-2 StopNet Threshold Parameters (v2.0.16 defaults)
+STOPNET_PARAMETERS: List[SpsaParam] = [
+    SpsaParam(name="StopNetChangeTenths", default=40.0, min_val=5.0, max_val=200.0, c=8.0, a=180.0),
+    SpsaParam(name="StopNetSoftGatePct", default=45.0, min_val=10.0, max_val=95.0, c=6.0, a=140.0),
+    SpsaParam(name="StopNetDoomedPct", default=100.0, min_val=60.0, max_val=160.0, c=8.0, a=180.0),
 ]
 
 # Unified Search & Pruning Retune Suite (synced to v1.3.35 defaults)
@@ -869,7 +876,7 @@ def parse_args():
     parser.add_argument("--engine", type=str, choices=["anak", "zanak"], default="anak",
                         help="Engine to tune: 'anak' (default) or 'zanak'")
     parser.add_argument("--zanak", type=str, default=None, help="Path to Zanak binary")
-    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "timenet", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
+    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "timenet", "stopnet", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
                         help="Parameter batch to tune ('core', 'lmr', 'extensions', 'history', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_*')")
     parser.add_argument("--param", type=str, default=None, help="Tune a single parameter by name (e.g. --param HistoryPruningThreshold)")
     parser.add_argument("--openings", type=str, default=None, help="Path to openings.epd suite")
@@ -930,6 +937,8 @@ def main():
         param_set = TIME_PARAMETERS
     elif args.batch == "timenet":
         param_set = TIMENET_PARAMETERS
+    elif args.batch == "stopnet":
+        param_set = STOPNET_PARAMETERS
     elif args.batch == "bcd":
         param_set = BATCH_BCD_PARAMETERS
     elif args.batch == "search":

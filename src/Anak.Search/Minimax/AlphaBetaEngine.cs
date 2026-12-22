@@ -428,6 +428,24 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         set => _timeManager.TimeNetNodeFracWeight = value;
     }
 
+    public int StopNetChangeTenths
+    {
+        get => _timeManager.StopNetChangeTenths;
+        set => _timeManager.StopNetChangeTenths = value;
+    }
+
+    public int StopNetSoftGatePct
+    {
+        get => _timeManager.StopNetSoftGatePct;
+        set => _timeManager.StopNetSoftGatePct = value;
+    }
+
+    public int StopNetDoomedPct
+    {
+        get => _timeManager.StopNetDoomedPct;
+        set => _timeManager.StopNetDoomedPct = value;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetLmrReduction(int depth, int moveIndex)
     {
@@ -1604,11 +1622,13 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         StopNetOutput stopOut = stopNet.Evaluate(stopFeat);
 
                         long predNextIterMs = (long)(Math.Max(1L, thisIterMs) * MathF.Exp(Math.Clamp(stopOut.LogNextIterRatio, -1.0f, 2.5f)));
-                        if (endMs + predNextIterMs >= _engine._timeManager.HardLimitMs)
+                        long doomedScaled = (predNextIterMs * _engine._timeManager.StopNetDoomedPct) / 100;
+                        float changeThreshold = _engine._timeManager.StopNetChangeTenths / 1000.0f;
+                        if (endMs + doomedScaled >= _engine._timeManager.HardLimitMs)
                         {
                             stopNetShouldStop = true;
                         }
-                        else if (currentDepth >= expectedDepth && endMs >= (_engine._timeManager.SoftLimitMs * 45) / 100 && stopOut.ChangeProbability < 0.04f)
+                        else if (currentDepth >= expectedDepth && endMs >= (_engine._timeManager.SoftLimitMs * _engine._timeManager.StopNetSoftGatePct) / 100 && stopOut.ChangeProbability < changeThreshold)
                         {
                             stopNetShouldStop = true;
                         }
