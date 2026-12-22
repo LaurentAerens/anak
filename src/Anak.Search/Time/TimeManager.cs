@@ -13,6 +13,7 @@ public sealed class TimeManager
     private readonly Stopwatch _stopwatch = new();
     private readonly TimeSearchHistory _history = new();
     private TimeNet? _timeNet;
+    private StopNet? _stopNet;
 
     private long _softLimitMs;
     private long _hardLimitMs;
@@ -40,7 +41,6 @@ public sealed class TimeManager
     public long BaseSoftLimitMs => _baseSoftLimitMs;
     public long InitialAnalyticalSoftLimitMs => _initialAnalyticalSoftMs;
     public long InitialHardLimitMs => _initialHardLimitMs;
-    public int BestMoveChanges => _moveBestMoveChanges;
     public bool HadFailLowSearch => _moveHadFailLow;
     public bool HadScoreDropSearch => _moveHadScoreDrop;
 
@@ -68,11 +68,13 @@ public sealed class TimeManager
     public bool HasTimeLimit => _hasTimeLimit;
     public bool IsTimeCrunch => _hasTimeLimit && (_softLimitMs < 20 || _hardLimitMs < 35);
     public int StableMoveDepths => _stableMoveDepths;
+    public int BestMoveChanges => _moveBestMoveChanges;
     public int ScoreDropThreshold { get; set; } = 41;
     public float PredictedLogSoftRatio => _predictedLogSoftRatio;
     public bool UsedTimeNetThisMove => _usedTimeNetThisMove;
     public bool IsPondering => _isPondering;
     public TimeSearchHistory History => _history;
+    public StopNet? StopNet => _stopNet;
 
     // Internal defaults for InitAnalytical base time anchor (used by TimeNet and scramble/movetime fallback)
     private const int TimeMovesToGo = 30;
@@ -100,6 +102,14 @@ public sealed class TimeManager
         catch
         {
             _timeNet = null;
+        }
+        try
+        {
+            _stopNet = StopNet.LoadEmbedded();
+        }
+        catch
+        {
+            _stopNet = null;
         }
     }
 

@@ -550,6 +550,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     /// </summary>
     public string SearchTraceFile { get; set; } = string.Empty;
     private SearchTraceWriter? _searchTrace;
+#if STOP_TELEMETRY
+    private static readonly StopTelemetryLogger? s_stopTelemetry = CreateStopTelemetryLogger();
+    private static StopTelemetryLogger? CreateStopTelemetryLogger()
+    {
+        string? path = Environment.GetEnvironmentVariable("STOP_TELEMETRY_PATH");
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var logger = new StopTelemetryLogger(path);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => logger.Dispose();
+        return logger;
+    }
+#endif
 #if TIME_TELEMETRY
     public TimeTelemetryLogger? TimeTelemetry { get; set; }
     private TimeTelemetryRecord _pendingTelemetry;
@@ -1265,6 +1276,25 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             long lastIterElapsed = 0;
+            bool useStopNet = _engine._timeManager.StopNet != null && _engine._timeManager.HasTimeLimit && !limits.Infinite && limits.MoveTime <= 0;
+            int stopStaticEvalCp = 0;
+            long stopPrevIterMs = 1;
+            long stopIterStartMs = 0;
+            ulong stopPrevIterNodes = 1;
+            ulong stopIterStartNodes = 0;
+            int stopPrevScore = 0;
+            Span<float> stopFeat = stackalloc float[StopNet.FeatureCount];
+#if STOP_TELEMETRY
+            stopStaticEvalCp = _engine._evaluator.Evaluate(in board);
+            int stopCount = 0;
+            StopTelemetryRecord[]? stopBuf = s_stopTelemetry != null && _engine._timeManager.HasTimeLimit ? new StopTelemetryRecord[48] : null;
+            Move[]? stopMoves = stopBuf != null ? new Move[48] : null;
+#else
+            if (useStopNet)
+            {
+                stopStaticEvalCp = _engine._evaluator.Evaluate(in board);
+            }
+#endif
             _incEval?.InitSearch(in board);
             int expectedDepth = _engine._timeManager.GetEstimatedTargetDepth();
             int completedDepth = 0;
@@ -1278,6 +1308,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 long currentElapsed = _engine._timeManager.ElapsedMilliseconds;
                 long iterDuration = currentElapsed - lastIterElapsed;
                 lastIterElapsed = currentElapsed;
+                stopIterStartMs = currentElapsed;
+                stopIterStartNodes = _engine.GetTotalNodes();
+                bool stopHadFailLow = false;
+                bool stopHadFailHigh = false;
 
                 if (_engine._stopped ||
                     cancellationToken.IsCancellationRequested ||
@@ -1370,6 +1404,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             alpha = Math.Max(-Value.InfiniteValue, alpha - delta);
                             failHighCount = 0;
                             delta += delta + delta / 2;
+                            stopHadFailLow = true;
 
                             // Technique 5.1: Extend time allocation on root fail-low to complete re-search
                             _engine._timeManager.ExtendForFailLow(currentDepth);
@@ -1384,6 +1419,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             beta = Math.Min(Value.InfiniteValue, beta + delta);
                             failHighCount++;
                             delta += delta + delta / 2;
+                            stopHadFailHigh = true;
                         }
                         else
                         {
@@ -1448,6 +1484,140 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 CompletedBestScore = bestScore;
                 _engine._timeManager.UpdateMoveStability(bestMove, currentDepth);
                 _engine._timeManager.HandleScoreDrop(score, prevScore, currentDepth);
+                bool stopNetShouldStop = false;
+#if STOP_TELEMETRY
+                if (stopBuf != null && stopMoves != null)
+                {
+                    long endMs = _engine._timeManager.ElapsedMilliseconds;
+                    ulong endNodes = _engine.GetTotalNodes();
+                    long thisIterMs = Math.Max(0L, endMs - stopIterStartMs);
+                    ulong thisIterNodes = endNodes >= stopIterStartNodes ? endNodes - stopIterStartNodes : 0UL;
+                    if (currentDepth >= 4 && stopCount < stopBuf.Length && Math.Abs(score) < Value.MateValue - currentDepth)
+                    {
+                        double bmFrac = 0.0;
+                        double normEnt = 0.0;
+                        if (_totalRootNodesThisSearch > 0 && !bestMove.IsNull)
+                        {
+                            bmFrac = (double)_rootMoveNodes[((int)bestMove.From << 6) | (int)bestMove.To] / _totalRootNodesThisSearch;
+                            double ent = 0.0;
+                            int active = 0;
+                            for (int ci = 0; ci < _rootCandidates.Count; ci++)
+                            {
+                                Move rm = _rootCandidates[ci].Move;
+                                ulong n = _rootMoveNodes[((int)rm.From << 6) | (int)rm.To];
+                                if (n > 0)
+                                {
+                                    double p = (double)n / _totalRootNodesThisSearch;
+                                    ent -= p * Math.Log(p);
+                                    active++;
+                                }
+                            }
+                            if (active > 1) normEnt = ent / Math.Log(active);
+                        }
+
+                        StopTelemetryRecord rec = default;
+                        rec.Depth = (ushort)currentDepth;
+                        rec.IterMs = (int)Math.Clamp(thisIterMs, 0L, int.MaxValue);
+                        unsafe
+                        {
+                            StopNet.PopulateFeatures(
+                                new Span<float>(rec.Features, StopNet.FeatureCount),
+                                _engine._timeManager.PredictedLogSoftRatio,
+                                currentDepth,
+                                expectedDepth,
+                                endMs,
+                                _engine._timeManager.BaseSoftLimit,
+                                _engine._timeManager.HardLimitMs,
+                                thisIterMs,
+                                stopPrevIterMs,
+                                thisIterNodes,
+                                stopPrevIterNodes,
+                                _engine._timeManager.StableMoveDepths,
+                                _engine._timeManager.BestMoveChanges,
+                                bmFrac,
+                                normEnt,
+                                score,
+                                stopPrevScore,
+                                stopStaticEvalCp,
+                                stopHadFailLow,
+                                stopHadFailHigh);
+                        }
+                        stopBuf[stopCount] = rec;
+                        stopMoves[stopCount] = bestMove;
+                        stopCount++;
+                    }
+                    stopPrevIterMs = Math.Max(1L, thisIterMs);
+                    stopPrevIterNodes = Math.Max(1UL, thisIterNodes);
+                    stopPrevScore = score;
+                }
+#else
+                if (useStopNet && _engine._timeManager.UsedTimeNetThisMove && !_engine._timeManager.IsTimeCrunch && _engine._timeManager.StopNet is { } stopNet)
+                {
+                    long endMs = _engine._timeManager.ElapsedMilliseconds;
+                    ulong endNodes = _engine.GetTotalNodes();
+                    long thisIterMs = Math.Max(0L, endMs - stopIterStartMs);
+                    ulong thisIterNodes = endNodes >= stopIterStartNodes ? endNodes - stopIterStartNodes : 0UL;
+                    if (currentDepth >= 4 && Math.Abs(score) < Value.MateValue - currentDepth)
+                    {
+                        double bmFrac = 0.0;
+                        double normEnt = 0.0;
+                        if (_totalRootNodesThisSearch > 0 && !bestMove.IsNull)
+                        {
+                            bmFrac = (double)_rootMoveNodes[((int)bestMove.From << 6) | (int)bestMove.To] / _totalRootNodesThisSearch;
+                            double ent = 0.0;
+                            int active = 0;
+                            for (int ci = 0; ci < _rootCandidates.Count; ci++)
+                            {
+                                Move rm = _rootCandidates[ci].Move;
+                                ulong n = _rootMoveNodes[((int)rm.From << 6) | (int)rm.To];
+                                if (n > 0)
+                                {
+                                    double p = (double)n / _totalRootNodesThisSearch;
+                                    ent -= p * Math.Log(p);
+                                    active++;
+                                }
+                            }
+                            if (active > 1) normEnt = ent / Math.Log(active);
+                        }
+
+                        StopNet.PopulateFeatures(
+                            stopFeat,
+                            _engine._timeManager.PredictedLogSoftRatio,
+                            currentDepth,
+                            expectedDepth,
+                            endMs,
+                            _engine._timeManager.BaseSoftLimit,
+                            _engine._timeManager.HardLimitMs,
+                            thisIterMs,
+                            stopPrevIterMs,
+                            thisIterNodes,
+                            stopPrevIterNodes,
+                            _engine._timeManager.StableMoveDepths,
+                            _engine._timeManager.BestMoveChanges,
+                            bmFrac,
+                            normEnt,
+                            score,
+                            stopPrevScore,
+                            stopStaticEvalCp,
+                            stopHadFailLow,
+                            stopHadFailHigh);
+                        StopNetOutput stopOut = stopNet.Evaluate(stopFeat);
+
+                        long predNextIterMs = (long)(Math.Max(1L, thisIterMs) * MathF.Exp(Math.Clamp(stopOut.LogNextIterRatio, -1.0f, 2.5f)));
+                        if (endMs + predNextIterMs >= _engine._timeManager.HardLimitMs)
+                        {
+                            stopNetShouldStop = true;
+                        }
+                        else if (currentDepth >= expectedDepth && endMs >= (_engine._timeManager.SoftLimitMs * 45) / 100 && stopOut.ChangeProbability < 0.04f)
+                        {
+                            stopNetShouldStop = true;
+                        }
+                    }
+                    stopPrevIterMs = Math.Max(1L, thisIterMs);
+                    stopPrevIterNodes = Math.Max(1UL, thisIterNodes);
+                    stopPrevScore = score;
+                }
+#endif
                 prevScore = score;
 #if TIME_TELEMETRY
                 if (_engine._hasPendingTelemetry && currentDepth <= 2 && _rootCandidates.Count > 1)
@@ -1559,13 +1729,20 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                 infoCallback?.Invoke(stats);
 
-                // Stop if mate found within current depth
-                if (Math.Abs(score) >= Value.MateValue - currentDepth)
+                // Stop if mate found within current depth or StopNet triggered clean early exit
+                if (stopNetShouldStop || Math.Abs(score) >= Value.MateValue - currentDepth)
                 {
                     break;
                 }
             }
 
+#if STOP_TELEMETRY
+            if (stopBuf != null && stopMoves != null && stopCount > 0 && s_stopTelemetry != null && !bestMove.IsNull)
+            {
+                s_stopTelemetry.WriteBatch(stopBuf.AsSpan(0, stopCount), stopMoves.AsSpan(0, stopCount), bestMove);
+                s_stopTelemetry.Flush();
+            }
+#endif
             return bestMove;
         }
 
