@@ -94,7 +94,7 @@ public sealed class TimeManager
     public int TimeNetNodeFracWeight { get; set; } = 50;
 
     // Stage-2 StopNet thresholds (defaults match v2.0.16)
-    public int StopNetChangeTenths { get; set; } = 20; // 20 => 0.020 (2.0% P(change))
+    public int StopNetChangeTenths { get; set; } = 0; // 0 => disabled (Head 1 doomed-iteration ablation)
     public int StopNetSoftGatePct { get; set; } = 45;  // 45% of SoftLimitMs
     public int StopNetDoomedPct { get; set; } = 100;   // 100% multiplier on predicted next iter ms
 
