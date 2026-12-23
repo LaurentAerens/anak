@@ -15,6 +15,31 @@ permissions:
   contents: write
 
 jobs:
+  classify:
+    name: Classify Zanak Release Tier
+    runs-on: ubuntu-latest
+    outputs:
+      require_macos: ${{ steps.parse.outputs.require_macos }}
+    steps:
+      - name: Parse release tag
+        id: parse
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          VER="${TAG#zanak-}"
+          VER="${VER#v}"
+          CORE="${VER%%[-+]*}"
+          if [[ "$CORE" =~ ^[0-9]+\.[0-9]+\.0$ ]]; then
+            REQUIRE_MACOS=true
+          else
+            REQUIRE_MACOS=false
+          fi
+          echo "require_macos=${REQUIRE_MACOS}" >> "$GITHUB_OUTPUT"
+          echo "Tag=${TAG}, Core=${CORE}, require_macos=${REQUIRE_MACOS}"
+
   test-and-verify:
     name: Test & Verify Zanak
     runs-on: ubuntu-latest
@@ -50,7 +75,9 @@ jobs:
 
   build:
     name: Build (${{ matrix.name }})
+    needs: [classify]
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.target == 'osx-arm64' && needs.classify.outputs.require_macos != 'true' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -185,7 +212,7 @@ jobs:
 
   publish-release:
     name: Publish Zanak GitHub Release
-    needs: [test-and-verify, build]
+    needs: [classify, test-and-verify, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -222,6 +249,18 @@ jobs:
           cd dist
           cat *.sha256 | sort -u > SHA256SUMS.txt
           ls -la
+
+      - name: Verify required macOS asset on major/minor releases
+        shell: bash
+        run: |
+          if [ -n "$(find dist/ -maxdepth 1 -name 'zanak-*-osx-arm64*' -print -quit 2>/dev/null)" ]; then
+            echo "macOS artifact present."
+          elif [ "${{ needs.classify.outputs.require_macos }}" = "true" ]; then
+            echo "::error::Missing required macOS artifact for major/minor release ${{ steps.release_info.outputs.tag }}."
+            exit 1
+          else
+            echo "::warning::macOS artifact unavailable for patch release ${{ steps.release_info.outputs.tag }}; proceeding without macOS."
+          fi
 
       - name: Select Zanak Release Notes
         shell: bash

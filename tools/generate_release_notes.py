@@ -529,7 +529,7 @@ def render_verification_table(test_info: dict, perft_info: dict, bench_info: dic
     return lines
 
 
-def render_distribution_section(tag: str = "") -> list[str]:
+def render_distribution_section(tag: str = "", include_macos: bool = True) -> list[str]:
     clean_tag = tag.strip()
     if clean_tag and not clean_tag.startswith("v") and not clean_tag.startswith("V"):
         clean_tag = f"v{clean_tag}"
@@ -551,9 +551,17 @@ def render_distribution_section(tag: str = "") -> list[str]:
         f"| **Linux** | x86-64 (AVX-512) | `.tar.gz` | `anak{v_prefix}-linux-x64-avx512` |",
         f"| **Linux** | x86-64 (AVX2) | `.tar.gz` | `anak{v_prefix}-linux-x64-avx2` |",
         f"| **Linux** | x86-64 (Generic) | `.tar.gz` | `anak{v_prefix}-linux-x64-generic` |",
-        f"| **macOS** | Apple Silicon (ARM64) | `.tar.gz` | `anak{v_prefix}-macos-arm64` |",
-        f"| **Linux** | ARM64 | `.tar.gz` | `anak{v_prefix}-linux-arm64` |",
-        "",
+    ]
+    if include_macos:
+        lines.append(f"| **macOS** | Apple Silicon (ARM64) | `.tar.gz` | `anak{v_prefix}-macos-arm64` |")
+    lines.append(f"| **Linux** | ARM64 | `.tar.gz` | `anak{v_prefix}-linux-arm64` |")
+    lines.append("")
+    if not include_macos:
+        lines.extend([
+            "> **Note:** The macOS ARM64 binary was omitted from this patch release because the macOS build runner was unavailable.",
+            "",
+        ])
+    lines.extend([
         "### 🚀 Quick Start (UCI Mode)",
         "```bash",
         "# Run Anak interactively in UCI mode",
@@ -569,7 +577,7 @@ def render_distribution_section(tag: str = "") -> list[str]:
         "",
         "All packages include SHA-256 checksums in `SHA256SUMS.txt` for integrity verification.",
         ""
-    ]
+    ])
     return lines
 
 
@@ -955,6 +963,7 @@ def generate_release_notes(
     bench_results_path: Path | None = None,
     test_results_path: Path | None = None,
     perft_results_path: Path | None = None,
+    assets_dir: Path | None = None,
     repo_name: str = "LaurentAerens/anak",
 ):
     try:
@@ -1064,6 +1073,16 @@ def generate_release_notes(
                 repo=repo_name,
             )
 
+        include_macos = True
+        if assets_dir is not None and assets_dir.is_dir():
+            include_macos = any(assets_dir.glob("anak-*-macos-arm64*"))
+
+        if not include_macos:
+            dist_section = render_distribution_section(tag, include_macos=False)
+            full_dist = render_distribution_section(tag, include_macos=True)
+            if lines[-len(full_dist):] == full_dist:
+                lines = lines[:-len(full_dist)] + dist_section
+
         output_notes_path.parent.mkdir(parents=True, exist_ok=True)
         output_notes_path.write_text("\n".join(lines), encoding="utf-8")
         print(f"[+] Successfully generated release notes for {tag} ({tier}): {output_notes_path}")
@@ -1093,6 +1112,7 @@ def main():
     parser.add_argument("--bench-results", type=Path, default=None, help="Path to bench results text file")
     parser.add_argument("--test-results", type=Path, default=None, help="Path to test results text file")
     parser.add_argument("--perft-results", type=Path, default=None, help="Path to perft results text file")
+    parser.add_argument("--assets-dir", type=Path, default=None, help="Directory containing collected release assets")
     parser.add_argument("--repo", type=str, default=os.environ.get("GITHUB_REPOSITORY", "LaurentAerens/anak"), help="GitHub repository (owner/repo)")
 
     args = parser.parse_args()
@@ -1104,6 +1124,7 @@ def main():
         bench_results_path=args.bench_results,
         test_results_path=args.test_results,
         perft_results_path=args.perft_results,
+        assets_dir=args.assets_dir,
         repo_name=args.repo,
     )
 
