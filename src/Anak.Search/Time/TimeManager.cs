@@ -26,6 +26,9 @@ public sealed class TimeManager
     private bool _hadFailLowThisIter;
     private int _estimatedTargetDepth = 64;
     private float _predictedLogSoftRatio;
+    private float _predictedVolatility;
+    private float _predictedCrisisProb;
+    private float _predictedEbf;
     private bool _usedTimeNetThisMove;
     private bool _usedCrisisValve;
 
@@ -71,6 +74,9 @@ public sealed class TimeManager
     public int BestMoveChanges => _moveBestMoveChanges;
     public int ScoreDropThreshold { get; set; } = 41;
     public float PredictedLogSoftRatio => _predictedLogSoftRatio;
+    public float PredictedVolatility => _predictedVolatility;
+    public float PredictedCrisisProb => _predictedCrisisProb;
+    public float PredictedEbf => _predictedEbf;
     public bool UsedTimeNetThisMove => _usedTimeNetThisMove;
     public bool IsPondering => _isPondering;
     public TimeSearchHistory History => _history;
@@ -96,7 +102,7 @@ public sealed class TimeManager
     // Stage-2 StopNet thresholds (defaults match v2.0.16)
     public int StopNetChangeTenths { get; set; } = 0; // 0 => disabled (Head 1 doomed-iteration ablation)
     public int StopNetSoftGatePct { get; set; } = 45;  // 45% of SoftLimitMs
-    public int StopNetDoomedPct { get; set; } = 100;   // 100% multiplier on predicted next iter ms
+    public int StopNetDoomedPct { get; set; } = 85;    // 85% multiplier on predicted next iter ms (calibrated for node-ratio EBF)
 
     public TimeManager()
     {
@@ -213,7 +219,11 @@ public sealed class TimeManager
         int staticEvalCp,
         bool ttHit,
         int ttDepth,
-        float pawnOpenness)
+        float pawnOpenness,
+        int ttScoreCp = 0,
+        bool ttMoveIsTactical = false,
+        bool ttBoundExact = false,
+        int threadCount = 1)
     {
         int pieceCount = BitOperations.PopCount(board.Occupied);
         InitAnalytical(in limits, board.SideToMove, board.FullmoveNumber, pieceCount);
@@ -255,10 +265,17 @@ public sealed class TimeManager
             ttHit,
             ttDepth,
             pawnOpenness,
-            oppIncrement);
+            oppIncrement,
+            ttScoreCp,
+            ttMoveIsTactical,
+            ttBoundExact,
+            threadCount);
 
         TimeNetOutput pred = _timeNet.Evaluate(features);
         _predictedLogSoftRatio = Math.Clamp(pred.LogSoftRatio, -1.5f, 1.5f);
+        _predictedVolatility = Math.Clamp(pred.VolatilityPred, 0.0f, 1.0f);
+        _predictedCrisisProb = Math.Clamp(pred.CrisisProb, 0.0f, 1.0f);
+        _predictedEbf = Math.Clamp(pred.EbfPred, 0.0f, 2.5f);
         _estimatedTargetDepth = Math.Clamp((int)MathF.Round(pred.TargetDepthNorm * 30.0f), 4, 30);
         _usedTimeNetThisMove = true;
 
@@ -376,9 +393,10 @@ public sealed class TimeManager
         }
 
         int movesToGo;
-        if (limits.MovesToGo > 0)
+        bool hasExplicitMovesToGo = limits.MovesToGo > 0;
+        if (hasExplicitMovesToGo)
         {
-            movesToGo = Math.Clamp(limits.MovesToGo, 2, 50);
+            movesToGo = Math.Clamp(limits.MovesToGo, 1, 50);
         }
         else if (fullmoveNumber <= 12 && pieceCount >= 26)
         {
@@ -393,7 +411,9 @@ public sealed class TimeManager
             movesToGo = TimeMovesToGo;
         }
 
-        long allocated = (remainingTime / movesToGo) + ((long)increment * TimeIncFactor / 100);
+        long allocated = hasExplicitMovesToGo && movesToGo == 1
+            ? (long)(remainingTime * 0.55) + ((long)increment * TimeIncFactor / 100)
+            : (remainingTime / movesToGo) + ((long)increment * TimeIncFactor / 100);
 
         if (increment > 0 && remainingTime < increment * 3)
         {
@@ -406,9 +426,18 @@ public sealed class TimeManager
 
         float hardMultiplier = remainingTime < 2000 ? 1.5f : (TimeHardMultiplier / 100.0f);
         long targetHard = (long)(_softLimitMs * hardMultiplier);
+        if (hasExplicitMovesToGo && movesToGo <= 4)
+        {
+            long boundaryCap = movesToGo == 1
+                ? (long)(maxAllowed * 0.85)
+                : (long)(maxAllowed * 0.90 / (movesToGo - 0.5));
+            targetHard = Math.Min(targetHard, Math.Max(5L, boundaryCap));
+        }
         _hardLimitMs = Math.Clamp(targetHard, _softLimitMs, maxAllowed);
 
-        float softCapRatio = remainingTime < 2000 ? 0.80f : (TimeSoftHardRatio / 100.0f);
+        float softCapRatio = (remainingTime < 2000 || (hasExplicitMovesToGo && movesToGo <= 4))
+            ? 0.80f
+            : (TimeSoftHardRatio / 100.0f);
         _softLimitMs = Math.Min(_softLimitMs, Math.Max(5, (long)(_hardLimitMs * softCapRatio)));
         _baseSoftLimitMs = _softLimitMs;
         _estimatedTargetDepth = ComputeFallbackEstimatedDepth(_softLimitMs);

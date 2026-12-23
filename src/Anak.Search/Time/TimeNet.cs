@@ -7,18 +7,28 @@ namespace Anak.Search;
 
 /// <summary>
 /// Predictions returned by <see cref="TimeNet.Evaluate"/> for a single root search.
+/// V1 models populate the first 3 heads; v2 6-head models also populate volatility, crisis probability, and EBF.
 /// </summary>
-public readonly record struct TimeNetOutput(float LogSoftRatio, float LogHardRatio, float TargetDepthNorm);
+public readonly record struct TimeNetOutput(
+    float LogSoftRatio,
+    float LogHardRatio,
+    float TargetDepthNorm,
+    float VolatilityPred = 0.0f,
+    float CrisisProb = 0.0f,
+    float EbfPred = 0.0f);
 
 /// <summary>
 /// Zero-allocation, NativeAOT-compatible root-level Time Management MLP evaluator.
-/// Loads self-describing ATMN binary weights exported by training/time_nn/export_bin.py.
+/// Supports ATMN v1 (ClippedReLU, 3 or 6 heads) and v2 (optional SCReLU + LinearSkip residual).
 /// </summary>
 public sealed class TimeNet
 {
     public const uint MagicValue = 0x4E4D5441; // "ATMN" little-endian
     public const uint SupportedVersion = 1;
-    public const int TotalFeatureSpace = 32;
+    public const uint SupportedVersionV2 = 2;
+    public const uint FlagSCReLU = 1 << 0;
+    public const uint FlagLinearSkip = 1 << 1;
+    public const int TotalFeatureSpace = 48;
     public const int MaxSupportedLayers = 6;
     public const int MaxSupportedWidth = 256;
     public const string EmbeddedResourceName = "networks.timenet.bin";
@@ -27,19 +37,28 @@ public sealed class TimeNet
     private readonly int[] _layerSizes;
     private readonly float[][] _weights;
     private readonly float[][] _biases;
+    private readonly float[]? _skipWeights;
+    private readonly float[]? _skipBiases;
+    private readonly bool _useSCReLU;
     private readonly int _maxWidth;
 
     public ReadOnlySpan<int> FeatureIndices => _featureIndices;
     public ReadOnlySpan<int> LayerSizes => _layerSizes;
     public int InputFeatureCount => _featureIndices.Length;
     public int LayerCount => _weights.Length;
+    public int OutputCount => _layerSizes[^1];
+    public bool UsesSCReLU => _useSCReLU;
+    public bool HasLinearSkip => _skipWeights != null;
 
-    private TimeNet(int[] featureIndices, int[] layerSizes, float[][] weights, float[][] biases)
+    private TimeNet(int[] featureIndices, int[] layerSizes, float[][] weights, float[][] biases, bool useSCReLU, float[]? skipWeights, float[]? skipBiases)
     {
         _featureIndices = featureIndices;
         _layerSizes = layerSizes;
         _weights = weights;
         _biases = biases;
+        _useSCReLU = useSCReLU;
+        _skipWeights = skipWeights;
+        _skipBiases = skipBiases;
 
         int maxW = 0;
         for (int i = 0; i < layerSizes.Length; i++)
@@ -87,8 +106,19 @@ public sealed class TimeNet
 
         uint version = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
         offset += 4;
-        if (version != SupportedVersion)
-            throw new InvalidDataException($"Unsupported TimeNet version {version}; expected {SupportedVersion}.");
+        if (version != SupportedVersion && version != SupportedVersionV2)
+            throw new InvalidDataException($"Unsupported TimeNet version {version}; expected {SupportedVersion} or {SupportedVersionV2}.");
+
+        uint flags = 0;
+        if (version == SupportedVersionV2)
+        {
+            if (offset + 4 > data.Length)
+                throw new InvalidDataException("TimeNet v2 binary truncated in flags.");
+            flags = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+            offset += 4;
+        }
+        bool useSCReLU = (flags & FlagSCReLU) != 0;
+        bool hasLinearSkip = (flags & FlagLinearSkip) != 0;
 
         uint numFeaturesU = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
         offset += 4;
@@ -130,8 +160,9 @@ public sealed class TimeNet
 
         if (layerSizes[0] != numFeatures)
             throw new InvalidDataException($"TimeNet layer_sizes[0]={layerSizes[0]} != num_features={numFeatures}.");
-        if (layerSizes[numLayers] != 3)
-            throw new InvalidDataException($"TimeNet output dimension={layerSizes[numLayers]} != 3.");
+        int outDim = layerSizes[numLayers];
+        if (outDim != 3 && outDim != 6)
+            throw new InvalidDataException($"TimeNet output dimension={outDim}; expected 3 or 6.");
 
         var weights = new float[numLayers][];
         var biases = new float[numLayers][];
@@ -169,10 +200,39 @@ public sealed class TimeNet
             biases[l] = b;
         }
 
+        float[]? skipWeights = null;
+        float[]? skipBiases = null;
+        if (hasLinearSkip)
+        {
+            int nIn = layerSizes[0];
+            int nOut = layerSizes[numLayers];
+            int swCount = nIn * nOut;
+            int swBytes = swCount * sizeof(float);
+            int sbBytes = nOut * sizeof(float);
+            if (offset + swBytes + sbBytes > data.Length)
+                throw new InvalidDataException("TimeNet v2 binary truncated in linear skip weights/biases.");
+            skipWeights = new float[swCount];
+            skipBiases = new float[nOut];
+            if (BitConverter.IsLittleEndian)
+            {
+                MemoryMarshal.Cast<byte, float>(data.Slice(offset, swBytes)).CopyTo(skipWeights);
+                offset += swBytes;
+                MemoryMarshal.Cast<byte, float>(data.Slice(offset, sbBytes)).CopyTo(skipBiases);
+                offset += sbBytes;
+            }
+            else
+            {
+                for (int i = 0; i < swCount; i++, offset += 4)
+                    skipWeights[i] = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(offset, 4));
+                for (int i = 0; i < nOut; i++, offset += 4)
+                    skipBiases[i] = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(offset, 4));
+            }
+        }
+
         if (offset != data.Length)
             throw new InvalidDataException($"TimeNet binary has {data.Length - offset} unexpected trailing bytes.");
 
-        return new TimeNet(featureIndices, layerSizes, weights, biases);
+        return new TimeNet(featureIndices, layerSizes, weights, biases, useSCReLU, skipWeights, skipBiases);
     }
 
     /// <summary>
@@ -186,12 +246,15 @@ public sealed class TimeNet
 
         Span<float> bufA = stackalloc float[_maxWidth];
         Span<float> bufB = stackalloc float[_maxWidth];
+        Span<float> inputBuf = stackalloc float[_skipWeights != null ? _featureIndices.Length : 0];
 
         // Gather active features
         int[] indices = _featureIndices;
         for (int i = 0; i < indices.Length; i++)
         {
-            bufA[i] = allFeatures[indices[i]];
+            float v = allFeatures[indices[i]];
+            bufA[i] = v;
+            if (_skipWeights != null) inputBuf[i] = v;
         }
 
         int numLayers = _weights.Length;
@@ -240,6 +303,7 @@ public sealed class TimeNet
                 {
                     if (sum < 0.0f) sum = 0.0f;
                     else if (sum > 1.0f) sum = 1.0f;
+                    if (_useSCReLU) sum *= sum;
                 }
 
                 dst[o] = sum;
@@ -249,6 +313,24 @@ public sealed class TimeNet
         }
 
         Span<float> finalOut = useAAsInput ? bufA : bufB;
-        return new TimeNetOutput(finalOut[0], finalOut[1], finalOut[2]);
+        int outDim = _layerSizes[^1];
+        if (_skipWeights != null && _skipBiases != null)
+        {
+            int nIn = indices.Length;
+            for (int o = 0; o < outDim; o++)
+            {
+                float s = _skipBiases[o];
+                int row = o * nIn;
+                for (int i = 0; i < nIn; i++)
+                {
+                    s += inputBuf[i] * _skipWeights[row + i];
+                }
+                finalOut[o] += s;
+            }
+        }
+
+        return outDim >= 6
+            ? new TimeNetOutput(finalOut[0], finalOut[1], finalOut[2], finalOut[3], finalOut[4], finalOut[5])
+            : new TimeNetOutput(finalOut[0], finalOut[1], finalOut[2]);
     }
 }

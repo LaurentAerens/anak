@@ -71,7 +71,11 @@ public sealed class TimeSearchHistory
         bool ttHit,
         int ttDepth,
         float pawnOpenness,
-        int oppIncrementMs = -1)
+        int oppIncrementMs = -1,
+        int ttScoreCp = 0,
+        bool ttMoveIsTactical = false,
+        bool ttBoundExact = false,
+        int threadCount = 1)
     {
         // Clock (0..3)
         dst[0] = MathF.Log10(Math.Max(remainingMs, 10)) / 6.0f;
@@ -174,6 +178,38 @@ public sealed class TimeSearchHistory
         dst[29] = Math.Clamp(ConsecutiveStableMoves / 10.0f, 0.0f, 1.0f);
         dst[30] = PrevCrisisFlag ? 1.0f : 0.0f;
         dst[31] = MathF.Tanh(PrevRootEvalCp / 400.0f);
+
+        if (dst.Length >= 42)
+        {
+            PopulateExtendedV2Features(dst, remainingMs, movesToGo, tacticalMoveCount, ttHit, ttDepth, staticEvalCp, ttScoreCp, ttMoveIsTactical, ttBoundExact, threadCount);
+        }
+    }
+
+    private void PopulateExtendedV2Features(
+        Span<float> dst,
+        int remainingMs,
+        int movesToGo,
+        int tacticalMoveCount,
+        bool ttHit,
+        int ttDepth,
+        int staticEvalCp,
+        int ttScoreCp,
+        bool ttMoveIsTactical,
+        bool ttBoundExact,
+        int threadCount)
+    {
+        dst[32] = ttHit ? MathF.Tanh(Math.Abs(ttScoreCp - staticEvalCp) / 150.0f) : 0.0f;
+        dst[33] = ttMoveIsTactical ? 1.0f : 0.0f;
+        dst[34] = ttBoundExact ? 1.0f : 0.0f;
+        int initClk = InitialClockMs > 0 ? InitialClockMs : Math.Max(remainingMs, 1);
+        dst[35] = Math.Clamp((float)remainingMs / Math.Max(initClk, 1), 0.0f, 2.0f);
+        dst[36] = MathF.Log2(Math.Max(1, threadCount)) / 6.0f;
+        dst[37] = ttHit ? 1.0f : 0.0f;
+        dst[38] = HasPreviousMove && ttHit ? Math.Clamp((ttDepth - PrevDepth) / 10.0f, -1.0f, 1.0f) : 0.0f;
+        dst[39] = Math.Clamp(tacticalMoveCount / 20.0f, 0.0f, 1.0f);
+        // Cyclic moves-to-go split features (sharp resolution near movestogo=1..5)
+        dst[40] = movesToGo > 0 ? 1.0f : 0.0f;
+        dst[41] = movesToGo > 0 ? 1.0f / Math.Max(1, movesToGo) : 0.0f;
     }
 
     public int ComputeEvalDelta(int currentRootEvalCp)

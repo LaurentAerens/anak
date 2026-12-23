@@ -21,24 +21,39 @@ public sealed class StopNet
 {
     public const uint MagicValue = 0x4E505341; // "ASPN" little-endian
     public const uint SupportedVersion = 1;
+    public const uint SupportedVersionV2 = 2;
+    public const uint FlagSCReLU = 1 << 0;
+    public const uint FlagLinearSkip = 1 << 1;
     public const int FeatureCount = 18;
+    public const int MaxSupportedFeatures = 32;
     public const int MaxSupportedLayers = 6;
     public const int MaxSupportedWidth = 128;
     public const string EmbeddedResourceName = "networks.stopnet.bin";
 
+    private readonly int _inputFeatureCount;
     private readonly int[] _layerSizes;
     private readonly float[][] _weights;
     private readonly float[][] _biases;
+    private readonly float[]? _skipWeights;
+    private readonly float[]? _skipBiases;
+    private readonly bool _useSCReLU;
     private readonly int _maxWidth;
 
     public ReadOnlySpan<int> LayerSizes => _layerSizes;
     public int LayerCount => _weights.Length;
+    public int InputFeatureCount => _inputFeatureCount;
+    public bool UsesSCReLU => _useSCReLU;
+    public bool HasLinearSkip => _skipWeights != null;
 
-    private StopNet(int[] layerSizes, float[][] weights, float[][] biases)
+    private StopNet(int inputFeatureCount, int[] layerSizes, float[][] weights, float[][] biases, bool useSCReLU, float[]? skipWeights, float[]? skipBiases)
     {
+        _inputFeatureCount = inputFeatureCount;
         _layerSizes = layerSizes;
         _weights = weights;
         _biases = biases;
+        _useSCReLU = useSCReLU;
+        _skipWeights = skipWeights;
+        _skipBiases = skipBiases;
 
         int maxW = 0;
         for (int i = 0; i < layerSizes.Length; i++)
@@ -83,13 +98,25 @@ public sealed class StopNet
 
         uint version = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
         offset += 4;
-        if (version != SupportedVersion)
-            throw new InvalidDataException($"Unsupported StopNet version {version}; expected {SupportedVersion}.");
+        if (version != SupportedVersion && version != SupportedVersionV2)
+            throw new InvalidDataException($"Unsupported StopNet version {version}; expected {SupportedVersion} or {SupportedVersionV2}.");
+
+        uint flags = 0;
+        if (version == SupportedVersionV2)
+        {
+            if (offset + 4 > data.Length)
+                throw new InvalidDataException("StopNet v2 binary truncated in flags.");
+            flags = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+            offset += 4;
+        }
+        bool useSCReLU = (flags & FlagSCReLU) != 0;
+        bool hasLinearSkip = (flags & FlagLinearSkip) != 0;
 
         uint numFeaturesU = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
         offset += 4;
-        if (numFeaturesU != FeatureCount)
-            throw new InvalidDataException($"Invalid StopNet num_features={numFeaturesU}; expected {FeatureCount}.");
+        if (numFeaturesU < 1 || numFeaturesU > MaxSupportedFeatures)
+            throw new InvalidDataException($"Invalid StopNet num_features={numFeaturesU}; expected [1..{MaxSupportedFeatures}].");
+        int numFeatures = (int)numFeaturesU;
 
         uint numLayersU = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
         offset += 4;
@@ -110,8 +137,8 @@ public sealed class StopNet
             layerSizes[i] = (int)sz;
         }
 
-        if (layerSizes[0] != FeatureCount)
-            throw new InvalidDataException($"StopNet layer_sizes[0]={layerSizes[0]} != {FeatureCount}.");
+        if (layerSizes[0] != numFeatures)
+            throw new InvalidDataException($"StopNet layer_sizes[0]={layerSizes[0]} != {numFeatures}.");
         if (layerSizes[numLayers] != 2)
             throw new InvalidDataException($"StopNet output dimension={layerSizes[numLayers]} != 2.");
 
@@ -151,10 +178,39 @@ public sealed class StopNet
             biases[l] = b;
         }
 
+        float[]? skipWeights = null;
+        float[]? skipBiases = null;
+        if (hasLinearSkip)
+        {
+            int nIn = layerSizes[0];
+            int nOut = layerSizes[numLayers];
+            int swCount = nIn * nOut;
+            int swBytes = swCount * sizeof(float);
+            int sbBytes = nOut * sizeof(float);
+            if (offset + swBytes + sbBytes > data.Length)
+                throw new InvalidDataException("StopNet v2 binary truncated in linear skip weights/biases.");
+            skipWeights = new float[swCount];
+            skipBiases = new float[nOut];
+            if (BitConverter.IsLittleEndian)
+            {
+                MemoryMarshal.Cast<byte, float>(data.Slice(offset, swBytes)).CopyTo(skipWeights);
+                offset += swBytes;
+                MemoryMarshal.Cast<byte, float>(data.Slice(offset, sbBytes)).CopyTo(skipBiases);
+                offset += sbBytes;
+            }
+            else
+            {
+                for (int i = 0; i < swCount; i++, offset += 4)
+                    skipWeights[i] = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(offset, 4));
+                for (int i = 0; i < nOut; i++, offset += 4)
+                    skipBiases[i] = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(offset, 4));
+            }
+        }
+
         if (offset != data.Length)
             throw new InvalidDataException($"StopNet binary has {data.Length - offset} unexpected trailing bytes.");
 
-        return new StopNet(layerSizes, weights, biases);
+        return new StopNet(numFeatures, layerSizes, weights, biases, useSCReLU, skipWeights, skipBiases);
     }
 
     /// <summary>
@@ -210,12 +266,14 @@ public sealed class StopNet
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public StopNetOutput Evaluate(ReadOnlySpan<float> features)
     {
-        if (features.Length < FeatureCount)
-            throw new ArgumentException($"Expected at least {FeatureCount} features.", nameof(features));
+        if (features.Length < _inputFeatureCount)
+            throw new ArgumentException($"Expected at least {_inputFeatureCount} features.", nameof(features));
 
         Span<float> bufA = stackalloc float[_maxWidth];
         Span<float> bufB = stackalloc float[_maxWidth];
-        features.Slice(0, FeatureCount).CopyTo(bufA);
+        Span<float> inputBuf = stackalloc float[_skipWeights != null ? _inputFeatureCount : 0];
+        features.Slice(0, _inputFeatureCount).CopyTo(bufA);
+        if (_skipWeights != null) features.Slice(0, _inputFeatureCount).CopyTo(inputBuf);
 
         int numLayers = _weights.Length;
         bool useAAsInput = true;
@@ -263,6 +321,7 @@ public sealed class StopNet
                 {
                     if (sum < 0.0f) sum = 0.0f;
                     else if (sum > 1.0f) sum = 1.0f;
+                    if (_useSCReLU) sum *= sum;
                 }
 
                 dst[o] = sum;
@@ -272,6 +331,20 @@ public sealed class StopNet
         }
 
         Span<float> finalOut = useAAsInput ? bufA : bufB;
+        if (_skipWeights != null && _skipBiases != null)
+        {
+            int nIn = _inputFeatureCount;
+            for (int o = 0; o < 2; o++)
+            {
+                float s = _skipBiases[o];
+                int row = o * nIn;
+                for (int i = 0; i < nIn; i++)
+                {
+                    s += inputBuf[i] * _skipWeights[row + i];
+                }
+                finalOut[o] += s;
+            }
+        }
         return new StopNetOutput(finalOut[0], finalOut[1]);
     }
 }

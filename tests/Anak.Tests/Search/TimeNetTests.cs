@@ -32,7 +32,7 @@ public sealed class TimeNetTests
         TimeNet? net = TimeNet.LoadEmbedded();
         Assert.NotNull(net);
         Assert.InRange(net!.InputFeatureCount, 1, TimeNet.TotalFeatureSpace);
-        Assert.Equal(3, net.LayerSizes[^1]);
+        Assert.True(net.LayerSizes[^1] == 3 || net.LayerSizes[^1] == 6);
     }
 
     [Fact]
@@ -50,15 +50,16 @@ public sealed class TimeNetTests
     [Fact]
     public void Evaluate_MatchesPyTorchParityVectorsWithin1e5()
     {
-        string parityPath = Path.Combine(FindRepoRoot(), "training", "time_nn", "artifacts", "parity_vectors.json");
-        if (!System.IO.File.Exists(parityPath))
-        {
-            // Skip gracefully if offline training artifacts are not present (e.g. clean CI checkout)
-            return;
-        }
-
         TimeNet? net = TimeNet.LoadEmbedded();
         Assert.NotNull(net);
+
+        string parityFile = net!.OutputCount == 6 ? "parity_vectors_v2.json" : "parity_vectors.json";
+        string featureKey = net.OutputCount == 6 ? "features_40" : "features_32";
+        string parityPath = Path.Combine(FindRepoRoot(), "training", "time_nn", "artifacts", parityFile);
+        if (!System.IO.File.Exists(parityPath))
+        {
+            return;
+        }
 
         using JsonDocument doc = JsonDocument.Parse(System.IO.File.ReadAllText(parityPath));
         JsonElement cases = doc.RootElement.GetProperty("cases");
@@ -67,7 +68,8 @@ public sealed class TimeNetTests
         int checkedCount = 0;
         foreach (JsonElement item in cases.EnumerateArray())
         {
-            JsonElement fArr = item.GetProperty("features_32");
+            feat.Clear();
+            JsonElement fArr = item.GetProperty(featureKey);
             int idx = 0;
             foreach (JsonElement v in fArr.EnumerateArray())
             {
@@ -75,14 +77,16 @@ public sealed class TimeNetTests
             }
 
             JsonElement exp = item.GetProperty("expected_output");
-            float exp0 = exp[0].GetSingle();
-            float exp1 = exp[1].GetSingle();
-            float exp2 = exp[2].GetSingle();
-
-            TimeNetOutput actual = net!.Evaluate(feat);
-            Assert.InRange(MathF.Abs(actual.LogSoftRatio - exp0), 0f, 1e-5f);
-            Assert.InRange(MathF.Abs(actual.LogHardRatio - exp1), 0f, 1e-5f);
-            Assert.InRange(MathF.Abs(actual.TargetDepthNorm - exp2), 0f, 1e-5f);
+            TimeNetOutput actual = net.Evaluate(feat);
+            Assert.InRange(MathF.Abs(actual.LogSoftRatio - exp[0].GetSingle()), 0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.LogHardRatio - exp[1].GetSingle()), 0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.TargetDepthNorm - exp[2].GetSingle()), 0f, 1e-5f);
+            if (net.OutputCount == 6)
+            {
+                Assert.InRange(MathF.Abs(actual.VolatilityPred - exp[3].GetSingle()), 0f, 1e-5f);
+                Assert.InRange(MathF.Abs(actual.CrisisProb - exp[4].GetSingle()), 0f, 1e-5f);
+                Assert.InRange(MathF.Abs(actual.EbfPred - exp[5].GetSingle()), 0f, 1e-5f);
+            }
             checkedCount++;
         }
 

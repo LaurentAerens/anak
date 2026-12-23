@@ -660,7 +660,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 rootStaticEvalCp,
                 rootTtHit,
                 rootTtDepth,
-                rootOpenness);
+                rootOpenness,
+                rootTtHit ? rootTtEntry.Score : 0,
+                rootTtHit && !rootTtEntry.BestMove.IsNull && rootTtEntry.BestMove.IsTactical,
+                rootTtHit && rootTtEntry.Flags == TTFlags.Exact,
+                _threads);
         }
         else
         {
@@ -1381,7 +1385,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     }
                     // Minimum-depth guard: avoid aborting at depth <= 4 while >= 30% of hard time remains
                     bool allowEarlyExit = currentDepth > 4 || currentElapsed >= (_engine._timeManager.HardLimitMs * 7) / 10;
-                    if (allowEarlyExit && (currentElapsed >= targetTime || currentElapsed + (iterDuration * 2) >= _engine._timeManager.HardLimitMs))
+                    bool stopNetOwnsDoomed = useStopNet && _engine._timeManager.UsedTimeNetThisMove && !_engine._timeManager.IsTimeCrunch && currentDepth > 4;
+                    bool legacyDoomed = !stopNetOwnsDoomed && (currentElapsed + (iterDuration * 2) >= _engine._timeManager.HardLimitMs);
+                    if (allowEarlyExit && (currentElapsed >= targetTime || legacyDoomed))
                     {
                         break;
                     }
@@ -1621,7 +1627,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             stopHadFailHigh);
                         StopNetOutput stopOut = stopNet.Evaluate(stopFeat);
 
-                        long predNextIterMs = (long)(Math.Max(1L, thisIterMs) * MathF.Exp(Math.Clamp(stopOut.LogNextIterRatio, -1.0f, 2.5f)));
+                        float nextRatio = MathF.Exp(Math.Clamp(stopOut.LogNextIterRatio, -1.0f, 2.5f));
+                        long predNextIterMs;
+                        if (endMs >= 2 && endNodes > 0 && thisIterNodes > 0)
+                        {
+                            double predNextNodes = thisIterNodes * (double)nextRatio;
+                            predNextIterMs = (long)(predNextNodes * endMs / endNodes);
+                        }
+                        else
+                        {
+                            predNextIterMs = (long)(Math.Max(1L, thisIterMs) * nextRatio);
+                        }
                         long doomedScaled = (predNextIterMs * _engine._timeManager.StopNetDoomedPct) / 100;
                         float changeThreshold = _engine._timeManager.StopNetChangeTenths / 1000.0f;
                         if (endMs + doomedScaled >= _engine._timeManager.HardLimitMs)

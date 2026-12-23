@@ -368,7 +368,7 @@ public sealed class UciOptionRegistry
         TimeNetNodeFracWeight = new SpinOption("TimeNetNodeFracWeight", defaultValue: 50, min: 0, max: 150);
         StopNetChangeTenths = new SpinOption("StopNetChangeTenths", defaultValue: 0, min: 0, max: 250);
         StopNetSoftGatePct = new SpinOption("StopNetSoftGatePct", defaultValue: 45, min: 10, max: 100);
-        StopNetDoomedPct = new SpinOption("StopNetDoomedPct", defaultValue: 100, min: 50, max: 180);
+        StopNetDoomedPct = new SpinOption("StopNetDoomedPct", defaultValue: 85, min: 50, max: 180);
 #if TIME_TELEMETRY
         TimeTelemetryPath = new StringOption("TimeTelemetryPath", defaultValue: string.Empty);
         TimeTelemetryJitterPct = new SpinOption("TimeTelemetryJitterPct", defaultValue: 0, min: 0, max: 50);

@@ -27,15 +27,22 @@ class ClippedReLU(nn.Module):
         return torch.clamp(x, 0.0, 1.0)
 
 
+class SCReLU(nn.Module):
+    def forward(self, x):
+        c = torch.clamp(x, 0.0, 1.0)
+        return c * c
+
+
 class StopNetMLP(nn.Module):
-    def __init__(self, in_dim=FEATURE_COUNT, h1=32, h2=16, out_dim=2):
+    def __init__(self, in_dim=FEATURE_COUNT, h1=32, h2=16, out_dim=2, act="crelu"):
         super().__init__()
         self.layers = nn.ModuleList([
             nn.Linear(in_dim, h1),
             nn.Linear(h1, h2),
             nn.Linear(h2, out_dim),
         ])
-        self.act = ClippedReLU()
+        self.act_name = act
+        self.act = SCReLU() if act == "screlu" else ClippedReLU()
 
     def forward(self, x):
         for i, layer in enumerate(self.layers):
@@ -74,12 +81,16 @@ def load_shards(data_dir: str):
     return data
 
 
-def export_aspn(model: StopNetMLP, out_path: str):
+def export_aspn(model: StopNetMLP, out_path: str, version: int = 1):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     layer_sizes = [model.layers[0].in_features] + [l.out_features for l in model.layers]
     with open(out_path, "wb") as f:
-        # Magic "ASPN", version=1, num_features=18, num_layers=3
-        f.write(struct.pack("<IIII", 0x4E505341, 1, FEATURE_COUNT, len(model.layers)))
+        if version == 2:
+            flags = 1 if model.act_name == "screlu" else 0
+            f.write(struct.pack("<IIIII", 0x4E505341, 2, flags, FEATURE_COUNT, len(model.layers)))
+        else:
+            # Magic "ASPN", version=1, num_features=18, num_layers=3
+            f.write(struct.pack("<IIII", 0x4E505341, 1, FEATURE_COUNT, len(model.layers)))
         for sz in layer_sizes:
             f.write(struct.pack("<I", sz))
         for layer in model.layers:
@@ -87,7 +98,26 @@ def export_aspn(model: StopNetMLP, out_path: str):
             b = layer.bias.detach().cpu().numpy().astype("<f4")
             f.write(w.tobytes(order="C"))
             f.write(b.tobytes(order="C"))
-    print(f"Exported ASPN binary: {out_path} ({os.path.getsize(out_path):,} bytes)")
+    print(f"Exported ASPN v{version} binary: {out_path} ({os.path.getsize(out_path):,} bytes)")
+
+
+def build_search_groups(data: np.ndarray) -> np.ndarray:
+    """Assigns a monotonically increasing search ID to consecutive plies of the same search."""
+    n = len(data)
+    is_new_search = np.zeros(n, dtype=bool)
+    is_new_search[0] = True
+    is_new_search[1:] = (data["has_next_iter"][:-1] == 0) | (data["depth"][1:] != data["depth"][:-1] + 1)
+    return np.cumsum(is_new_search) - 1
+
+
+def extract_node_log_ratio(data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Derives exact log(nextIterNodes / iterNodes) from row i+1's feature[7] within each search."""
+    n = len(data)
+    has_next = np.zeros(n, dtype=bool)
+    has_next[:-1] = (data["has_next_iter"][:-1] == 1) & (data["depth"][1:] == data["depth"][:-1] + 1)
+    ratio = np.zeros(n, dtype=np.float32)
+    ratio[:-1][has_next[:-1]] = data["features"][1:, 7][has_next[:-1]]
+    return has_next.astype(np.float32), ratio
 
 
 def main():
@@ -95,6 +125,10 @@ def main():
     ap.add_argument("--data-dir", default="training/data/stop_telemetry")
     ap.add_argument("--out-bin", default="networks/stopnet.bin")
     ap.add_argument("--out-parity", default="training/time_nn/artifacts/stopnet_parity.json")
+    ap.add_argument("--target-mode", choices=["nodes", "ms"], default="nodes")
+    ap.add_argument("--hidden", default="32,16")
+    ap.add_argument("--act", choices=["crelu", "screlu"], default="crelu")
+    ap.add_argument("--version", type=int, choices=[1, 2], default=1)
     ap.add_argument("--epochs", type=int, default=20)
     ap.add_argument("--batch-size", type=int, default=2048)
     ap.add_argument("--lr", type=float, default=3e-3)
@@ -108,15 +142,27 @@ def main():
     data = load_shards(args.data_dir)
     X = data["features"].astype(np.float32)
     y_chg = data["changed_deeper"].astype(np.float32)
-    y_has_next = data["has_next_iter"].astype(np.float32)
-    y_ratio = data["next_iter_log_ratio"].astype(np.float32)
 
-    print(f"Overall change rate: {y_chg.mean():.4f} | has_next rate: {y_has_next.mean():.4f}")
+    if args.target_mode == "nodes":
+        y_has_next, y_ratio = extract_node_log_ratio(data)
+    else:
+        y_has_next = data["has_next_iter"].astype(np.float32)
+        y_ratio = data["next_iter_log_ratio"].astype(np.float32)
 
-    # Deterministic 90/10 split
-    perm = np.random.permutation(len(X))
-    split = int(len(X) * 0.9)
-    tr_idx, va_idx = perm[:split], perm[split:]
+    search_ids = build_search_groups(data)
+    n_searches = int(search_ids[-1]) + 1
+    print(f"Target mode: {args.target_mode} | Searches: {n_searches:,} | Overall change rate: {y_chg.mean():.4f} | has_next rate: {y_has_next.mean():.4f}")
+
+    # Strict search-grouped 90/10 split (prevents intra-search ply leakage)
+    rng = np.random.default_rng(args.seed)
+    shuffled_searches = rng.permutation(n_searches)
+    val_cut = max(1, int(n_searches * 0.1))
+    val_mask_by_search = np.zeros(n_searches, dtype=bool)
+    val_mask_by_search[shuffled_searches[:val_cut]] = True
+    is_val = val_mask_by_search[search_ids]
+    tr_idx = np.flatnonzero(~is_val)
+    va_idx = np.flatnonzero(is_val)
+    print(f"Grouped split: train={len(tr_idx):,} rows ({n_searches - val_cut:,} searches) | val={len(va_idx):,} rows ({val_cut:,} searches)")
 
     train_ds = TensorDataset(
         torch.from_numpy(X[tr_idx]),
@@ -131,7 +177,8 @@ def main():
     y_has_va_np = y_has_next[va_idx] > 0.5
     y_rat_va_np = y_ratio[va_idx]
 
-    model = StopNetMLP().to(device)
+    h1, h2 = [int(x) for x in args.hidden.split(",")]
+    model = StopNetMLP(h1=h1, h2=h2, act=args.act).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
     bce = nn.BCEWithLogitsLoss()
@@ -190,7 +237,7 @@ def main():
 
     model.load_state_dict(best_state)
     model.eval()
-    export_aspn(model, args.out_bin)
+    export_aspn(model, args.out_bin, version=args.version)
 
     # Export 10 parity vectors
     os.makedirs(os.path.dirname(args.out_parity), exist_ok=True)
