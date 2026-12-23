@@ -209,6 +209,38 @@ public class MinimaxFoundationsTests
     }
 
     [Fact]
+    public void CorrectionHistory_BlendedFeedbackLoopRemainsStable()
+    {
+        var corr = new CorrectionHistory();
+        Board board = Fen.Parse("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+
+        const int rawEval = 80;
+        const int trueResidual = 15;
+
+        // Simulate deep search: true position value is rawEval + 15, and AlphaBeta updates
+        // all 5 blended tables with (searchScore - staticEval).
+        for (int i = 0; i < 200; i++)
+        {
+            int staticEval = corr.GetAdjustedEval(in board, Piece.WhiteKnight, Square.F3, Piece.BlackPawn, Square.E6, rawEval);
+            corr.Update(in board, Piece.WhiteKnight, Square.F3, depth: 16, searchScore: rawEval + trueResidual, staticEval: staticEval, Piece.BlackPawn, Square.E6);
+        }
+
+        int blended = corr.GetCorrection(in board, Piece.WhiteKnight, Square.F3, Piece.BlackPawn, Square.E6);
+        Assert.InRange(blended, trueResidual - 2, trueResidual + 2);
+
+        // QS stand-pat feedback (searchScore == adjusted eval) must not amplify or drift
+        for (int i = 0; i < 200; i++)
+        {
+            int staticEval = corr.GetAdjustedEval(in board, Piece.WhiteKnight, Square.F3, Piece.BlackPawn, Square.E6, rawEval);
+            int qsScore = corr.GetAdjustedEval(in board, Piece.WhiteKnight, Square.F3, rawEval);
+            corr.Update(in board, Piece.WhiteKnight, Square.F3, depth: 16, searchScore: qsScore, staticEval: staticEval, Piece.BlackPawn, Square.E6);
+        }
+
+        int afterFeedback = corr.GetCorrection(in board, Piece.WhiteKnight, Square.F3, Piece.BlackPawn, Square.E6);
+        Assert.InRange(afterFeedback, 0, trueResidual + 2);
+    }
+
+    [Fact]
     public void MovePicker_OrdersStagesProperly()
     {
         Board board = Fen.Parse("r1bqkbnr/ppp2ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4");

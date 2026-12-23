@@ -108,7 +108,8 @@ public sealed class CorrectionHistory
             ? Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_cont2Table), GetContIndex(side, prev2Piece, prev2To))
             : 0;
 
-        return (pawnCorr + whiteNpCorr + blackNpCorr + contCorr + (cont2Corr >> 1)) / (ScaleFactor * 2);
+        int blended = (pawnCorr + whiteNpCorr + blackNpCorr + contCorr + (cont2Corr >> 1)) / (ScaleFactor * 2);
+        return Math.Clamp(blended, -MaxCorrection, MaxCorrection);
     }
 
     /// <summary>
@@ -157,57 +158,70 @@ public sealed class CorrectionHistory
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void UpdateEntry(ref short entry, int target, int weight, int div)
+    private static void UpdateEntry(ref short entry, int bonus, int limit)
     {
         int current = entry;
-        int delta = (target - current) * weight;
-        int step = div == SearchHeuristics.TunedCorrHistDivisor
-            ? delta / SearchHeuristics.TunedCorrHistDivisor
-            : delta / div;
-        entry = (short)(current + step);
+        int delta = bonus - (current * Math.Abs(bonus)) / limit;
+        entry = (short)Math.Clamp(current + delta, -limit, limit);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int ComputeGravityBonus(int error, int depth, int div, int limit)
+    {
+        int clampedErr = Math.Clamp(error, -MaxCorrection, MaxCorrection);
+        int weight = Math.Min(depth * 32, 512);
+        int bonus = div == SearchHeuristics.TunedCorrHistDivisor
+            ? (clampedErr * ScaleFactor * weight) / SearchHeuristics.TunedCorrHistDivisor
+            : (clampedErr * ScaleFactor * weight) / div;
+        int maxBonus = limit >> 2;
+        return Math.Clamp(bonus, -maxBonus, maxBonus);
     }
 
     /// <summary>
-    /// Updates pawn, white/black non-pawn, and continuation correction histories weighted by search depth.
+    /// Updates pawn, white/black non-pawn, and continuation correction histories using a
+    /// Stockfish-style residual gravity update against the adjusted static evaluation.
+    /// Negative feedback (searchScore - staticEval) guarantees convergence without runaway amplification.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Update(in Board board, Piece prev1Piece, Square prev1To, int depth, int searchScore, int rawEval, Piece prev2Piece = Piece.None, Square prev2To = Square.None)
+    public void Update(in Board board, Piece prev1Piece, Square prev1To, int depth, int searchScore, int staticEval, Piece prev2Piece = Piece.None, Square prev2To = Square.None)
     {
-        int diff = Math.Clamp(searchScore - rawEval, -MaxCorrection, MaxCorrection);
-        int target = diff * ScaleFactor;
-        int weight = Math.Min(depth * 32, 512);
-        int div = WeightDivisor;
+        int limit = MaxCorrection * ScaleFactor;
+        int bonus = ComputeGravityBonus(searchScore - staticEval, depth, WeightDivisor, limit);
+        if (bonus == 0) return;
+
         Color side = board.SideToMove;
         int sideOffset = (int)side << 14;
 
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndexWithSideOffset(sideOffset, board.PawnKey)), target, weight, div);
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_whiteNonPawnTable), GetIndexWithSideOffset(sideOffset, board.WhiteNonPawnKey)), target, weight, div);
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_blackNonPawnTable), GetIndexWithSideOffset(sideOffset, board.BlackNonPawnKey)), target, weight, div);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), GetIndexWithSideOffset(sideOffset, board.PawnKey)), bonus, limit);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_whiteNonPawnTable), GetIndexWithSideOffset(sideOffset, board.WhiteNonPawnKey)), bonus, limit);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_blackNonPawnTable), GetIndexWithSideOffset(sideOffset, board.BlackNonPawnKey)), bonus, limit);
 
         if (prev1Piece != Piece.None && prev1To != Square.None)
         {
-            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To)), target, weight, div);
+            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_contTable), GetContIndex(side, prev1Piece, prev1To)), bonus, limit);
         }
 
         if (prev2Piece != Piece.None && prev2To != Square.None)
         {
-            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_cont2Table), GetContIndex(side, prev2Piece, prev2To)), target, weight >> 1, div);
+            UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_cont2Table), GetContIndex(side, prev2Piece, prev2To)), bonus >> 1, limit);
         }
     }
 
     /// <summary>
-    /// Updates the pawn correction history offset using exponential moving average weighted by search depth.
-    /// Uses unadjusted raw static evaluation so that the learned offset converges to the true evaluation error (searchScore - rawEval).
+    /// Updates the pawn correction history offset using residual gravity weighted by search depth.
+    /// Computes the residual against the currently adjusted evaluation so the learned offset
+    /// converges smoothly to the true evaluation error (searchScore - rawEval) without decay or runaway.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Update(Color side, ulong pawnKey, int depth, int searchScore, int rawEval)
     {
-        int diff = Math.Clamp(searchScore - rawEval, -MaxCorrection, MaxCorrection);
-        int target = diff * ScaleFactor;
-        int weight = Math.Min(depth * 32, 512);
+        int staticEval = rawEval + GetCorrection(side, pawnKey);
+        int limit = MaxCorrection * ScaleFactor;
+        int bonus = ComputeGravityBonus(searchScore - staticEval, depth, WeightDivisor, limit);
+        if (bonus == 0) return;
 
         int index = GetIndex(side, pawnKey);
-        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), index), target, weight, WeightDivisor);
+        UpdateEntry(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), index), bonus, limit);
     }
 
     /// <summary>

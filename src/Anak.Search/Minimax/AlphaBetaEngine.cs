@@ -2827,7 +2827,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             if (!inCheck && !move.IsCapture && !move.IsPromotion &&
                                 rawEval != -Value.InfiniteValue && score > staticEval && Math.Abs(score) < TTEntry.MateBound)
                             {
-                                _correctionHistory.Update(in board, prev1Piece, prev1To, depth, score, rawEval, prev2Piece, prev2To);
+                                _correctionHistory.Update(in board, prev1Piece, prev1To, depth, score, staticEval, prev2Piece, prev2To);
                             }
 
                             // Transposition Table LowerBound store
@@ -2861,7 +2861,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             {
                 if (bestScore > alphaOrig || bestScore < staticEval)
                 {
-                    _correctionHistory.Update(in board, prev1Piece, prev1To, depth, bestScore, rawEval, prev2Piece, prev2To);
+                    _correctionHistory.Update(in board, prev1Piece, prev1To, depth, bestScore, staticEval, prev2Piece, prev2To);
                 }
             }
 
