@@ -69,7 +69,9 @@ public sealed class TimeNetTests
         foreach (JsonElement item in cases.EnumerateArray())
         {
             feat.Clear();
-            JsonElement fArr = item.GetProperty(featureKey);
+            JsonElement fArr = item.TryGetProperty("features_42", out JsonElement f42)
+                ? f42
+                : item.GetProperty(featureKey);
             int idx = 0;
             foreach (JsonElement v in fArr.EnumerateArray())
             {
@@ -158,13 +160,17 @@ public sealed class TimeNetTests
         Assert.True(initialHard <= 30_000 - TimeManager.SafetyLagMs);
 
         tm.ExtendForFailLow(depth: 10);
+        long afterFirstFailLow = tm.HardLimitMs;
+        tm.ExtendForFailLow(depth: 11);
         tm.HandleScoreDrop(currentScore: -120, prevScore: 20, depth: 10);
         tm.UpdateMoveStability(new Move(Square.E2, Square.E4), depth: 10);
         tm.UpdateMoveStability(new Move(Square.D2, Square.D4), depth: 11);
 
-        Assert.Equal(initialHard, tm.HardLimitMs);
+        // One-shot bounded crisis valve (v2.0.13) may extend HardLimitMs by at most +25% once when LogSoftRatio < 0
+        Assert.InRange(afterFirstFailLow, initialHard, Math.Min(30_000 - TimeManager.SafetyLagMs, (long)(initialHard * 1.25f) + 1));
+        Assert.Equal(afterFirstFailLow, tm.HardLimitMs);
         Assert.Equal(initialDepth, tm.GetEstimatedTargetDepth());
-        Assert.True(tm.SoftLimitMs < initialHard);
+        Assert.True(tm.SoftLimitMs < tm.HardLimitMs);
     }
 
     [Fact]
@@ -229,5 +235,76 @@ public sealed class TimeNetTests
         long discounted = (long)(tm.BaseSoftLimit * 0.60);
         long result = tm.ApplyNodeScale(discounted, 1.0);
         Assert.Equal(discounted, result);
+    }
+
+    [Fact]
+    public void PonderHit_BanksPonderedTimeWithoutReducingHardLimit()
+    {
+        var tm = new TimeManager();
+        Board board = Fen.Parse(Fen.StartPosition);
+        var limits = new SearchLimits
+        {
+            WhiteTime = 30_000,
+            BlackTime = 30_000,
+            WhiteIncrement = 300,
+            BlackIncrement = 300,
+            Ponder = true
+        };
+
+        tm.Init(in limits, in board, 20, 0, false, 0, false, 0, 0.5f);
+        Assert.True(tm.IsPondering);
+        long softBefore = tm.SoftLimitMs;
+        long hardBefore = tm.HardLimitMs;
+
+        // Simulate pondering for ~80ms with a stable move
+        Move e2e4 = new Move(Square.E2, Square.E4);
+        tm.UpdateMoveStability(e2e4, 6);
+        tm.UpdateMoveStability(e2e4, 7);
+        tm.UpdateMoveStability(e2e4, 8);
+        Thread.Sleep(80);
+
+        tm.PonderHit();
+
+        Assert.False(tm.IsPondering);
+        Assert.Equal(hardBefore, tm.HardLimitMs);
+        Assert.True(tm.SoftLimitMs < softBefore, $"Expected SoftLimitMs ({tm.SoftLimitMs}) < {softBefore}");
+        Assert.True(tm.SoftLimitMs >= Math.Max(10L, (tm.BaseSoftLimit * 25L) / 100L));
+    }
+
+    [Fact]
+    public void AtmnV3_MultiRegimeRoutingMatchesPyTorchParity()
+    {
+        TimeNet? net = TimeNet.LoadEmbedded();
+        Assert.NotNull(net);
+        if (net!.RegimeCount <= 1) return;
+
+        Assert.Equal(4, net.RegimeCount);
+        Assert.Equal(0, TimeManager.GetRegimeId(50, 0));   // ShortFischer
+        Assert.Equal(1, TimeManager.GetRegimeId(200, 0));  // LongFischer
+        Assert.Equal(2, TimeManager.GetRegimeId(0, 0));    // SuddenDeath
+        Assert.Equal(3, TimeManager.GetRegimeId(0, 40));   // Cyclic
+
+        string repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        string parityPath = Path.Combine(repoRoot, "training", "time_nn", "artifacts", "parity_vectors_v2.json");
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(parityPath));
+        Span<float> feat48 = stackalloc float[TimeNet.TotalFeatureSpace];
+        foreach (var item in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            if (!item.TryGetProperty("regime_id", out var rProp) || !item.TryGetProperty("expected_output_regime", out var expProp))
+                continue;
+            feat48.Clear();
+            int idx = 0;
+            foreach (var v in item.GetProperty("features_42").EnumerateArray())
+                feat48[idx++] = v.GetSingle();
+            int rid = rProp.GetInt32();
+            TimeNetOutput actual = net.Evaluate(feat48, rid);
+            float[] expected = expProp.EnumerateArray().Select(x => x.GetSingle()).ToArray();
+            Assert.InRange(MathF.Abs(actual.LogSoftRatio - expected[0]), 0.0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.LogHardRatio - expected[1]), 0.0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.TargetDepthNorm - expected[2]), 0.0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.VolatilityPred - expected[3]), 0.0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.CrisisProb - expected[4]), 0.0f, 1e-5f);
+            Assert.InRange(MathF.Abs(actual.EbfPred - expected[5]), 0.0f, 1e-5f);
+        }
     }
 }

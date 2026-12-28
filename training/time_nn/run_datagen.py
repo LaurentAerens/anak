@@ -24,33 +24,31 @@ from pathlib import Path
 # (tag, tc, rounds, threads, hash_mb, opening_file, opening_fmt)
 # Each round plays 2 games (color-reversed).
 V2_BUCKETS: list[tuple[str, str, int, int, int, str, str]] = [
-    # Bullet
-    ("b_1p01_t1", "1+0.01", 800, 1, 32, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("b_2p02_t1", "2+0.02", 900, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("b_3p03_t1", "3+0.03", 900, 1, 64, "tools/fastchess/openings.epd", "epd"),
-    # Blitz
-    ("z_5p05_t1", "5+0.05", 1200, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("z_5p05_epd", "5+0.05", 800, 1, 128, "tools/fastchess/openings.epd", "epd"),
-    ("z_10p1_t1", "10+0.1", 900, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("z_15p15_t1", "15+0.15", 500, 1, 128, "tools/fastchess/openings.epd", "epd"),
-    # Rapid / LTC
-    ("r_30p3_t1", "30+0.3", 300, 1, 128, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("r_60p6_t1", "60+0.6", 150, 1, 128, "tools/fastchess/openings.epd", "epd"),
-    # Sudden Death (no increment)
-    ("sd_15p0_t1", "15+0", 400, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    # 1. Standard Fischer (~1% inc/base) — ~35%
+    ("f_3p03_t1", "3+0.03", 900, 1, 64, "tools/fastchess/openings.epd", "epd"),
+    ("f_5p05_pgn", "5+0.05", 1100, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    ("f_5p05_epd", "5+0.05", 700, 1, 128, "tools/fastchess/openings.epd", "epd"),
+    ("f_10p1_t1", "10+0.1", 600, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    ("f_30p3_t1", "30+0.3", 200, 1, 128, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    # 2. Increment-Heavy (10%–67% inc/base: scaled equivalents of 5+0.5, 3+2, 10+5) — ~20%
+    ("inc_3p3_t1", "3+0.3", 600, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    ("inc_2p1_t1", "2+1.0", 500, 1, 64, "tools/fastchess/openings.epd", "epd"),
+    ("inc_18p12_t1", "1.8+1.2", 500, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    # 3. Sudden Death (inc = 0) — ~15%
+    ("sd_15p0_t1", "15+0", 700, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
     ("sd_60p0_t1", "60+0", 200, 1, 128, "tools/fastchess/openings.epd", "epd"),
-    # Increment-heavy (high inc_ratio)
-    ("inc_2p1_t1", "2+0.1", 600, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    # Cyclic moves-to-go (repeating)
-    ("cyc_40in10", "40/10", 600, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("cyc_40in30", "40/30", 250, 1, 128, "tools/fastchess/openings.epd", "epd"),
-    ("cyc_20in10", "20/10", 400, 1, 64, "tools/fastchess/openings.epd", "epd"),
-    # Multi-core Lazy SMP (~25% of total games)
-    ("smp_5p05_t2", "5+0.05", 700, 2, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("smp_10p1_t2", "10+0.1", 500, 2, 128, "tools/fastchess/openings.epd", "epd"),
+    # 4. Cyclic moves-to-go (40/4 .. 90/40 normalized) — ~20%
+    ("cyc_40in10", "40/10", 700, 1, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    ("cyc_40in20", "40/20", 300, 1, 128, "tools/fastchess/openings.epd", "epd"),
+    ("cyc_20in10", "20/10", 500, 1, 64, "tools/fastchess/openings.epd", "epd"),
+    # 5. Bullet / Scramble — ~10%
+    ("b_1p01_t1", "1+0.01", 600, 1, 32, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    ("b_2p02_t1", "2+0.02", 600, 1, 64, "tools/fastchess/openings.epd", "epd"),
+    # Multi-core Lazy SMP (Threads=2 and Threads=4)
+    ("smp_5p05_t2", "5+0.05", 500, 2, 64, "tools/fastchess/8moves_v3.pgn", "pgn"),
+    ("smp_3p3_t2", "3+0.3", 300, 2, 64, "tools/fastchess/openings.epd", "epd"),
     ("smp_40in10_t2", "40/10", 300, 2, 128, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("smp_10p1_t4", "10+0.1", 400, 4, 128, "tools/fastchess/8moves_v3.pgn", "pgn"),
-    ("smp_30p3_t4", "30+0.3", 200, 4, 128, "tools/fastchess/openings.epd", "epd"),
+    ("smp_10p1_t4", "10+0.1", 300, 4, 128, "tools/fastchess/8moves_v3.pgn", "pgn"),
 ]
 
 SF_AUDIT_BUCKETS: list[tuple[str, str, int, int, int, str, str]] = [

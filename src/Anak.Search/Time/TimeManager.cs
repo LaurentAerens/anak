@@ -142,6 +142,12 @@ public sealed class TimeManager
             }
         }
 
+        if (path.Equals("none", StringComparison.OrdinalIgnoreCase) || path.Equals("off", StringComparison.OrdinalIgnoreCase))
+        {
+            _timeNet = null;
+            return true;
+        }
+
         try
         {
             _timeNet = TimeNet.LoadFromFile(path);
@@ -173,6 +179,14 @@ public sealed class TimeManager
         if (rem <= 0) return false;
 
         return !IsFastPath(rem, inc);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int GetRegimeId(int incrementMs, int movesToGo)
+    {
+        if (movesToGo > 0) return 3;    // Cyclic (40/10, 40/15, 40/40)
+        if (incrementMs <= 0) return 2; // Sudden Death (15+0, 60+0)
+        return incrementMs > 100 ? 1 : 0; // 1 = LongFischer (20+0.2+), 0 = ShortFischer (5+0.05)
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -271,7 +285,8 @@ public sealed class TimeManager
             ttBoundExact,
             threadCount);
 
-        TimeNetOutput pred = _timeNet.Evaluate(features);
+        int regimeId = GetRegimeId(increment, limits.MovesToGo);
+        TimeNetOutput pred = _timeNet.Evaluate(features, regimeId);
         _predictedLogSoftRatio = Math.Clamp(pred.LogSoftRatio, -1.5f, 1.5f);
         _predictedVolatility = Math.Clamp(pred.VolatilityPred, 0.0f, 1.0f);
         _predictedCrisisProb = Math.Clamp(pred.CrisisProb, 0.0f, 1.0f);
@@ -608,6 +623,14 @@ public sealed class TimeManager
     {
         if (_isPondering)
         {
+            long ponderedMs = _stopwatch.ElapsedMilliseconds;
+            if (_hasTimeLimit && ponderedMs > 0 && _baseSoftLimitMs > 0)
+            {
+                bool stable = _stableMoveDepths >= 2 && !_hadFailLowThisIter && !_moveHadScoreDrop;
+                long creditMs = stable ? (ponderedMs / 2) : (ponderedMs / 4);
+                long minSoft = Math.Max(10L, (_baseSoftLimitMs * 25L) / 100L);
+                _softLimitMs = Math.Max(minSoft, _softLimitMs - creditMs);
+            }
             _stopwatch.Restart();
             _isPondering = false;
         }

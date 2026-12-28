@@ -24,14 +24,14 @@ public enum TimeTelemetryFlags : byte
 }
 
 /// <summary>
-/// Fixed-size 160-byte packed binary telemetry record (32-byte header/targets + 32 x float32 features).
-/// Layout must match training/time_nn/dataset.py RECORD_DTYPE byte-for-byte.
+/// Fixed-size 200-byte packed binary telemetry record (32-byte header/targets + 42 x float32 features).
+/// Matches TimeSearchHistory.PopulateFeatures(dst[0..41]) byte-for-byte.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public unsafe struct TimeTelemetryRecord
 {
-    public const int FeatureCount = 32;
-    public const int ExpectedByteSize = 160;
+    public const int FeatureCount = 42;
+    public const int ExpectedByteSize = 200;
 
     // 0..31: Raw clock & outcome targets (32 bytes)
     public int RemainingTimeMs;        // 0..3
@@ -88,6 +88,18 @@ public unsafe struct TimeTelemetryRecord
         "consecutive_stable_moves",
         "prev_crisis_flag",
         "prev_eval_signed",
+        // TimeNet v2 Extended Features (32..39)
+        "tt_eval_disagreement",
+        "tt_move_is_tactical",
+        "tt_bound_exact",
+        "clock_fraction_remaining",
+        "log2_threads",
+        "has_tt_hit",
+        "tt_depth_minus_prev_depth",
+        "tactical_move_count_norm",
+        // Cyclic moves-to-go split (40..41)
+        "has_moves_to_go",
+        "inv_moves_to_go",
     ];
 }
 

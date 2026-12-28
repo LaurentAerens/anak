@@ -629,6 +629,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 #endif
         bool rootInCheck = false;
         bool rootTtHit = false;
+        TTEntry rootTtEntry = default;
         int rootTtDepth = 0;
         int rootStaticEvalCp = 0;
         int rootTacticalCount = 0;
@@ -636,7 +637,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         if (_timeManager.NeedsRootFeatures(in limits, board.SideToMove))
         {
             rootInCheck = board.IsInCheck();
-            rootTtHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
+            rootTtHit = _tt.TryGet(board.ZobristKey, out rootTtEntry);
             rootTtDepth = rootTtHit ? rootTtEntry.Depth : 0;
             rootStaticEvalCp = rootInCheck
                 ? 0
@@ -770,7 +771,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             if (!rootFeaturesReady)
             {
-                rootTtHit = _tt.TryGet(board.ZobristKey, out TTEntry rootTtEntry);
+                rootTtHit = _tt.TryGet(board.ZobristKey, out rootTtEntry);
                 rootTtDepth = rootTtHit ? rootTtEntry.Depth : 0;
                 rootInCheck = board.IsInCheck();
                 rootStaticEvalCp = rootInCheck
@@ -803,7 +804,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                         rootStaticEvalCp,
                         rootTtHit,
                         rootTtDepth,
-                        rootOpenness);
+                        rootOpenness,
+                        oppIncrementMs: -1,
+                        ttScoreCp: rootTtHit ? rootTtEntry.Score : 0,
+                        ttMoveIsTactical: rootTtHit && !rootTtEntry.BestMove.IsNull && rootTtEntry.BestMove.IsTactical,
+                        ttBoundExact: rootTtHit && rootTtEntry.Flags == TTFlags.Exact,
+                        threadCount: _threads);
                 }
             }
 
