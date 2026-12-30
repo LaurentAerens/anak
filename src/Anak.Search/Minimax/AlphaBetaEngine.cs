@@ -2250,7 +2250,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             {
                 if (_engine._stopped ||
                     cancellationToken.IsCancellationRequested ||
-                    _engine._timeManager.IsHardTimeUp() ||
+                    (_rootDepth > 1 && _engine._timeManager.IsHardTimeUp()) ||
                     (_engine._nodeLimit > 0 && (Id == 0 ? _engine.GetTotalNodes() >= _engine._nodeLimit : Nodes >= _engine._nodeLimit)))
                 {
                     _engine._stopped = true;

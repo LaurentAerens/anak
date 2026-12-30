@@ -146,38 +146,39 @@ public sealed class TimeSearchHistory
             dst[29] = 0.0f;
             dst[30] = 0.0f;
             dst[31] = 0.0f;
-            return;
-        }
-
-        dst[20] = Math.Clamp(PrevDepth / 30.0f, 0.0f, 1.0f);
-        dst[21] = Math.Clamp((float)PrevActualMs / Math.Max(PrevSoftLimitMs, 1), 0.0f, 3.0f) / 3.0f;
-        dst[22] = Math.Clamp((float)PrevActualMs / Math.Max(PrevHardLimitMs, 1), 0.0f, 1.0f);
-        dst[23] = Math.Clamp(PrevBestMoveChanges / 5.0f, 0.0f, 1.0f);
-        dst[24] = Math.Clamp(PrevBestMoveNodeFraction, 0.0f, 1.0f);
-        dst[25] = MathF.Tanh(ComputeMeanAbsDelta(3) / 100.0f);
-        dst[26] = MathF.Tanh(ComputeMeanAbsDelta(5) / 100.0f);
-
-        int oppActualMs = -1;
-        if (HasPrevOppRemaining && oppRemainingMs >= 0)
-        {
-            int effectiveOppInc = oppIncrementMs >= 0 ? oppIncrementMs : incrementMs;
-            oppActualMs = Math.Max(0, PrevOppRemainingMs + Math.Max(0, effectiveOppInc) - oppRemainingMs);
-        }
-
-        if (oppActualMs >= 0 && PrevOppRemainingMs > 0)
-        {
-            dst[27] = Math.Clamp((float)oppActualMs / Math.Max(PrevOppRemainingMs, 1), 0.0f, 0.25f) / 0.25f;
-            dst[28] = MathF.Tanh(MathF.Log((oppActualMs + 10.0f) / (PrevActualMs + 10.0f)));
         }
         else
         {
-            dst[27] = 0.15f;
-            dst[28] = 0.0f;
-        }
+            dst[20] = Math.Clamp(PrevDepth / 30.0f, 0.0f, 1.0f);
+            dst[21] = Math.Clamp((float)PrevActualMs / Math.Max(PrevSoftLimitMs, 1), 0.0f, 3.0f) / 3.0f;
+            dst[22] = Math.Clamp((float)PrevActualMs / Math.Max(PrevHardLimitMs, 1), 0.0f, 1.0f);
+            dst[23] = Math.Clamp(PrevBestMoveChanges / 5.0f, 0.0f, 1.0f);
+            dst[24] = Math.Clamp(PrevBestMoveNodeFraction, 0.0f, 1.0f);
+            dst[25] = MathF.Tanh(ComputeMeanAbsDelta(3) / 100.0f);
+            dst[26] = MathF.Tanh(ComputeMeanAbsDelta(5) / 100.0f);
 
-        dst[29] = Math.Clamp(ConsecutiveStableMoves / 10.0f, 0.0f, 1.0f);
-        dst[30] = PrevCrisisFlag ? 1.0f : 0.0f;
-        dst[31] = MathF.Tanh(PrevRootEvalCp / 400.0f);
+            int oppActualMs = -1;
+            if (HasPrevOppRemaining && oppRemainingMs >= 0)
+            {
+                int effectiveOppInc = oppIncrementMs >= 0 ? oppIncrementMs : incrementMs;
+                oppActualMs = Math.Max(0, PrevOppRemainingMs + Math.Max(0, effectiveOppInc) - oppRemainingMs);
+            }
+
+            if (oppActualMs >= 0 && PrevOppRemainingMs > 0)
+            {
+                dst[27] = Math.Clamp((float)oppActualMs / Math.Max(PrevOppRemainingMs, 1), 0.0f, 0.25f) / 0.25f;
+                dst[28] = MathF.Tanh(MathF.Log((oppActualMs + 10.0f) / (PrevActualMs + 10.0f)));
+            }
+            else
+            {
+                dst[27] = 0.15f;
+                dst[28] = 0.0f;
+            }
+
+            dst[29] = Math.Clamp(ConsecutiveStableMoves / 10.0f, 0.0f, 1.0f);
+            dst[30] = PrevCrisisFlag ? 1.0f : 0.0f;
+            dst[31] = MathF.Tanh(PrevRootEvalCp / 400.0f);
+        }
 
         if (dst.Length >= 42)
         {

@@ -287,6 +287,10 @@ public sealed class TimeManager
 
         int regimeId = GetRegimeId(increment, limits.MovesToGo);
         TimeNetOutput pred = _timeNet.Evaluate(features, regimeId);
+        if (!float.IsFinite(pred.LogSoftRatio) || !float.IsFinite(pred.LogHardRatio))
+        {
+            return;
+        }
         _predictedLogSoftRatio = Math.Clamp(pred.LogSoftRatio, -1.5f, 1.5f);
         _predictedVolatility = Math.Clamp(pred.VolatilityPred, 0.0f, 1.0f);
         _predictedCrisisProb = Math.Clamp(pred.CrisisProb, 0.0f, 1.0f);

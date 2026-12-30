@@ -307,4 +307,55 @@ public sealed class TimeNetTests
             Assert.InRange(MathF.Abs(actual.EbfPred - expected[5]), 0.0f, 1e-5f);
         }
     }
+
+    [Fact]
+    public void PopulateFeatures_WithoutHistory_OverwritesAll42SlotsFromNaN()
+    {
+        var history = new TimeSearchHistory();
+        Board board = Fen.Parse("rn2kbnr/pp1b1ppp/4p3/1B2P3/8/5N2/PP1P1PqP/RNBQK2R w KQkq - 0 9");
+        Span<float> dst = stackalloc float[TimeNet.TotalFeatureSpace];
+        dst.Fill(float.NaN);
+
+        history.PopulateFeatures(
+            dst,
+            in board,
+            remainingMs: 10_000,
+            oppRemainingMs: 10_000,
+            incrementMs: 100,
+            movesToGo: 0,
+            legalMoveCount: 30,
+            tacticalMoveCount: 5,
+            inCheck: false,
+            staticEvalCp: 42,
+            ttHit: false,
+            ttDepth: 0,
+            pawnOpenness: 0.5f);
+
+        for (int i = 0; i < 42; i++)
+        {
+            Assert.True(float.IsFinite(dst[i]), $"Feature slot dst[{i}] was not initialized (value={dst[i]}).");
+        }
+    }
+
+    [Fact]
+    public void Search_FirstMoveOutOfBook_DoesNotAbortAtDepth0()
+    {
+        var evaluator = Anak.Protocol.Uci.UciEngineAdapter.CreateEvaluator();
+        var engine = new AlphaBetaEngine(evaluator, defaultHashMb: 32);
+        engine.TimeManager.ResetGameHistory();
+        Board board = Fen.Parse("rn2kbnr/pp1b1ppp/4p3/1B2P3/8/5N2/PP1P1PqP/RNBQK2R w KQkq - 0 9");
+        var limits = new SearchLimits
+        {
+            WhiteTime = 10_000,
+            BlackTime = 10_000,
+            WhiteIncrement = 100,
+            BlackIncrement = 100,
+        };
+
+        int maxDepth = 0;
+        Move best = engine.Search(in board, in limits, s => { if (s.Depth > maxDepth) maxDepth = s.Depth; });
+
+        Assert.False(best.IsNull);
+        Assert.True(maxDepth >= 4, $"Expected depth >= 4 on move 1, got depth {maxDepth} (move {best.ToUci()}).");
+    }
 }
