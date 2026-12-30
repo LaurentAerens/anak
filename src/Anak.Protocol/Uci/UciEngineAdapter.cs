@@ -359,12 +359,13 @@ public sealed class UciEngineAdapter
                     return;
                 }
 
-                // 2. Check Syzygy tablebases at root (only for wins that survive the 50-move rule; for draws/losses and
-                //    cursed wins let search find the most active move). The piece limit follows the loaded table files.
+                // 2. Check Syzygy tablebases at root (only for wins that strictly survive the 50-move rule;
+                //    at halfmove + DTZ == 100 with DTZ >= 2, the opponent claims a draw on the reply.
+                //    Let search evaluate boundary / cursed-win / draw / loss positions honestly).
                 if (_tablebase.MaxPieces > 0 &&
                     BitOperations.PopCount(_board.Occupied) <= _tablebase.MaxPieces &&
                     _tablebase.TryProbeDtz(in _board, out Move tbMove, out int dtzScore) &&
-                    dtzScore > 0 && dtzScore + _board.HalfmoveClock <= 100)
+                    dtzScore > 0 && (dtzScore + _board.HalfmoveClock < 100 || dtzScore == 1))
                 {
                     using (SearchTraceWriter.Open(tracePath, _board.ZobristKey)) { }
                     int scoreCp = 20000 - dtzScore;
