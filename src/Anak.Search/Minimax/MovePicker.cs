@@ -3,20 +3,14 @@ using Anak.Core;
 
 namespace Anak.Search;
 
-[InlineArray(256)]
-public struct ScoreBuffer
-{
-    private int _element0;
-}
-
 [InlineArray(128)]
 public struct ScoreBuffer128
 {
     private int _element0;
 }
 
-[InlineArray(256)]
-public struct ShortBuffer256
+[InlineArray(128)]
+public struct ShortBuffer128
 {
     private short _element0;
 }
@@ -77,6 +71,18 @@ public enum MovePickerStage : byte
 [SkipLocalsInit]
 public ref struct MovePicker
 {
+    private const ushort FlagInCheck = 1 << 0;
+    private const ushort FlagCapturesScored = 1 << 1;
+    private const ushort FlagContScored = 1 << 2;
+    private const ushort FlagQuietsScored = 1 << 3;
+    private const ushort FlagCapturesGenerated = 1 << 4;
+    private const ushort FlagAllMovesGenerated = 1 << 5;
+    private const ushort FlagTtMovePicked = 1 << 6;
+    private const ushort FlagKiller0Picked = 1 << 7;
+    private const ushort FlagKiller1Picked = 1 << 8;
+    private const ushort FlagCounterMovePicked = 1 << 9;
+    private const ushort FlagThreatsComputed = 1 << 10;
+
     private readonly ref readonly Board _board;
     private readonly Move _ttMove;
     private readonly Move _killer0;
@@ -88,32 +94,20 @@ public ref struct MovePicker
     private readonly int _prev1Offset;
     private readonly int _prev2Offset;
     private readonly int _prev4Offset;
-    private readonly bool _inCheck;
 
     private MoveList _legalMoves;
-    private ScoreBuffer _scores;
-    private ShortBuffer256 _seeScores;
-    private IndexBuffer128 _goodCaptureIndices;
-    private int _goodCaptureCount;
-    private int _goodCaptureCursor;
+    private ScoreBuffer128 _scores;
+    private ShortBuffer128 _goodCaptureSee;
+    private IndexBuffer128 _stageIndices;
     private MoveBuffer64 _badCaptureMoves;
     private ShortBuffer64 _badCaptureSee;
-    private int _badCaptureCount;
-    private IndexBuffer128 _quietIndices;
-    private int _quietCount;
-    private int _quietCursor;
-    private MovePickerStage _stage;
-    private bool _capturesScored;
-    private bool _contScored;
-    private bool _quietsScored;
-    private bool _capturesGenerated;
-    private bool _allMovesGenerated;
-    private bool _ttMovePicked;
-    private bool _killer0Picked;
-    private bool _killer1Picked;
-    private bool _counterMovePicked;
     private ulong _enemyThreats;
-    private bool _threatsComputed;
+    private ushort _flags;
+    private MovePickerStage _stage;
+    private byte _stageCount;
+    private byte _stageCursor;
+    private byte _badCaptureCount;
+    private byte _quietStart;
 
     /// <summary>
     /// Gets the stage in which the current move was picked.
@@ -154,34 +148,24 @@ public ref struct MovePicker
         _prev1Offset = ContinuationHistory.GetBaseOffset(prev1Piece, prev1To);
         _prev2Offset = ContinuationHistory.GetBaseOffset(prev2Piece, prev2To);
         _prev4Offset = -1;
-        _inCheck = inCheck ?? board.IsInCheck();
+        _flags = (inCheck ?? board.IsInCheck()) ? FlagInCheck : (ushort)0;
 
         Unsafe.SkipInit(out _legalMoves);
         _legalMoves.Clear();
-        _capturesGenerated = false;
-        _allMovesGenerated = false;
-        _ttMovePicked = false;
-
         Unsafe.SkipInit(out _scores);
-        Unsafe.SkipInit(out _seeScores);
-        Unsafe.SkipInit(out _goodCaptureIndices);
-        _goodCaptureCount = 0;
-        _goodCaptureCursor = 0;
+        Unsafe.SkipInit(out _goodCaptureSee);
+        Unsafe.SkipInit(out _stageIndices);
         Unsafe.SkipInit(out _badCaptureMoves);
         Unsafe.SkipInit(out _badCaptureSee);
+        Unsafe.SkipInit(out _picked);
+        _stageCount = 0;
+        _stageCursor = 0;
         _badCaptureCount = 0;
-        Unsafe.SkipInit(out _quietIndices);
-        _quietCount = 0;
-        _quietCursor = 0;
+        _quietStart = 0;
         _stage = MovePickerStage.TtMove;
-        _capturesScored = false;
-        _contScored = false;
-        _quietsScored = false;
-        _picked = default;
         CurrentStage = MovePickerStage.TtMove;
         CurrentSee = int.MinValue;
         _enemyThreats = 0UL;
-        _threatsComputed = false;
     }
 
     public MovePicker(
@@ -209,43 +193,33 @@ public ref struct MovePicker
         _prev1Offset = prev1Offset;
         _prev2Offset = prev2Offset;
         _prev4Offset = prev4Offset;
-        _inCheck = inCheck;
+        _flags = inCheck ? FlagInCheck : (ushort)0;
 
         Unsafe.SkipInit(out _legalMoves);
         _legalMoves.Clear();
-        _capturesGenerated = false;
-        _allMovesGenerated = false;
-        _ttMovePicked = false;
-
         Unsafe.SkipInit(out _scores);
-        Unsafe.SkipInit(out _seeScores);
-        Unsafe.SkipInit(out _goodCaptureIndices);
-        _goodCaptureCount = 0;
-        _goodCaptureCursor = 0;
+        Unsafe.SkipInit(out _goodCaptureSee);
+        Unsafe.SkipInit(out _stageIndices);
         Unsafe.SkipInit(out _badCaptureMoves);
         Unsafe.SkipInit(out _badCaptureSee);
+        Unsafe.SkipInit(out _picked);
+        _stageCount = 0;
+        _stageCursor = 0;
         _badCaptureCount = 0;
-        Unsafe.SkipInit(out _quietIndices);
-        _quietCount = 0;
-        _quietCursor = 0;
+        _quietStart = 0;
         _stage = MovePickerStage.TtMove;
-        _capturesScored = false;
-        _contScored = false;
-        _quietsScored = false;
-        _picked = default;
         CurrentStage = MovePickerStage.TtMove;
         CurrentSee = int.MinValue;
         _enemyThreats = 0UL;
-        _threatsComputed = false;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong GetEnemyThreats()
     {
-        if (!_threatsComputed)
+        if ((_flags & FlagThreatsComputed) == 0)
         {
             _enemyThreats = HistoryTable.ComputeEnemyPawnThreats(in _board);
-            _threatsComputed = true;
+            _flags |= FlagThreatsComputed;
         }
         return _enemyThreats;
     }
@@ -274,14 +248,15 @@ public ref struct MovePicker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void EnsureCapturesGenerated()
     {
-        if (_capturesGenerated || _allMovesGenerated) return;
-        if (_inCheck)
+        if ((_flags & (FlagCapturesGenerated | FlagAllMovesGenerated)) != 0) return;
+        if ((_flags & FlagInCheck) != 0)
         {
             EnsureAllMovesGenerated();
             return;
         }
-        _capturesGenerated = true;
+        _flags |= FlagCapturesGenerated;
         _legalMoves.Clear();
+        _picked = default;
         MoveGenerator.GenerateLegalCaptures(in _board, ref _legalMoves);
         MarkSpecialMovesPicked();
     }
@@ -289,18 +264,20 @@ public ref struct MovePicker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void EnsureAllMovesGenerated()
     {
-        if (_allMovesGenerated) return;
-        _allMovesGenerated = true;
+        if ((_flags & FlagAllMovesGenerated) != 0) return;
+        _flags |= FlagAllMovesGenerated;
 
-        if (_capturesGenerated)
+        if ((_flags & FlagCapturesGenerated) != 0)
         {
+            _quietStart = (byte)_legalMoves.Count;
             MoveGenerator.GenerateLegalQuiets(in _board, ref _legalMoves);
         }
         else
         {
+            _quietStart = 0;
             _legalMoves.Clear();
-            MoveGenerator.GenerateLegalMoves(in _board, ref _legalMoves);
             _picked = default;
+            MoveGenerator.GenerateLegalMoves(in _board, ref _legalMoves);
         }
 
         MarkSpecialMovesPicked();
@@ -309,22 +286,26 @@ public ref struct MovePicker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void MarkSpecialMovesPicked()
     {
-        if (_ttMovePicked && !_ttMove.IsNull)
+        ushort flags = _flags;
+        if ((flags & (FlagTtMovePicked | FlagKiller0Picked | FlagKiller1Picked | FlagCounterMovePicked)) == 0)
+            return;
+
+        if ((flags & FlagTtMovePicked) != 0 && !_ttMove.IsNull)
         {
             int ttIdx = FindMove(_ttMove);
             if (ttIdx >= 0) MarkPicked(ttIdx);
         }
-        if (_killer0Picked && !_killer0.IsNull)
+        if ((flags & FlagKiller0Picked) != 0 && !_killer0.IsNull)
         {
             int k0Idx = FindMove(_killer0);
             if (k0Idx >= 0) MarkPicked(k0Idx);
         }
-        if (_killer1Picked && !_killer1.IsNull)
+        if ((flags & FlagKiller1Picked) != 0 && !_killer1.IsNull)
         {
             int k1Idx = FindMove(_killer1);
             if (k1Idx >= 0) MarkPicked(k1Idx);
         }
-        if (_counterMovePicked && !_counterMove.IsNull)
+        if ((flags & FlagCounterMovePicked) != 0 && !_counterMove.IsNull)
         {
             int cmIdx = FindMove(_counterMove);
             if (cmIdx >= 0) MarkPicked(cmIdx);
@@ -358,8 +339,8 @@ public ref struct MovePicker
                     _stage = MovePickerStage.GoodCaptures;
                     if (!_ttMove.IsNull && _board.IsLegal(_ttMove))
                     {
-                        _ttMovePicked = true;
-                        if (_allMovesGenerated || _capturesGenerated)
+                        _flags |= FlagTtMovePicked;
+                        if ((_flags & (FlagAllMovesGenerated | FlagCapturesGenerated)) != 0)
                         {
                             int ttIdx = FindMove(_ttMove);
                             if (ttIdx >= 0) MarkPicked(ttIdx);
@@ -373,18 +354,18 @@ public ref struct MovePicker
 
                 case MovePickerStage.GoodCaptures:
                     EnsureCapturesGenerated();
-                    if (!_capturesScored)
+                    if ((_flags & FlagCapturesScored) == 0)
                     {
                         ScoreCaptures();
-                        _capturesScored = true;
+                        _flags |= FlagCapturesScored;
                     }
 
-                    int bestCapIdx = PickBestGoodCapture();
+                    int bestCapIdx = PickBestGoodCapture(out int capSee);
                     if (bestCapIdx >= 0)
                     {
                         MarkPicked(bestCapIdx);
                         CurrentStage = MovePickerStage.GoodCaptures;
-                        CurrentSee = _seeScores[bestCapIdx];
+                        CurrentSee = capSee;
                         move = _legalMoves[bestCapIdx];
                         return true;
                     }
@@ -396,8 +377,8 @@ public ref struct MovePicker
                     _stage = MovePickerStage.Killer1;
                     if (!_killer0.IsNull && !_killer0.IsCapture && !_killer0.IsPromotion && _killer0 != _ttMove && _board.IsLegal(_killer0))
                     {
-                        _killer0Picked = true;
-                        if (_allMovesGenerated)
+                        _flags |= FlagKiller0Picked;
+                        if ((_flags & FlagAllMovesGenerated) != 0)
                         {
                             int k0Idx = FindMove(_killer0);
                             if (k0Idx >= 0) MarkPicked(k0Idx);
@@ -413,8 +394,8 @@ public ref struct MovePicker
                     _stage = MovePickerStage.CounterMove;
                     if (!_killer1.IsNull && !_killer1.IsCapture && !_killer1.IsPromotion && _killer1 != _ttMove && _killer1 != _killer0 && _board.IsLegal(_killer1))
                     {
-                        _killer1Picked = true;
-                        if (_allMovesGenerated)
+                        _flags |= FlagKiller1Picked;
+                        if ((_flags & FlagAllMovesGenerated) != 0)
                         {
                             int k1Idx = FindMove(_killer1);
                             if (k1Idx >= 0) MarkPicked(k1Idx);
@@ -431,8 +412,8 @@ public ref struct MovePicker
                     if (!_counterMove.IsNull && !_counterMove.IsCapture && !_counterMove.IsPromotion &&
                         _counterMove != _ttMove && _counterMove != _killer0 && _counterMove != _killer1 && _board.IsLegal(_counterMove))
                     {
-                        _counterMovePicked = true;
-                        if (_allMovesGenerated)
+                        _flags |= FlagCounterMovePicked;
+                        if ((_flags & FlagAllMovesGenerated) != 0)
                         {
                             int cmIdx = FindMove(_counterMove);
                             if (cmIdx >= 0) MarkPicked(cmIdx);
@@ -461,10 +442,10 @@ public ref struct MovePicker
 
                 case MovePickerStage.QuietMoves:
                     EnsureAllMovesGenerated();
-                    if (!_quietsScored)
+                    if ((_flags & FlagQuietsScored) == 0)
                     {
                         ScoreQuiets();
-                        _quietsScored = true;
+                        _flags |= FlagQuietsScored;
                     }
 
                     int bestQuietIdx = PickBestQuiet();
@@ -481,11 +462,11 @@ public ref struct MovePicker
                     break;
 
                 case MovePickerStage.BadCaptures:
-                    if (!_capturesScored)
+                    if ((_flags & FlagCapturesScored) == 0)
                     {
                         EnsureCapturesGenerated();
                         ScoreCaptures();
-                        _capturesScored = true;
+                        _flags |= FlagCapturesScored;
                     }
 
                     int bestBadSlot = PickBestBadCaptureSlot();
@@ -531,13 +512,13 @@ public ref struct MovePicker
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ScoreCaptures()
     {
-        _goodCaptureCount = 0;
-        _goodCaptureCursor = 0;
-        _badCaptureCount = 0;
+        int goodCount = 0;
+        _stageCursor = 0;
+        int badCount = 0;
         CaptureHistory? capHist = _captureHistory;
-        ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
-        ref short seeRef = ref Unsafe.As<ShortBuffer256, short>(ref _seeScores);
-        ref byte goodIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _goodCaptureIndices);
+        ref int scoresRef = ref Unsafe.As<ScoreBuffer128, int>(ref _scores);
+        ref short goodSeeRef = ref Unsafe.As<ShortBuffer128, short>(ref _goodCaptureSee);
+        ref byte stageIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _stageIndices);
         ref Move badMovesRef = ref Unsafe.As<MoveBuffer64, Move>(ref _badCaptureMoves);
         ref short badSeeRef = ref Unsafe.As<ShortBuffer64, short>(ref _badCaptureSee);
         int count = _legalMoves.Count;
@@ -554,7 +535,6 @@ public ref struct MovePicker
                 : _board.GetPieceAt(m.To);
 
             int see = StaticExchangeEvaluator.Evaluate(in _board, m);
-            Unsafe.Add(ref seeRef, i) = (short)see;
             if (see >= 0)
             {
                 int score = GetMvvLva(moved, captured, m);
@@ -562,51 +542,63 @@ public ref struct MovePicker
                 {
                     score += capHist.GetScore(moved, m.To, captured) / 16;
                 }
-                int slot = _goodCaptureCount++;
-                Unsafe.Add(ref scoresRef, i) = (Math.Max(0, score) << 8) | (255 - slot);
-                Unsafe.Add(ref goodIdxRef, slot) = (byte)i;
+                int slot = goodCount++;
+                Unsafe.Add(ref scoresRef, slot) = (Math.Max(0, score) << 8) | (255 - slot);
+                Unsafe.Add(ref goodSeeRef, slot) = (short)see;
+                Unsafe.Add(ref stageIdxRef, slot) = (byte)i;
             }
-            else if (_badCaptureCount < 64)
+            else if (badCount < 64)
             {
-                int badSlot = _badCaptureCount++;
+                int badSlot = badCount++;
                 Unsafe.Add(ref badMovesRef, badSlot) = m;
                 Unsafe.Add(ref badSeeRef, badSlot) = (short)see;
             }
         }
+        _stageCount = (byte)goodCount;
+        _badCaptureCount = (byte)badCount;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int PickBestGoodCapture()
+    private int PickBestGoodCapture(out int see)
     {
-        int cursor = _goodCaptureCursor;
-        int count = _goodCaptureCount;
-        if (cursor >= count) return -1;
+        int cursor = _stageCursor;
+        int count = _stageCount;
+        if (cursor >= count)
+        {
+            see = int.MinValue;
+            return -1;
+        }
 
-        ref byte goodIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _goodCaptureIndices);
-        ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
+        ref byte stageIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _stageIndices);
+        ref int scoresRef = ref Unsafe.As<ScoreBuffer128, int>(ref _scores);
+        ref short goodSeeRef = ref Unsafe.As<ShortBuffer128, short>(ref _goodCaptureSee);
 
         int bestJ = cursor;
-        int bestIdx = Unsafe.Add(ref goodIdxRef, cursor);
-        int bestScore = Unsafe.Add(ref scoresRef, bestIdx);
+        int bestScore = Unsafe.Add(ref scoresRef, cursor);
 
         for (int j = cursor + 1; j < count; j++)
         {
-            int i = Unsafe.Add(ref goodIdxRef, j);
-            int score = Unsafe.Add(ref scoresRef, i);
+            int score = Unsafe.Add(ref scoresRef, j);
             if (score > bestScore)
             {
                 bestScore = score;
-                bestIdx = i;
                 bestJ = j;
             }
         }
 
+        int bestIdx = Unsafe.Add(ref stageIdxRef, bestJ);
+        see = Unsafe.Add(ref goodSeeRef, bestJ);
+
         if (bestJ != cursor)
         {
-            Unsafe.Add(ref goodIdxRef, bestJ) = Unsafe.Add(ref goodIdxRef, cursor);
-            Unsafe.Add(ref goodIdxRef, cursor) = (byte)bestIdx;
+            Unsafe.Add(ref scoresRef, bestJ) = Unsafe.Add(ref scoresRef, cursor);
+            Unsafe.Add(ref scoresRef, cursor) = bestScore;
+            Unsafe.Add(ref stageIdxRef, bestJ) = Unsafe.Add(ref stageIdxRef, cursor);
+            Unsafe.Add(ref stageIdxRef, cursor) = (byte)bestIdx;
+            Unsafe.Add(ref goodSeeRef, bestJ) = Unsafe.Add(ref goodSeeRef, cursor);
+            Unsafe.Add(ref goodSeeRef, cursor) = (short)see;
         }
-        _goodCaptureCursor = cursor + 1;
+        _stageCursor = (byte)(cursor + 1);
         return bestIdx;
     }
 
@@ -619,19 +611,19 @@ public ref struct MovePicker
             return -1;
         }
 
-        ref byte quietIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _quietIndices);
-        ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
+        ref byte stageIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _stageIndices);
+        ref int scoresRef = ref Unsafe.As<ScoreBuffer128, int>(ref _scores);
 
-        if (!_contScored)
+        if ((_flags & FlagContScored) == 0)
         {
-            _contScored = true;
-            _quietCount = 0;
-            _quietCursor = 0;
+            _flags |= FlagContScored;
+            int qCount = 0;
+            _stageCursor = 0;
             ref short s1 = ref contHist.Get1PlySliceOrZero(_prev1Offset);
             ref short s2 = ref contHist.Get2PlySliceOrZero(_prev2Offset);
             ref short s4 = ref contHist.Get4PlySliceOrZero(_prev4Offset);
             int count = _legalMoves.Count;
-            for (int i = 0; i < count; i++)
+            for (int i = _quietStart; i < count; i++)
             {
                 if (IsPicked(i)) continue;
                 Move m = _legalMoves[i];
@@ -642,123 +634,146 @@ public ref struct MovePicker
                 int contScore = Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx) + (Unsafe.Add(ref s4, idx) >> 1);
                 if (contScore > 0)
                 {
-                    int slot = _quietCount++;
-                    Unsafe.Add(ref scoresRef, i) = (contScore << 8) | (255 - slot);
-                    Unsafe.Add(ref quietIdxRef, slot) = (byte)i;
+                    int slot = qCount++;
+                    Unsafe.Add(ref scoresRef, slot) = (contScore << 8) | (255 - slot);
+                    Unsafe.Add(ref stageIdxRef, slot) = (byte)i;
                 }
             }
+            _stageCount = (byte)qCount;
         }
 
-        int cursor = _quietCursor;
-        int qCount = _quietCount;
-        if (cursor >= qCount) return -1;
+        int cursor = _stageCursor;
+        int total = _stageCount;
+        if (cursor >= total) return -1;
 
         int bestJ = cursor;
-        int bestIdx = Unsafe.Add(ref quietIdxRef, cursor);
-        int bestScore = Unsafe.Add(ref scoresRef, bestIdx);
+        int bestScore = Unsafe.Add(ref scoresRef, cursor);
 
-        for (int j = cursor + 1; j < qCount; j++)
+        for (int j = cursor + 1; j < total; j++)
         {
-            int i = Unsafe.Add(ref quietIdxRef, j);
-            int contScore = Unsafe.Add(ref scoresRef, i);
+            int contScore = Unsafe.Add(ref scoresRef, j);
             if (contScore > bestScore)
             {
                 bestScore = contScore;
-                bestIdx = i;
                 bestJ = j;
             }
         }
 
+        int bestIdx = Unsafe.Add(ref stageIdxRef, bestJ);
         if (bestJ != cursor)
         {
-            Unsafe.Add(ref quietIdxRef, bestJ) = Unsafe.Add(ref quietIdxRef, cursor);
-            Unsafe.Add(ref quietIdxRef, cursor) = (byte)bestIdx;
+            Unsafe.Add(ref scoresRef, bestJ) = Unsafe.Add(ref scoresRef, cursor);
+            Unsafe.Add(ref scoresRef, cursor) = bestScore;
+            Unsafe.Add(ref stageIdxRef, bestJ) = Unsafe.Add(ref stageIdxRef, cursor);
+            Unsafe.Add(ref stageIdxRef, cursor) = (byte)bestIdx;
         }
-        _quietCursor = cursor + 1;
+        _stageCursor = (byte)(cursor + 1);
         return bestIdx;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ScoreQuiets()
     {
-        _quietCount = 0;
-        _quietCursor = 0;
+        int qCount = 0;
+        _stageCursor = 0;
         Color side = _board.SideToMove;
         HistoryTable? history = _history;
         ulong enemyThreats = history != null ? GetEnemyThreats() : 0UL;
         ContinuationHistory? contHist = (_prev1Offset >= 0 || _prev2Offset >= 0 || _prev4Offset >= 0) ? _continuationHistory : null;
-        ref byte quietIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _quietIndices);
-        ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
+        ref byte stageIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _stageIndices);
+        ref int scoresRef = ref Unsafe.As<ScoreBuffer128, int>(ref _scores);
         int count = _legalMoves.Count;
 
-        if (contHist != null)
+        if (contHist != null && history != null)
+        {
+            ref short baseSlice = ref history.GetBaseSlice(side);
+            ref short threatSlice = ref history.GetPawnThreatSlice(side);
+            ref short s1 = ref contHist.Get1PlySliceOrZero(_prev1Offset);
+            ref short s2 = ref contHist.Get2PlySliceOrZero(_prev2Offset);
+            ref short s4 = ref contHist.Get4PlySliceOrZero(_prev4Offset);
+            for (int i = _quietStart; i < count; i++)
+            {
+                if (IsPicked(i)) continue;
+                Move m = _legalMoves[i];
+                if (m.IsTactical) continue;
+
+                int score = HistoryTable.GetScoreFromSlices(ref baseSlice, ref threatSlice, m, enemyThreats);
+                Piece moved = _board.GetPieceAt(m.From);
+                int idx = ((int)moved << 6) | (int)m.To;
+                score += Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx) + (Unsafe.Add(ref s4, idx) >> 1);
+                int slot = qCount++;
+                Unsafe.Add(ref scoresRef, slot) = (score << 8) | (255 - slot);
+                Unsafe.Add(ref stageIdxRef, slot) = (byte)i;
+            }
+        }
+        else if (contHist != null)
         {
             ref short s1 = ref contHist.Get1PlySliceOrZero(_prev1Offset);
             ref short s2 = ref contHist.Get2PlySliceOrZero(_prev2Offset);
             ref short s4 = ref contHist.Get4PlySliceOrZero(_prev4Offset);
-            for (int i = 0; i < count; i++)
+            for (int i = _quietStart; i < count; i++)
             {
                 if (IsPicked(i)) continue;
                 Move m = _legalMoves[i];
                 if (m.IsTactical) continue;
 
-                int score = history != null ? history.GetScore(side, m, enemyThreats) : 0;
                 Piece moved = _board.GetPieceAt(m.From);
                 int idx = ((int)moved << 6) | (int)m.To;
-                score += Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx) + (Unsafe.Add(ref s4, idx) >> 1);
-                int slot = _quietCount++;
-                Unsafe.Add(ref scoresRef, i) = (score << 8) | (255 - slot);
-                Unsafe.Add(ref quietIdxRef, slot) = (byte)i;
+                int score = Unsafe.Add(ref s1, idx) + Unsafe.Add(ref s2, idx) + (Unsafe.Add(ref s4, idx) >> 1);
+                int slot = qCount++;
+                Unsafe.Add(ref scoresRef, slot) = (score << 8) | (255 - slot);
+                Unsafe.Add(ref stageIdxRef, slot) = (byte)i;
             }
         }
         else
         {
-            for (int i = 0; i < count; i++)
+            for (int i = _quietStart; i < count; i++)
             {
                 if (IsPicked(i)) continue;
                 Move m = _legalMoves[i];
                 if (m.IsTactical) continue;
 
                 int score = history != null ? history.GetScore(side, m, enemyThreats) : 0;
-                int slot = _quietCount++;
-                Unsafe.Add(ref scoresRef, i) = (score << 8) | (255 - slot);
-                Unsafe.Add(ref quietIdxRef, slot) = (byte)i;
+                int slot = qCount++;
+                Unsafe.Add(ref scoresRef, slot) = (score << 8) | (255 - slot);
+                Unsafe.Add(ref stageIdxRef, slot) = (byte)i;
             }
         }
+        _stageCount = (byte)qCount;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int PickBestQuiet()
     {
-        int cursor = _quietCursor;
-        int qCount = _quietCount;
+        int cursor = _stageCursor;
+        int qCount = _stageCount;
         if (cursor >= qCount) return -1;
 
-        ref byte quietIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _quietIndices);
-        ref int scoresRef = ref Unsafe.As<ScoreBuffer, int>(ref _scores);
+        ref byte stageIdxRef = ref Unsafe.As<IndexBuffer128, byte>(ref _stageIndices);
+        ref int scoresRef = ref Unsafe.As<ScoreBuffer128, int>(ref _scores);
 
         int bestJ = cursor;
-        int bestIdx = Unsafe.Add(ref quietIdxRef, cursor);
-        int bestScore = Unsafe.Add(ref scoresRef, bestIdx);
+        int bestScore = Unsafe.Add(ref scoresRef, cursor);
 
         for (int j = cursor + 1; j < qCount; j++)
         {
-            int i = Unsafe.Add(ref quietIdxRef, j);
-            int score = Unsafe.Add(ref scoresRef, i);
+            int score = Unsafe.Add(ref scoresRef, j);
             if (score > bestScore)
             {
                 bestScore = score;
-                bestIdx = i;
                 bestJ = j;
             }
         }
 
+        int bestIdx = Unsafe.Add(ref stageIdxRef, bestJ);
         if (bestJ != cursor)
         {
-            Unsafe.Add(ref quietIdxRef, bestJ) = Unsafe.Add(ref quietIdxRef, cursor);
-            Unsafe.Add(ref quietIdxRef, cursor) = (byte)bestIdx;
+            Unsafe.Add(ref scoresRef, bestJ) = Unsafe.Add(ref scoresRef, cursor);
+            Unsafe.Add(ref scoresRef, cursor) = bestScore;
+            Unsafe.Add(ref stageIdxRef, bestJ) = Unsafe.Add(ref stageIdxRef, cursor);
+            Unsafe.Add(ref stageIdxRef, cursor) = (byte)bestIdx;
         }
-        _quietCursor = cursor + 1;
+        _stageCursor = (byte)(cursor + 1);
         return bestIdx;
     }
 

@@ -258,7 +258,7 @@ public sealed partial class SyzygyProber : IDisposable
     private int ProbeAb(ref Board board, int alpha, int beta, out int success)
     {
         MoveList moves = default;
-        board.GenerateLegalMoves(ref moves);
+        board.GenerateLegalCaptures(ref moves);
 
         for (int i = 0; i < moves.Count; i++)
         {
@@ -299,7 +299,7 @@ public sealed partial class SyzygyProber : IDisposable
 
         int v1 = -3;
         MoveList moves = default;
-        board.GenerateLegalMoves(ref moves);
+        board.GenerateLegalCaptures(ref moves);
 
         for (int i = 0; i < moves.Count; i++)
         {
@@ -472,7 +472,7 @@ public sealed partial class SyzygyProber : IDisposable
 
         int v1 = -3;
         MoveList moves = default;
-        board.GenerateLegalMoves(ref moves);
+        board.GenerateLegalCaptures(ref moves);
 
         for (int i = 0; i < moves.Count; i++)
         {

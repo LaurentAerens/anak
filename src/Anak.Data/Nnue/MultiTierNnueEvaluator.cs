@@ -22,11 +22,21 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
     private volatile NnueWeights? _weights;
     private NnueWeights? _searchWeights;
     private readonly DefaultEvaluator _fallbackEvaluator;
+    private const byte FlagWhiteComputed = 1 << 0;
+    private const byte FlagBlackComputed = 1 << 1;
+    private const byte FlagWhiteNeedsRefresh = 1 << 2;
+    private const byte FlagBlackNeedsRefresh = 1 << 3;
+    private const byte FlagIsNullMove = 1 << 4;
+
     private struct StackMeta
     {
         public ulong Key;
         public uint KingInfo;
         public int Slot;
+        public Move Move;
+        public Piece MovedPiece;
+        public Piece CapturedPiece;
+        public byte StateFlags;
     }
 
     private short* _stackAcc;
@@ -238,7 +248,8 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
             {
                 Key = rootBoard.ZobristKey,
                 KingInfo = PackKingInfo(in rootBoard, weights.Buckets),
-                Slot = 0
+                Slot = 0,
+                StateFlags = FlagWhiteComputed | FlagBlackComputed
             };
             _stackDepth = 0;
         }
@@ -255,35 +266,40 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
         NnueWeights? weights = _searchWeights;
         if ((uint)depth >= 254u || weights == null) return;
 
-        int dim = weights.HiddenDim;
         ref StackMeta baseRef = ref MemoryMarshal.GetArrayDataReference(_stackMeta);
         ref StackMeta cur = ref Unsafe.Add(ref baseRef, depth);
         int nextDepth = depth + 1;
         ref StackMeta next = ref Unsafe.Add(ref baseRef, nextDepth);
 
-        short* curW = _stackAcc + ((nint)cur.Slot * 2 * dim);
-        short* curB = curW + dim;
-        short* nextW = _stackAcc + ((nint)nextDepth * 2 * dim);
-        short* nextB = nextW + dim;
+        next.Slot = nextDepth;
+        next.Key = boardAfter.ZobristKey;
+        next.Move = move;
+        next.MovedPiece = movedPiece;
+        next.CapturedPiece = capturedPiece;
 
-        if (movedPiece.Type() != PieceType.King)
+        if (movedPiece.Type() != PieceType.King || weights.Buckets == 1)
         {
-            uint info = cur.KingInfo;
-            next.KingInfo = info;
-            NnueAccumulator.UpdateNonKingMove(
-                move, movedPiece, capturedPiece, weights,
-                (int)(info & 31u), (int)((info >> 5) & 7u),
-                (int)((info >> 8) & 31u), (int)((info >> 13) & 7u),
-                curW, curB, nextW, nextB);
+            next.KingInfo = cur.KingInfo;
+            next.StateFlags = 0;
         }
         else
         {
-            NnueAccumulator.UpdateMove(move, movedPiece, capturedPiece, weights, curW, curB, nextW, nextB, in boardAfter, _finnyTable);
             next.KingInfo = PackKingInfo(in boardAfter, weights.Buckets);
+            bool crossedHalf = (((int)move.From ^ (int)move.To) & 4) != 0;
+            if (movedPiece.Color() == Color.White)
+            {
+                bool refreshW = NnueAccumulator.GetKingBucket(move.From) != NnueAccumulator.GetKingBucket(move.To)
+                    || crossedHalf || move.IsCastling;
+                next.StateFlags = refreshW ? FlagWhiteNeedsRefresh : (byte)0;
+            }
+            else
+            {
+                bool refreshB = NnueAccumulator.GetKingBucket((Square)((int)move.From ^ 56)) != NnueAccumulator.GetKingBucket((Square)((int)move.To ^ 56))
+                    || crossedHalf || move.IsCastling;
+                next.StateFlags = refreshB ? FlagBlackNeedsRefresh : (byte)0;
+            }
         }
 
-        next.Slot = nextDepth;
-        next.Key = boardAfter.ZobristKey;
         _stackDepth = nextDepth;
     }
 
@@ -299,6 +315,7 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
         next.Slot = cur.Slot;
         next.KingInfo = cur.KingInfo;
         next.Key = boardAfter.ZobristKey;
+        next.StateFlags = FlagIsNullMove;
         _stackDepth = nextDepth;
     }
 
@@ -334,10 +351,20 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
                 return _fallbackEvaluator.Evaluate(in board, ReadOnlySpan<Move>.Empty);
             }
 
-            ref StackMeta meta = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_stackMeta), depth);
+            ref StackMeta baseRef = ref MemoryMarshal.GetArrayDataReference(_stackMeta);
+            ref StackMeta meta = ref Unsafe.Add(ref baseRef, depth);
             if (meta.Key == board.ZobristKey)
             {
                 int dim = weights.HiddenDim;
+                byte flags = meta.StateFlags;
+                if ((flags & (FlagWhiteComputed | FlagBlackComputed)) != (FlagWhiteComputed | FlagBlackComputed))
+                {
+                    if ((flags & FlagWhiteComputed) == 0)
+                        MaterializeWhite(in board, weights, depth, dim, ref baseRef);
+                    if ((flags & FlagBlackComputed) == 0)
+                        MaterializeBlack(in board, weights, depth, dim, ref baseRef);
+                }
+
                 short* whiteAcc = _stackAcc + ((nint)meta.Slot * 2 * dim);
                 int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
                 int scoreCp = weights.IsDualHead
@@ -356,6 +383,94 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
 
         int fullCp = EvaluateWithWeights(in board, weights, MlpThreshold);
         return new Value(ScaleByHalfmoveClock(fullCp, board.HalfmoveClock));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void MaterializeWhite(in Board board, NnueWeights weights, int depth, int dim, ref StackMeta baseRef)
+    {
+        int k = depth;
+        while (true)
+        {
+            ref StackMeta mk = ref Unsafe.Add(ref baseRef, k);
+            byte f = mk.StateFlags;
+            if ((f & FlagWhiteNeedsRefresh) != 0)
+            {
+                ref StackMeta mDepth = ref Unsafe.Add(ref baseRef, depth);
+                short* dstW = _stackAcc + ((nint)mDepth.Slot * 2 * dim);
+                _finnyTable.RefreshWhite(in board, weights, dstW);
+                mDepth.StateFlags |= FlagWhiteComputed;
+                return;
+            }
+            if ((f & FlagWhiteComputed) != 0)
+            {
+                break;
+            }
+            k--;
+        }
+
+        for (int p = k + 1; p <= depth; p++)
+        {
+            ref StackMeta mp = ref Unsafe.Add(ref baseRef, p);
+            byte f = mp.StateFlags;
+            if ((f & FlagIsNullMove) != 0)
+            {
+                mp.StateFlags = (byte)(f | FlagWhiteComputed);
+                continue;
+            }
+            ref StackMeta prev = ref Unsafe.Add(ref baseRef, p - 1);
+            short* srcW = _stackAcc + ((nint)prev.Slot * 2 * dim);
+            short* dstW = _stackAcc + ((nint)mp.Slot * 2 * dim);
+            uint info = mp.KingInfo;
+            NnueAccumulator.UpdateWhiteSingle(
+                mp.Move, mp.MovedPiece, mp.CapturedPiece, weights,
+                (int)(info & 31u), (int)((info >> 5) & 7u),
+                srcW, dstW, dim);
+            mp.StateFlags = (byte)(f | FlagWhiteComputed);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void MaterializeBlack(in Board board, NnueWeights weights, int depth, int dim, ref StackMeta baseRef)
+    {
+        int k = depth;
+        while (true)
+        {
+            ref StackMeta mk = ref Unsafe.Add(ref baseRef, k);
+            byte f = mk.StateFlags;
+            if ((f & FlagBlackNeedsRefresh) != 0)
+            {
+                ref StackMeta mDepth = ref Unsafe.Add(ref baseRef, depth);
+                short* dstB = _stackAcc + ((nint)mDepth.Slot * 2 * dim) + dim;
+                _finnyTable.RefreshBlack(in board, weights, dstB);
+                mDepth.StateFlags |= FlagBlackComputed;
+                return;
+            }
+            if ((f & FlagBlackComputed) != 0)
+            {
+                break;
+            }
+            k--;
+        }
+
+        for (int p = k + 1; p <= depth; p++)
+        {
+            ref StackMeta mp = ref Unsafe.Add(ref baseRef, p);
+            byte f = mp.StateFlags;
+            if ((f & FlagIsNullMove) != 0)
+            {
+                mp.StateFlags = (byte)(f | FlagBlackComputed);
+                continue;
+            }
+            ref StackMeta prev = ref Unsafe.Add(ref baseRef, p - 1);
+            short* srcB = _stackAcc + ((nint)prev.Slot * 2 * dim) + dim;
+            short* dstB = _stackAcc + ((nint)mp.Slot * 2 * dim) + dim;
+            uint info = mp.KingInfo;
+            NnueAccumulator.UpdateBlackSingle(
+                mp.Move, mp.MovedPiece, mp.CapturedPiece, weights,
+                (int)((info >> 8) & 31u), (int)((info >> 13) & 7u),
+                srcB, dstB, dim);
+            mp.StateFlags = (byte)(f | FlagBlackComputed);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

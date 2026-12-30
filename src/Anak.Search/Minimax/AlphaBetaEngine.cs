@@ -78,7 +78,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     private int _lmrStatDiv = SearchHeuristics.TunedLmrStatDiv;
     private int _highMarginHistoryThreshold = SearchHeuristics.TunedHighMarginHistoryThreshold;
     private int _failLowParentBonusPct = SearchHeuristics.TunedFailLowParentBonusPct;
-    private readonly int[] _lmrTable = new int[MaxSearchDepth * 128];
+    private readonly short[] _lmrTable = new short[MaxSearchDepth * 128];
     private readonly Move[] _rootAllowedMoves = new Move[MoveList.MaxMoves];
     private int _rootAllowedCount;
     private bool _hasRootAllowedMoves;
@@ -460,6 +460,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_lmrTable), (d << 7) | m);
     }
 
+    internal short[] LmrTable => _lmrTable;
+
     private void InitLmrTable()
     {
         double baseVal = _lmrBase / 100.0;
@@ -469,7 +471,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             for (int moves = 1; moves < 128; moves++)
             {
                 double reduction = baseVal + (Math.Log(depth) * Math.Log(moves) / divVal);
-                _lmrTable[(depth << 7) | moves] = Math.Max(0, (int)Math.Round(reduction * 1024.0));
+                _lmrTable[(depth << 7) | moves] = (short)Math.Clamp((int)Math.Round(reduction * 1024.0), 0, short.MaxValue);
             }
         }
     }
@@ -1100,6 +1102,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     {
         public readonly int Id;
         private readonly AlphaBetaEngine _engine;
+        private readonly short[] _lmrTable;
+        private ulong _checkMask = 511UL;
         private readonly IEvaluator _evaluator;
         private readonly IIncrementalEvaluator? _incEval;
         private readonly TranspositionTable _tt;
@@ -1138,6 +1142,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _rfpMarginOffset = id == 0 ? 0 : ((id & 1) == 1 ? 8 : -8);
             _lmrOffset = id == 0 ? 0 : (id % 3 == 1 ? 1 : (id % 3 == 2 ? -1 : 0));
             _engine = engine;
+            _lmrTable = engine.LmrTable;
             if (id > 0 && evaluator is IIncrementalEvaluator inc)
             {
                 _evaluator = inc.CreateWorkerInstance();
@@ -1248,6 +1253,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             // Reset CorrectionHistory per move: tuned for single-move horizon; persisting unhashed/high-LR
             // entries across full games degrades late-game play (~-100 Elo vs per-move reset).
             _correctionHistory.Clear();
+            _checkMask = _engine._timeManager.CheckMask;
+            _qsearch.CheckMask = _checkMask;
             for (int i = 0; i < MaxStackSize; i++)
             {
                 _stack[i].Reset();
@@ -1260,6 +1267,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             _captureHistory.Clear();
             _continuationHistory.Clear();
             _correctionHistory.Clear();
+            _checkMask = _engine._timeManager.CheckMask;
+            _qsearch.CheckMask = _checkMask;
             Array.Clear(_counterMoves);
         }
 
@@ -1978,12 +1987,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             int bestScore = -Value.InfiniteValue;
             int movesSearched = 0;
 
-            Span<Move> quietsSearched = stackalloc Move[64];
-            Span<Piece> quietsSearchedPiece = stackalloc Piece[64];
+            Unsafe.SkipInit(out MoveBuffer64 quietsSearched);
+            Unsafe.SkipInit(out PieceBuffer64 quietsSearchedPiece);
             int quietsCount = 0;
-            Span<Move> capturesSearched = stackalloc Move[32];
-            Span<Piece> capturesSearchedPiece = stackalloc Piece[32];
-            Span<Piece> capturesSearchedVictim = stackalloc Piece[32];
+            Unsafe.SkipInit(out MoveBuffer32 capturesSearched);
+            Unsafe.SkipInit(out PieceBuffer32 capturesSearchedPiece);
+            Unsafe.SkipInit(out PieceBuffer32 capturesSearchedVictim);
             int capturesCount = 0;
             float rootOpenness = depth >= 3 ? GetOpenness(in board) : 0.5f;
             if (rootOpenness >= 0.55f && BitOperations.PopCount(board.Occupied) <= 16)
@@ -2088,17 +2097,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                 movesSearched++;
 
-                if (!move.IsCapture && !move.IsPromotion && quietsCount < quietsSearched.Length)
+                if (!move.IsCapture && !move.IsPromotion && quietsCount < 64)
                 {
-                    quietsSearched[quietsCount] = move;
-                    quietsSearchedPiece[quietsCount] = movedPiece;
+                    Unsafe.Add(ref Unsafe.As<MoveBuffer64, Move>(ref quietsSearched), quietsCount) = move;
+                    Unsafe.Add(ref Unsafe.As<PieceBuffer64, Piece>(ref quietsSearchedPiece), quietsCount) = movedPiece;
                     quietsCount++;
                 }
-                else if (move.IsCapture && capturesCount < capturesSearched.Length)
+                else if (move.IsCapture && capturesCount < 32)
                 {
-                    capturesSearched[capturesCount] = move;
-                    capturesSearchedPiece[capturesCount] = movedPiece;
-                    capturesSearchedVictim[capturesCount] = state.CapturedPiece;
+                    Unsafe.Add(ref Unsafe.As<MoveBuffer32, Move>(ref capturesSearched), capturesCount) = move;
+                    Unsafe.Add(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedPiece), capturesCount) = movedPiece;
+                    Unsafe.Add(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedVictim), capturesCount) = state.CapturedPiece;
                     capturesCount++;
                 }
 
@@ -2120,8 +2129,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 FirstMoveCutoffs++;
                             }
                             UpdateHistoriesOnCutoff(in board, move, movedPiece, depth,
-                                quietsSearched[..quietsCount], quietsSearchedPiece[..quietsCount],
-                                capturesSearched[..capturesCount], capturesSearchedPiece[..capturesCount], capturesSearchedVictim[..capturesCount],
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<MoveBuffer64, Move>(ref quietsSearched), quietsCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<PieceBuffer64, Piece>(ref quietsSearchedPiece), quietsCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<MoveBuffer32, Move>(ref capturesSearched), capturesCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedPiece), capturesCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedVictim), capturesCount),
                                 prev1Piece: Piece.None, prev1To: Square.None, prev2Piece: Piece.None, prev2To: Square.None,
                                 enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL);
                             break;
@@ -2246,7 +2258,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             // Periodic time management, node limit & cancellation check (dynamically masked for low-time safety)
-            if ((Nodes & _engine._timeManager.CheckMask) == 0)
+            if ((Nodes & _checkMask) == 0)
             {
                 if (_engine._stopped ||
                     cancellationToken.IsCancellationRequested ||
@@ -2561,12 +2573,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             int movesSearched = 0;
             bool ttCapture = !ttMove.IsNull && ttMove.IsCapture;
 
-            Span<Move> quietsSearched = stackalloc Move[64];
-            Span<Piece> quietsSearchedPiece = stackalloc Piece[64];
+            Unsafe.SkipInit(out MoveBuffer64 quietsSearched);
+            Unsafe.SkipInit(out PieceBuffer64 quietsSearchedPiece);
             int quietsCount = 0;
-            Span<Move> capturesSearched = stackalloc Move[32];
-            Span<Piece> capturesSearchedPiece = stackalloc Piece[32];
-            Span<Piece> capturesSearchedVictim = stackalloc Piece[32];
+            Unsafe.SkipInit(out MoveBuffer32 capturesSearched);
+            Unsafe.SkipInit(out PieceBuffer32 capturesSearchedPiece);
+            Unsafe.SkipInit(out PieceBuffer32 capturesSearchedVictim);
             int capturesCount = 0;
 
             ref SearchStack ss = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_stack), ply);
@@ -2685,7 +2697,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     {
                         if (isQuiet && move != killer0 && move != killer1)
                         {
-                            int rScaled = _engine.GetLmrReductionScaled(depth, movesSearched);
+                            int rScaled = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_lmrTable), (depth << 7) | Math.Min(movesSearched, 127));
                             if (isPv) rScaled -= _engine.LmrPv;
                             if (openness >= 0.55f) rScaled -= 1024;
                             else if (openness < 0.40f) rScaled += 1024;
@@ -2800,17 +2812,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                 movesSearched++;
 
-                if (!move.IsCapture && !move.IsPromotion && quietsCount < quietsSearched.Length)
+                if (!move.IsCapture && !move.IsPromotion && quietsCount < 64)
                 {
-                    quietsSearched[quietsCount] = move;
-                    quietsSearchedPiece[quietsCount] = movedPiece;
+                    Unsafe.Add(ref Unsafe.As<MoveBuffer64, Move>(ref quietsSearched), quietsCount) = move;
+                    Unsafe.Add(ref Unsafe.As<PieceBuffer64, Piece>(ref quietsSearchedPiece), quietsCount) = movedPiece;
                     quietsCount++;
                 }
-                else if (move.IsCapture && capturesCount < capturesSearched.Length)
+                else if (move.IsCapture && capturesCount < 32)
                 {
-                    capturesSearched[capturesCount] = move;
-                    capturesSearchedPiece[capturesCount] = movedPiece;
-                    capturesSearchedVictim[capturesCount] = state.CapturedPiece;
+                    Unsafe.Add(ref Unsafe.As<MoveBuffer32, Move>(ref capturesSearched), capturesCount) = move;
+                    Unsafe.Add(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedPiece), capturesCount) = movedPiece;
+                    Unsafe.Add(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedVictim), capturesCount) = state.CapturedPiece;
                     capturesCount++;
                 }
 
@@ -2832,8 +2844,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 FirstMoveCutoffs++;
                             }
                             UpdateHistoriesOnCutoff(in board, move, movedPiece, depth,
-                                quietsSearched[..quietsCount], quietsSearchedPiece[..quietsCount],
-                                capturesSearched[..capturesCount], capturesSearchedPiece[..capturesCount], capturesSearchedVictim[..capturesCount],
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<MoveBuffer64, Move>(ref quietsSearched), quietsCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<PieceBuffer64, Piece>(ref quietsSearchedPiece), quietsCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<MoveBuffer32, Move>(ref capturesSearched), capturesCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedPiece), capturesCount),
+                                MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<PieceBuffer32, Piece>(ref capturesSearchedVictim), capturesCount),
                                 prev1Piece, prev1To, prev2Piece, prev2To,
                                 enemyThreats: (!move.IsCapture && !move.IsPromotion) ? picker.GetEnemyThreats() : 0UL,
                                 prev4Piece, prev4To,
@@ -3150,5 +3165,17 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             return pv;
         }
+    }
+
+    [InlineArray(32)]
+    internal struct PieceBuffer32
+    {
+        private Piece _element0;
+    }
+
+    [InlineArray(64)]
+    internal struct PieceBuffer64
+    {
+        private Piece _element0;
     }
 }

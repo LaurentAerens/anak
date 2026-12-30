@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.MemoryMappedFiles;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Anak.Core;
 
 namespace Anak.Data.Syzygy;
@@ -26,15 +27,20 @@ internal sealed unsafe class SyzygyMappedFile : IDisposable
         _ptr = p + _view.PointerOffset;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int U8(long offset) => _ptr[offset];
 
-    public int U16(long offset) => BinaryPrimitives.ReadUInt16LittleEndian(new ReadOnlySpan<byte>(_ptr + offset, 2));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int U16(long offset) => Unsafe.ReadUnaligned<ushort>(_ptr + offset);
 
-    public uint U32(long offset) => BinaryPrimitives.ReadUInt32LittleEndian(new ReadOnlySpan<byte>(_ptr + offset, 4));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint U32(long offset) => Unsafe.ReadUnaligned<uint>(_ptr + offset);
 
-    public uint U32Be(long offset) => BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(_ptr + offset, 4));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint U32Be(long offset) => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(_ptr + offset));
 
-    public ulong U64Be(long offset) => BinaryPrimitives.ReadUInt64BigEndian(new ReadOnlySpan<byte>(_ptr + offset, 8));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ulong U64Be(long offset) => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(_ptr + offset));
 
     public bool MagicEquals(ReadOnlySpan<byte> magic) =>
         Length >= magic.Length && new ReadOnlySpan<byte>(_ptr, magic.Length).SequenceEqual(magic);
@@ -103,17 +109,24 @@ internal static class SyzygyKeys
         return w | (b << 24);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ulong FromBoard(in Board board)
     {
-        Span<int> white = stackalloc int[6];
-        Span<int> black = stackalloc int[6];
-        for (int pt = 1; pt <= 6; pt++)
-        {
-            ulong bb = board.GetPieces((PieceType)pt);
-            white[6 - pt] = BitOperations.PopCount(bb & board.White);
-            black[6 - pt] = BitOperations.PopCount(bb & board.Black);
-        }
-        return FromCounts(white, black);
+        ulong wPieces = board.White;
+        ulong bPieces = board.Black;
+        uint w = (uint)BitOperations.PopCount(board.Kings & wPieces)
+            | ((uint)BitOperations.PopCount(board.Queens & wPieces) << 4)
+            | ((uint)BitOperations.PopCount(board.Rooks & wPieces) << 8)
+            | ((uint)BitOperations.PopCount(board.Bishops & wPieces) << 12)
+            | ((uint)BitOperations.PopCount(board.Knights & wPieces) << 16)
+            | ((uint)BitOperations.PopCount(board.Pawns & wPieces) << 20);
+        uint b = (uint)BitOperations.PopCount(board.Kings & bPieces)
+            | ((uint)BitOperations.PopCount(board.Queens & bPieces) << 4)
+            | ((uint)BitOperations.PopCount(board.Rooks & bPieces) << 8)
+            | ((uint)BitOperations.PopCount(board.Bishops & bPieces) << 12)
+            | ((uint)BitOperations.PopCount(board.Knights & bPieces) << 16)
+            | ((uint)BitOperations.PopCount(board.Pawns & bPieces) << 20);
+        return (ulong)w | ((ulong)b << 24);
     }
 
     /// <summary>Normalizes a table name the same way python-chess does (stronger side first).</summary>
@@ -509,7 +522,7 @@ internal abstract class SyzygyTable : IDisposable
 
     // ---------- Position encoding ----------
 
-    protected static int PawnFile(int pawnCount, int[] pos)
+    protected static int PawnFile(int pawnCount, Span<int> pos)
     {
         for (int i = 1; i < pawnCount; i++)
         {
@@ -521,7 +534,7 @@ internal abstract class SyzygyTable : IDisposable
         return SyzygyConstants.FileToFile[pos[0] & 0x07];
     }
 
-    protected long EncodePiece(int[] norm, int[] pos, long[] factor)
+    protected long EncodePiece(int[] norm, Span<int> pos, long[] factor)
     {
         int n = Num;
 
@@ -600,7 +613,7 @@ internal abstract class SyzygyTable : IDisposable
         return idx;
     }
 
-    protected long EncodePawn(int[] norm, int[] pos, long[] factor)
+    protected long EncodePawn(int[] norm, Span<int> pos, long[] factor)
     {
         int n = Num;
 
@@ -666,7 +679,7 @@ internal abstract class SyzygyTable : IDisposable
         return idx;
     }
 
-    private static void SortRange(int[] pos, int start, int end)
+    private static void SortRange(Span<int> pos, int start, int end)
     {
         for (int j = start; j < end; j++)
         {
@@ -761,7 +774,7 @@ internal abstract class SyzygyTable : IDisposable
     /// Appends the squares of the piece described by <paramref name="nibble"/> (type | color &lt;&lt; 3, flipped by
     /// <paramref name="colorMirror"/>) to <paramref name="p"/>, optionally mirrored vertically.
     /// </summary>
-    protected static int Place(in Board board, int nibble, int colorMirror, int squareMirror, int[] p, int index)
+    protected static int Place(in Board board, int nibble, int colorMirror, int squareMirror, Span<int> p, int index)
     {
         int pieceType = nibble & 0x07;
         int color = (nibble ^ colorMirror) >> 3;
@@ -780,7 +793,7 @@ internal abstract class SyzygyTable : IDisposable
     /// Places every remaining piece group starting at <paramref name="start"/>. Throws if the table description
     /// does not match the board (guards against corrupt files looping forever).
     /// </summary>
-    protected int PlaceAll(in Board board, int[] pieces, int start, int colorMirror, int squareMirror, int[] p)
+    protected int PlaceAll(in Board board, int[] pieces, int start, int colorMirror, int squareMirror, Span<int> p)
     {
         int i = start;
         while (i < Num)
@@ -1013,7 +1026,7 @@ internal sealed class SyzygyWdlTable : SyzygyTable
             bSide = 0;
         }
 
-        var p = new int[TbPieces];
+        Span<int> p = stackalloc int[TbPieces];
         int res;
 
         if (!HasPawns)
@@ -1249,7 +1262,7 @@ internal sealed class SyzygyDtzTable : SyzygyTable
             bSide = 0;
         }
 
-        var p = new int[TbPieces];
+        Span<int> p = stackalloc int[TbPieces];
         int res;
 
         if (!HasPawns)

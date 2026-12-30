@@ -76,6 +76,25 @@ public sealed class HistoryTable
         return (baseScore + threatScore) >> 1;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref short GetBaseSlice(Color side) =>
+        ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_table), (int)side << 12);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref short GetPawnThreatSlice(Color side) =>
+        ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_pawnThreatTable), (int)side << 14);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int GetScoreFromSlices(ref short baseSlice, ref short threatSlice, Move move, ulong enemyPawnThreats)
+    {
+        int raw12 = move.RawValue & 0xFFF;
+        int baseScore = Unsafe.Add(ref baseSlice, raw12);
+        int fromT = (int)((enemyPawnThreats >> (int)move.From) & 1UL);
+        int toT = (int)((enemyPawnThreats >> (int)move.To) & 1UL);
+        int threatScore = Unsafe.Add(ref threatSlice, (fromT << 13) | (toT << 12) | raw12);
+        return (baseScore + threatScore) >> 1;
+    }
+
     /// <summary>
     /// Updates the history score with gravity damping:
     /// val += bonus - (val * |bonus| / 16384)

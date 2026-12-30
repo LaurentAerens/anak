@@ -60,8 +60,8 @@ public static unsafe class NnueAccumulator
         int wFlip = weights.Buckets == 1 ? 0 : ((wKingSq & 4) != 0 ? 7 : 0);
         int bFlip = weights.Buckets == 1 ? 0 : ((bKingSq & 4) != 0 ? 7 : 0);
 
-        short* wWeights = weights.FeatureWeights16 + (wBucket * NnueConstants.RawFeatureCount * dim);
-        short* bWeights = weights.FeatureWeights16 + (bBucket * NnueConstants.RawFeatureCount * dim);
+        short* wWeights = weights.FeatureWeights16 + ((nint)wBucket * NnueConstants.RawFeatureCount * dim);
+        short* bWeights = weights.FeatureWeights16 + ((nint)bBucket * NnueConstants.RawFeatureCount * dim);
 
         ulong occupied = board.Occupied;
         while (occupied != 0)
@@ -161,8 +161,8 @@ public static unsafe class NnueAccumulator
         int wFlip = weights.Buckets == 1 ? 0 : ((wKingSq & 4) != 0 ? 7 : 0);
         int bFlip = weights.Buckets == 1 ? 0 : ((bKingSq & 4) != 0 ? 7 : 0);
 
-        short* wWeights = weights.FeatureWeights16 + (wBucket * NnueConstants.RawFeatureCount * dim);
-        short* bWeights = weights.FeatureWeights16 + (bBucket * NnueConstants.RawFeatureCount * dim);
+        short* wWeights = weights.FeatureWeights16 + ((nint)wBucket * NnueConstants.RawFeatureCount * dim);
+        short* bWeights = weights.FeatureWeights16 + ((nint)bBucket * NnueConstants.RawFeatureCount * dim);
 
         if (movedType == PieceType.King && weights.Buckets > 1)
         {
@@ -447,8 +447,8 @@ public static unsafe class NnueAccumulator
         Square from = move.From;
         Square to = move.To;
 
-        short* wWeights = weights.FeatureWeights16 + (wBucket * NnueConstants.RawFeatureCount * dim);
-        short* bWeights = weights.FeatureWeights16 + (bBucket * NnueConstants.RawFeatureCount * dim);
+        short* wWeights = weights.FeatureWeights16 + ((nint)wBucket * NnueConstants.RawFeatureCount * dim);
+        short* bWeights = weights.FeatureWeights16 + ((nint)bBucket * NnueConstants.RawFeatureCount * dim);
 
         int wfFrom = GetWhiteFeatureIndexMirrored(movedType, us, from, wFlip);
         int bfFrom = GetBlackFeatureIndexMirrored(movedType, us, from, bFlip);
@@ -469,6 +469,96 @@ public static unsafe class NnueAccumulator
         {
             SubAddFeature16(wfFrom, wfTo, wWeights, srcWhiteAcc, dstWhiteAcc, dim);
             SubAddFeature16(bfFrom, bfTo, bWeights, srcBlackAcc, dstBlackAcc, dim);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static void UpdateWhiteSingle(
+        Move move,
+        Piece movedPiece,
+        Piece capturedPiece,
+        NnueWeights weights,
+        int wBucket,
+        int wFlip,
+        short* srcWhiteAcc,
+        short* dstWhiteAcc,
+        int dim)
+    {
+        Color us = movedPiece.Color();
+        PieceType movedType = movedPiece.Type();
+        Square from = move.From;
+        Square to = move.To;
+        short* wWeights = weights.FeatureWeights16 + ((nint)wBucket * NnueConstants.RawFeatureCount * dim);
+        int wfFrom = GetWhiteFeatureIndexMirrored(movedType, us, from, wFlip);
+
+        if (move.IsCastling)
+        {
+            Square rFrom = to > from ? (us == Color.White ? Square.H1 : Square.H8) : (us == Color.White ? Square.A1 : Square.A8);
+            Square rTo = to > from ? (us == Color.White ? Square.F1 : Square.F8) : (us == Color.White ? Square.D1 : Square.D8);
+            int wfTo = GetWhiteFeatureIndexMirrored(PieceType.King, us, to, wFlip);
+            SubSubAddAddFeature16(wfFrom, GetWhiteFeatureIndexMirrored(PieceType.Rook, us, rFrom, wFlip),
+                wfTo, GetWhiteFeatureIndexMirrored(PieceType.Rook, us, rTo, wFlip), wWeights, srcWhiteAcc, dstWhiteAcc, dim);
+            return;
+        }
+
+        PieceType addedType = move.IsPromotion ? move.PromotionPieceType : movedType;
+        int wfTo2 = GetWhiteFeatureIndexMirrored(addedType, us, to, wFlip);
+        if (capturedPiece != Piece.None)
+        {
+            Square capSq = move.Type == MoveType.EnPassant
+                ? SquareExtensions.Create(to.File(), from.Rank())
+                : to;
+            SubSubAddFeature16(wfFrom, GetWhiteFeatureIndexMirrored(capturedPiece.Type(), us.Opponent(), capSq, wFlip),
+                wfTo2, wWeights, srcWhiteAcc, dstWhiteAcc, dim);
+        }
+        else
+        {
+            SubAddFeature16(wfFrom, wfTo2, wWeights, srcWhiteAcc, dstWhiteAcc, dim);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static void UpdateBlackSingle(
+        Move move,
+        Piece movedPiece,
+        Piece capturedPiece,
+        NnueWeights weights,
+        int bBucket,
+        int bFlip,
+        short* srcBlackAcc,
+        short* dstBlackAcc,
+        int dim)
+    {
+        Color us = movedPiece.Color();
+        PieceType movedType = movedPiece.Type();
+        Square from = move.From;
+        Square to = move.To;
+        short* bWeights = weights.FeatureWeights16 + ((nint)bBucket * NnueConstants.RawFeatureCount * dim);
+        int bfFrom = GetBlackFeatureIndexMirrored(movedType, us, from, bFlip);
+
+        if (move.IsCastling)
+        {
+            Square rFrom = to > from ? (us == Color.White ? Square.H1 : Square.H8) : (us == Color.White ? Square.A1 : Square.A8);
+            Square rTo = to > from ? (us == Color.White ? Square.F1 : Square.F8) : (us == Color.White ? Square.D1 : Square.D8);
+            int bfTo = GetBlackFeatureIndexMirrored(PieceType.King, us, to, bFlip);
+            SubSubAddAddFeature16(bfFrom, GetBlackFeatureIndexMirrored(PieceType.Rook, us, rFrom, bFlip),
+                bfTo, GetBlackFeatureIndexMirrored(PieceType.Rook, us, rTo, bFlip), bWeights, srcBlackAcc, dstBlackAcc, dim);
+            return;
+        }
+
+        PieceType addedType = move.IsPromotion ? move.PromotionPieceType : movedType;
+        int bfTo2 = GetBlackFeatureIndexMirrored(addedType, us, to, bFlip);
+        if (capturedPiece != Piece.None)
+        {
+            Square capSq = move.Type == MoveType.EnPassant
+                ? SquareExtensions.Create(to.File(), from.Rank())
+                : to;
+            SubSubAddFeature16(bfFrom, GetBlackFeatureIndexMirrored(capturedPiece.Type(), us.Opponent(), capSq, bFlip),
+                bfTo2, bWeights, srcBlackAcc, dstBlackAcc, dim);
+        }
+        else
+        {
+            SubAddFeature16(bfFrom, bfTo2, bWeights, srcBlackAcc, dstBlackAcc, dim);
         }
     }
 }

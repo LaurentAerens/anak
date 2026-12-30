@@ -30,6 +30,11 @@ public sealed class QuiescenceSearch
     public ulong Nodes { get => _qsNodes; set => _qsNodes = value; }
     public bool IsAborted => _aborted;
     public SearchTraceWriter? SearchTrace { get; set; }
+    internal ulong CheckMask { get; set; } = 511UL;
+
+    private interface IQsRoot { static abstract bool IsRoot { get; } }
+    private readonly struct QsRoot : IQsRoot { public static bool IsRoot => true; }
+    private readonly struct QsInner : IQsRoot { public static bool IsRoot => false; }
 
     public const int MaxQsDepth = 128;
     public const int DeltaMargin = 900;
@@ -62,10 +67,19 @@ public sealed class QuiescenceSearch
     /// <summary>
     /// Searches captures and promotions until a quiet position is reached.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Search(ref Board board, int alpha, int beta, int ply = 0, int qsDepth = 0, int knownInCheck = -1, Piece prev1Piece = Piece.None, Square prev1To = Square.None)
     {
-        if (qsDepth == 0)
+        return qsDepth == 0
+            ? SearchCore<QsRoot>(ref board, alpha, beta, ply, qsDepth, knownInCheck, prev1Piece, prev1To)
+            : SearchCore<QsInner>(ref board, alpha, beta, ply, qsDepth, knownInCheck, prev1Piece, prev1To);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private int SearchCore<TIsRoot>(ref Board board, int alpha, int beta, int ply, int qsDepth, int knownInCheck, Piece prev1Piece, Square prev1To)
+        where TIsRoot : struct, IQsRoot
+    {
+        if (TIsRoot.IsRoot)
         {
             _aborted = _engine != null && _engine._stopped;
             if (_aborted)
@@ -85,7 +99,8 @@ public sealed class QuiescenceSearch
         }
 
         // Periodic hard-time check at QS root entry (recursive qsDepth > 0 already checked before recursing)
-        if (qsDepth == 0 && _engine != null && (_qsNodes & _engine.TimeManager.CheckMask) == 0 && _engine.IsTimeUp())
+        ulong checkMask = _engine != null ? CheckMask : 511UL;
+        if (TIsRoot.IsRoot && _engine != null && (_qsNodes & checkMask) == 0 && _engine.IsTimeUp())
         {
             _aborted = true;
             return 0;
@@ -95,7 +110,7 @@ public sealed class QuiescenceSearch
         if (board.HalfmoveClock >= 4)
         {
             bool isRep = board.IsRepetition(ply, out hasPriorOccurrence);
-            if (qsDepth > 0 && (board.IsFiftyMoveRule() || isRep))
+            if (!TIsRoot.IsRoot && (board.IsFiftyMoveRule() || isRep))
             {
                 return 0;
             }
@@ -185,7 +200,7 @@ public sealed class QuiescenceSearch
         Unsafe.SkipInit(out MoveList moves);
         moves.Clear();
 
-        bool genAll = inCheck || (qsDepth == 0 && EnableQsChecks);
+        bool genAll = inCheck || (TIsRoot.IsRoot && EnableQsChecks);
         if (genAll)
         {
             MoveGenerator.GenerateLegalMoves(in board, ref moves);
@@ -208,7 +223,7 @@ public sealed class QuiescenceSearch
         // Precompute direct-check target masks and discovered-check blocker mask once for QS root quiet-check filtering
         ulong checkPawn = 0UL, checkKnight = 0UL, checkBishop = 0UL, checkRook = 0UL, dcCandidateMask = 0UL;
         bool checkMasksReady = false;
-        if (!inCheck && EnableQsChecks && qsDepth == 0)
+        if (!inCheck && EnableQsChecks && TIsRoot.IsRoot)
         {
             Color us = board.SideToMove;
             Color them = us.Opponent();
@@ -237,6 +252,12 @@ public sealed class QuiescenceSearch
             }
         }
 
+        int deltaSafetyMargin = DeltaSafetyMargin;
+        int seeHistDiv = SeeHistDiv;
+        int contBase1 = (inCheck && _continuationHistory != null && prev1Piece != Piece.None && prev1To != Square.None)
+            ? ContinuationHistory.GetBaseOffset(prev1Piece, prev1To)
+            : -1;
+
         for (int i = 0; i < moves.Count; i++)
         {
             Move m = moves[i];
@@ -247,7 +268,7 @@ public sealed class QuiescenceSearch
                 if (!m.IsCapture && !m.IsPromotion)
                 {
                     // Checks in Quiescence Search: only at QS root (qsDepth == 0) with non-negative SEE
-                    if (!EnableQsChecks || qsDepth > 0) continue;
+                    if (!EnableQsChecks || !TIsRoot.IsRoot) continue;
 
                     if (checkMasksReady && !m.IsCastling)
                     {
@@ -294,7 +315,7 @@ public sealed class QuiescenceSearch
                             ? StaticExchangeEvaluator.GetPieceValue(captured.Type())
                             : 0;
 
-                        if (standPat + victimVal + DeltaSafetyMargin < alpha)
+                        if (standPat + victimVal + deltaSafetyMargin < alpha)
                         {
                             continue;
                         }
@@ -303,7 +324,6 @@ public sealed class QuiescenceSearch
                     // SEE pruning: discard losing captures in quiescence (with tiny CaptureHistory adjustment)
                     int capHist = _captureHistory != null ? _captureHistory.GetScore(moved, m.To, captured) : 0;
                     int see = StaticExchangeEvaluator.Evaluate(in board, m);
-                    int seeHistDiv = SeeHistDiv;
                     int seeHistAdj = seeHistDiv == 64 ? (capHist >> 6) : (capHist / seeHistDiv);
                     if (see < -seeHistAdj) continue;
 
@@ -326,8 +346,8 @@ public sealed class QuiescenceSearch
                 else
                 {
                     int hist = _history != null ? _history.GetScore(board.SideToMove, m, 0UL) : 0;
-                    int cont = (_continuationHistory != null && prev1Piece != Piece.None && prev1To != Square.None)
-                        ? _continuationHistory.Get1PlyAt(ContinuationHistory.GetBaseOffset(prev1Piece, prev1To), moved, m.To)
+                    int cont = contBase1 >= 0
+                        ? _continuationHistory!.Get1PlyAt(contBase1, moved, m.To)
                         : 0;
                     moveScore = hist + cont;
                 }
@@ -349,7 +369,6 @@ public sealed class QuiescenceSearch
         }
 
         // 6. Search candidates in MVV-LVA order using tie-preserving swap-to-front selection sort
-        ulong checkMask = _engine != null ? _engine.TimeManager.CheckMask : 511UL;
         ref byte idxRef = ref Unsafe.As<IndexBuffer128, byte>(ref candidateIndices);
         ref int scoreRef = ref Unsafe.As<ScoreBuffer128, int>(ref candidateScores);
         for (int step = 0; step < candidateCount; step++)
@@ -392,7 +411,7 @@ public sealed class QuiescenceSearch
             _tt?.Prefetch(board.ZobristKey);
             _incEval?.PushMove(move, movedPiece, state.CapturedPiece, in board);
 
-            int score = -Search(ref board, -beta, -alpha, ply + 1, qsDepth + 1, -1, movedPiece, move.To);
+            int score = -SearchCore<QsInner>(ref board, -beta, -alpha, ply + 1, qsDepth + 1, -1, movedPiece, move.To);
 
             board.UnmakeMove(move, in state, movedPiece);
             _incEval?.RollbackTo(ply);

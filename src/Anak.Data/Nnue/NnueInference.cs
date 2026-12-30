@@ -490,28 +490,43 @@ public static unsafe class NnueInference
     private static void ComputeDualHeadL1(byte* p, int dim, ushort* nnzMasks, sbyte* l1W, int* l1B, byte* l1Out)
     {
         int maskCount = dim >> 6;
+        int ulongCount = dim >> 8;
+        ulong* nnz64 = (ulong*)nnzMasks;
         uint* p32 = (uint*)p;
 
         if (Avx512BW.IsSupported)
         {
-            Vector512<int> acc = Vector512.Load(l1B);
+            Vector512<int> accA = Vector512.Load(l1B);
+            Vector512<int> accB = Vector512<int>.Zero;
             Vector512<short> vOne16 = Vector512.Create((short)1);
 
-            for (int m = 0; m < maskCount; m++)
+            for (int g = 0; g < ulongCount; g++)
             {
-                uint mask = nnzMasks[m];
-                int baseChunk = m << 4;
-                while (mask != 0)
+                ulong mask = nnz64[g];
+                int baseChunk = g << 6;
+                while ((mask & (mask - 1)) != 0)
                 {
-                    int bit = BitOperations.TrailingZeroCount(mask);
+                    int b0 = BitOperations.TrailingZeroCount(mask);
                     mask &= mask - 1;
-                    int c = baseChunk + bit;
+                    int b1 = BitOperations.TrailingZeroCount(mask);
+                    mask &= mask - 1;
+
+                    int c0 = baseChunk + b0;
+                    int c1 = baseChunk + b1;
+                    Vector512<byte> vIn0 = Vector512.Create(p32[c0]).AsByte();
+                    Vector512<byte> vIn1 = Vector512.Create(p32[c1]).AsByte();
+                    accA += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyAddAdjacent(vIn0, Vector512.Load(l1W + (c0 * 64))), vOne16);
+                    accB += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyAddAdjacent(vIn1, Vector512.Load(l1W + (c1 * 64))), vOne16);
+                }
+                if (mask != 0)
+                {
+                    int c = baseChunk + BitOperations.TrailingZeroCount(mask);
                     Vector512<byte> vIn = Vector512.Create(p32[c]).AsByte();
-                    Vector512<sbyte> vW = Vector512.Load(l1W + (c * 64));
-                    acc += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyAddAdjacent(vIn, vW), vOne16);
+                    accA += Avx512BW.MultiplyAddAdjacent(Avx512BW.MultiplyAddAdjacent(vIn, Vector512.Load(l1W + (c * 64))), vOne16);
                 }
             }
 
+            Vector512<int> acc = accA + accB;
             Vector512<int> clamped = Vector512.Min(
                 Vector512.Max(Avx512F.ShiftRightArithmetic(acc, 6), Vector512<int>.Zero),
                 Vector512.Create(127));
@@ -521,49 +536,83 @@ public static unsafe class NnueInference
 
         if (Avx2.IsSupported)
         {
-            Vector256<int> acc0 = Vector256.Load(l1B);
-            Vector256<int> acc1 = Vector256.Load(l1B + 8);
+            Vector256<int> acc0A = Vector256.Load(l1B);
+            Vector256<int> acc1A = Vector256.Load(l1B + 8);
+            Vector256<int> acc0B = Vector256<int>.Zero;
+            Vector256<int> acc1B = Vector256<int>.Zero;
 
             if (AvxVnni.IsSupported)
             {
-                for (int m = 0; m < maskCount; m++)
+                for (int g = 0; g < ulongCount; g++)
                 {
-                    uint mask = nnzMasks[m];
-                    int baseChunk = m << 4;
-                    while (mask != 0)
+                    ulong mask = nnz64[g];
+                    int baseChunk = g << 6;
+                    while ((mask & (mask - 1)) != 0)
                     {
-                        int bit = BitOperations.TrailingZeroCount(mask);
+                        int b0 = BitOperations.TrailingZeroCount(mask);
                         mask &= mask - 1;
-                        int c = baseChunk + bit;
+                        int b1 = BitOperations.TrailingZeroCount(mask);
+                        mask &= mask - 1;
+
+                        int c0 = baseChunk + b0;
+                        int c1 = baseChunk + b1;
+                        Vector256<byte> vIn0 = Vector256.Create(p32[c0]).AsByte();
+                        Vector256<byte> vIn1 = Vector256.Create(p32[c1]).AsByte();
+                        sbyte* wc0 = l1W + (c0 * 64);
+                        sbyte* wc1 = l1W + (c1 * 64);
+                        acc0A = AvxVnni.MultiplyWideningAndAdd(acc0A, vIn0, Vector256.Load(wc0));
+                        acc1A = AvxVnni.MultiplyWideningAndAdd(acc1A, vIn0, Vector256.Load(wc0 + 32));
+                        acc0B = AvxVnni.MultiplyWideningAndAdd(acc0B, vIn1, Vector256.Load(wc1));
+                        acc1B = AvxVnni.MultiplyWideningAndAdd(acc1B, vIn1, Vector256.Load(wc1 + 32));
+                    }
+                    if (mask != 0)
+                    {
+                        int c = baseChunk + BitOperations.TrailingZeroCount(mask);
                         Vector256<byte> vIn = Vector256.Create(p32[c]).AsByte();
                         sbyte* wc = l1W + (c * 64);
-                        acc0 = AvxVnni.MultiplyWideningAndAdd(acc0, vIn, Vector256.Load(wc));
-                        acc1 = AvxVnni.MultiplyWideningAndAdd(acc1, vIn, Vector256.Load(wc + 32));
+                        acc0A = AvxVnni.MultiplyWideningAndAdd(acc0A, vIn, Vector256.Load(wc));
+                        acc1A = AvxVnni.MultiplyWideningAndAdd(acc1A, vIn, Vector256.Load(wc + 32));
                     }
                 }
             }
             else
             {
                 Vector256<short> vOne16 = Vector256.Create((short)1);
-                for (int m = 0; m < maskCount; m++)
+                for (int g = 0; g < ulongCount; g++)
                 {
-                    uint mask = nnzMasks[m];
-                    int baseChunk = m << 4;
-                    while (mask != 0)
+                    ulong mask = nnz64[g];
+                    int baseChunk = g << 6;
+                    while ((mask & (mask - 1)) != 0)
                     {
-                        int bit = BitOperations.TrailingZeroCount(mask);
+                        int b0 = BitOperations.TrailingZeroCount(mask);
                         mask &= mask - 1;
-                        int c = baseChunk + bit;
+                        int b1 = BitOperations.TrailingZeroCount(mask);
+                        mask &= mask - 1;
+
+                        int c0 = baseChunk + b0;
+                        int c1 = baseChunk + b1;
+                        Vector256<byte> vIn0 = Vector256.Create(p32[c0]).AsByte();
+                        Vector256<byte> vIn1 = Vector256.Create(p32[c1]).AsByte();
+                        sbyte* wc0 = l1W + (c0 * 64);
+                        sbyte* wc1 = l1W + (c1 * 64);
+                        acc0A += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn0, Vector256.Load(wc0)), vOne16);
+                        acc1A += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn0, Vector256.Load(wc0 + 32)), vOne16);
+                        acc0B += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn1, Vector256.Load(wc1)), vOne16);
+                        acc1B += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn1, Vector256.Load(wc1 + 32)), vOne16);
+                    }
+                    if (mask != 0)
+                    {
+                        int c = baseChunk + BitOperations.TrailingZeroCount(mask);
                         Vector256<byte> vIn = Vector256.Create(p32[c]).AsByte();
                         sbyte* wc = l1W + (c * 64);
-                        acc0 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn, Vector256.Load(wc)), vOne16);
-                        acc1 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn, Vector256.Load(wc + 32)), vOne16);
+                        acc0A += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn, Vector256.Load(wc)), vOne16);
+                        acc1A += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(vIn, Vector256.Load(wc + 32)), vOne16);
                     }
                 }
             }
 
-            Vector256<int> s0 = Avx2.ShiftRightArithmetic(acc0, 6);
-            Vector256<int> s1 = Avx2.ShiftRightArithmetic(acc1, 6);
+            Vector256<int> s0 = Avx2.ShiftRightArithmetic(acc0A + acc0B, 6);
+            Vector256<int> s1 = Avx2.ShiftRightArithmetic(acc1A + acc1B, 6);
             Vector256<short> packed16 = Avx2.Permute4x64(Avx2.PackSignedSaturate(s0, s1).AsInt64(), 0b11_01_10_00).AsInt16();
             Vector128<byte> packed8 = Vector128.Min(
                 Sse2.PackUnsignedSaturate(packed16.GetLower(), packed16.GetUpper()),

@@ -35,11 +35,6 @@ public struct SearchStack
     public Move Killer1;
 
     /// <summary>
-    /// Number of legal moves played/searched at this ply.
-    /// </summary>
-    public short MoveCount;
-
-    /// <summary>
     /// Piece being moved by CurrentMove.
     /// </summary>
     public Piece MovedPiece;
@@ -70,7 +65,6 @@ public struct SearchStack
         ExcludedMove = Move.Null;
         Killer0 = Move.Null;
         Killer1 = Move.Null;
-        MoveCount = 0;
         MovedPiece = Piece.None;
         InCheck = false;
         LmrReduction = 0;

@@ -194,36 +194,38 @@ public struct Board : IEquatable<Board>
             movedType = PieceType.Rook;
         }
 
+        ulong bishopRays = Bitboard.GetBishopRays(kSq);
+        ulong rookRays = Bitboard.GetRookRays(kSq);
+
         // 1. Direct check from the moved (or promoted) piece on 'to' (zero magic lookups)
         switch (movedType)
         {
             case PieceType.Pawn:
-                ulong pawnAttacks = Bitboard.GetPawnAttacks(k, them);
-                if ((pawnAttacks & toBit) != 0) return true;
+                if ((Bitboard.GetPawnAttacks(k, them) & toBit) != 0) return true;
                 break;
             case PieceType.Knight:
                 if ((Bitboard.GetKnightAttacks(k) & toBit) != 0) return true;
                 break;
             case PieceType.Bishop:
-                if ((Bitboard.GetBishopRays(kSq) & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
+                if ((bishopRays & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
                 break;
             case PieceType.Rook:
-                if ((Bitboard.GetRookRays(kSq) & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
+                if ((rookRays & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
                 break;
             case PieceType.Queen:
-                if (((Bitboard.GetBishopRays(kSq) | Bitboard.GetRookRays(kSq)) & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
+                if (((bishopRays | rookRays) & toBit) != 0 && (Bitboard.Between[k, checkSq] & occ) == 0) return true;
                 break;
         }
 
         // 2. Discovered check from our remaining sliders
         ulong usPieces = Unsafe.Add(ref Unsafe.AsRef(in White), (int)us) & ~fromBit;
-        ulong diagSliders = usPieces & (Bishops | Queens) & Bitboard.GetBishopRays(kSq);
+        ulong diagSliders = usPieces & (Bishops | Queens) & bishopRays;
         if (diagSliders != 0 && (MagicBitboards.GetBishopAttacks(kSq, occ) & diagSliders) != 0)
         {
             return true;
         }
 
-        ulong orthSliders = usPieces & (Rooks | Queens) & Bitboard.GetRookRays(kSq);
+        ulong orthSliders = usPieces & (Rooks | Queens) & rookRays;
         if (orthSliders != 0 && (MagicBitboards.GetRookAttacks(kSq, occ) & orthSliders) != 0)
         {
             return true;
