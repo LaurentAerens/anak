@@ -83,6 +83,13 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     private int _rootAllowedCount;
     private bool _hasRootAllowedMoves;
     private ulong _nodeLimit;
+    private PruneNet? _pruneNet = PruneNet.LoadEmbedded();
+
+    public PruneNet? PruneNet
+    {
+        get => _pruneNet;
+        set => _pruneNet = value;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool IsRootMoveAllowed(Move m)
@@ -581,6 +588,24 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         return logger;
     }
 #endif
+#if PRUNE_TELEMETRY
+    private static readonly PruneTelemetryLogger? s_pruneTelemetry = CreatePruneTelemetryLogger();
+    private static int s_pruneSearchId;
+    private static PruneTelemetryLogger? CreatePruneTelemetryLogger()
+    {
+        string? path = Environment.GetEnvironmentVariable("PRUNE_TELEMETRY_PATH");
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        int minDepth = 4;
+        if (int.TryParse(Environment.GetEnvironmentVariable("PRUNE_TELEMETRY_MIN_DEPTH"), out int parsedDepth))
+            minDepth = parsedDepth;
+        int routinePct = 100;
+        if (int.TryParse(Environment.GetEnvironmentVariable("PRUNE_TELEMETRY_ROUTINE_PCT"), out int parsedPct))
+            routinePct = parsedPct;
+        var logger = new PruneTelemetryLogger(path, minDepth, routinePct);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => logger.Dispose();
+        return logger;
+    }
+#endif
 #if TIME_TELEMETRY
     public TimeTelemetryLogger? TimeTelemetry { get; set; }
     private TimeTelemetryRecord _pendingTelemetry;
@@ -616,6 +641,10 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
     {
         // 1. Advance TT generation age
         _tt.NewSearch();
+#if PRUNE_TELEMETRY
+        uint currentPruneSearchId = (uint)Interlocked.Increment(ref s_pruneSearchId);
+        foreach (var w in _workers) w.SetPruneSearchId(currentPruneSearchId);
+#endif
 
         // 2. Generate legal moves early so TimeNet.Init can inspect root mobility without extra movegen
         MoveList legalMoves = default;
@@ -1135,6 +1164,124 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         private int _rootDepth;
         private readonly int _rfpMarginOffset;
         private readonly int _lmrOffset;
+#if PRUNE_TELEMETRY
+        private ulong _pruneRng = 0x9E3779B97F4A7C15UL;
+        private uint _currentPruneSearchId;
+        public void SetPruneSearchId(uint searchId) => _currentPruneSearchId = searchId;
+
+        private unsafe void CapturePruneTelemetryEntry(
+            in Board board,
+            int depth,
+            int ply,
+            int alpha,
+            int beta,
+            int eval,
+            int staticEval,
+            int rawEval,
+            bool cutNode,
+            bool improving,
+            bool opponentWorsening,
+            bool ttHit,
+            in TTEntry entry,
+            int ttScore,
+            out PruneTelemetryRecord rec)
+        {
+            rec = default;
+            rec.White = board.White;
+            rec.Black = board.Black;
+            rec.Pawns = board.Pawns;
+            rec.Knights = board.Knights;
+            rec.Bishops = board.Bishops;
+            rec.Rooks = board.Rooks;
+            rec.Queens = board.Queens;
+            rec.Kings = board.Kings;
+            rec.SideToMove = (byte)board.SideToMove;
+            rec.Depth = (byte)Math.Clamp(depth, 0, 255);
+            rec.Ply = (byte)Math.Clamp(ply, 0, 255);
+            rec.CutNode = cutNode ? (byte)1 : (byte)0;
+            rec.SearchId = _currentPruneSearchId;
+
+            bool hasPrev1 = ply >= 1 && !_stack[ply - 1].InCheck && _stack[ply - 1].StaticEval != -Value.InfiniteValue;
+            bool hasPrev2 = ply >= 2 && !_stack[ply - 2].InCheck && _stack[ply - 2].StaticEval != -Value.InfiniteValue;
+            bool hasPrev4 = ply >= 4 && !_stack[ply - 4].InCheck && _stack[ply - 4].StaticEval != -Value.InfiniteValue;
+
+            rec.Features[0] = Math.Clamp((eval - beta) / 400.0f, -4.0f, 4.0f);
+            rec.Features[1] = BitOperations.PopCount(board.Pawns) / 16.0f;
+            rec.Features[2] = rawEval != -Value.InfiniteValue ? Math.Clamp((staticEval - rawEval) / 200.0f, -2.0f, 2.0f) : 0.0f;
+            rec.Features[3] = Math.Clamp(Math.Abs(eval) / 1000.0f, 0.0f, 4.0f);
+            rec.Features[4] = hasPrev2 ? Math.Clamp((staticEval - _stack[ply - 2].StaticEval) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            rec.Features[5] = hasPrev4 ? Math.Clamp((staticEval - _stack[ply - 4].StaticEval) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            rec.Features[6] = hasPrev1 ? Math.Clamp((staticEval + _stack[ply - 1].StaticEval) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            rec.Features[7] = improving ? 1.0f : 0.0f;
+            rec.Features[8] = opponentWorsening ? 1.0f : 0.0f;
+            rec.Features[9] = Math.Clamp(depth / 16.0f, 0.0f, 2.0f);
+            rec.Features[10] = Math.Clamp(ply / 24.0f, 0.0f, 2.0f);
+            rec.Features[11] = _rootDepth > 0 ? Math.Clamp((float)depth / _rootDepth, 0.0f, 1.5f) : 0.5f;
+            rec.Features[12] = cutNode ? 1.0f : 0.0f;
+            rec.Features[13] = Math.Clamp(_stack[ply].CriticalChain / 8.0f, 0.0f, 2.0f);
+            rec.Features[14] = ply >= 1 ? Math.Clamp(_stack[ply - 1].LmrReduction / 6.0f, 0.0f, 2.0f) : 0.0f;
+            rec.Features[15] = ttHit ? 1.0f : 0.0f;
+            rec.Features[16] = ttHit ? Math.Clamp((entry.Depth - depth) / 8.0f, -2.0f, 2.0f) : -1.0f;
+            rec.Features[17] = ttHit ? Math.Clamp((ttScore - beta) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            rec.Features[18] = (ttHit && entry.Flags == TTFlags.LowerBound) ? 1.0f : 0.0f;
+            rec.Features[19] = (ttHit && entry.Flags == TTFlags.UpperBound) ? 1.0f : 0.0f;
+            rec.Features[20] = (ttHit && entry.Flags == TTFlags.Exact) ? 1.0f : 0.0f;
+            rec.Features[21] = GetOpenness(in board);
+            rec.Features[22] = BitOperations.PopCount(board.Occupied) / 32.0f;
+            rec.Features[23] = Math.Clamp(PruneTelemetryRecord.ComputeNonPawnMaterial(in board, board.SideToMove) / 31.0f, 0.0f, 1.5f);
+            rec.Features[24] = Math.Clamp(PruneTelemetryRecord.ComputeNonPawnMaterial(in board, board.SideToMove.Opponent()) / 31.0f, 0.0f, 1.5f);
+            rec.Features[25] = board.Queens != 0 ? 1.0f : 0.0f;
+            rec.Features[26] = (ply >= 1 && !_stack[ply - 1].CurrentMove.IsNull && _stack[ply - 1].CurrentMove.IsCapture) ? 1.0f : 0.0f;
+            rec.Features[27] = (ply >= 1 && _stack[ply - 1].CurrentMove == Move.Null) ? 1.0f : 0.0f;
+        }
+
+        private void RecordPruneTelemetryExit(
+            ref PruneTelemetryRecord rec,
+            ulong nodesBefore,
+            int score,
+            int alpha,
+            int beta,
+            byte prunedBy,
+            CancellationToken cancellationToken)
+        {
+            if (_engine._stopped || cancellationToken.IsCancellationRequested) return;
+            var logger = s_pruneTelemetry;
+            if (logger == null) return;
+
+            ulong sub = Nodes >= nodesBefore ? Nodes - nodesBefore : 0UL;
+            int subInt = sub > int.MaxValue ? int.MaxValue : (int)sub;
+            byte outcome = score >= beta ? (byte)1 : (score <= alpha ? (byte)0 : (byte)2);
+
+            bool isSurprise = (rec.CutNode != 0 && outcome == 0) || (rec.CutNode == 0 && outcome == 1);
+            bool isLarge = subInt >= 500;
+            int routinePct = logger.RoutineSamplePct;
+
+            float sampleProb;
+            if (routinePct >= 100 || isSurprise || isLarge)
+            {
+                sampleProb = 1.0f;
+            }
+            else
+            {
+                // Xorshift64* fast PRNG
+                ulong x = _pruneRng;
+                x ^= x >> 12;
+                x ^= x << 25;
+                x ^= x >> 27;
+                _pruneRng = x;
+                ulong r = (x * 0x2545F4914F6CDD1DUL) >> 32;
+                if ((int)(r % 100UL) >= routinePct) return;
+                sampleProb = routinePct / 100.0f;
+            }
+
+            rec.Outcome = outcome;
+            rec.PrunedBy = prunedBy;
+            rec.SubtreeNodes = subInt;
+            rec.DeepMargin = Math.Clamp(score - beta, -30000, 30000);
+            rec.SampleProb = sampleProb;
+            logger.WriteRecord(in rec);
+        }
+#endif
 
         public SearchWorker(int id, AlphaBetaEngine engine, IEvaluator evaluator, TranspositionTable tt)
         {
@@ -1928,6 +2075,60 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private PruneNetOutput EvaluatePruneNet(
+            PruneNet net,
+            in Board board,
+            int depth,
+            int ply,
+            int beta,
+            int eval,
+            int staticEval,
+            int rawEval,
+            bool cutNode,
+            bool improving,
+            bool opponentWorsening,
+            bool ttHit,
+            in TTEntry entry,
+            int ttScore)
+        {
+            Span<float> f = stackalloc float[PruneNet.FullFeatureCount];
+            bool hasPrev1 = ply >= 1 && !_stack[ply - 1].InCheck && _stack[ply - 1].StaticEval != -Value.InfiniteValue;
+            bool hasPrev2 = ply >= 2 && !_stack[ply - 2].InCheck && _stack[ply - 2].StaticEval != -Value.InfiniteValue;
+            bool hasPrev4 = ply >= 4 && !_stack[ply - 4].InCheck && _stack[ply - 4].StaticEval != -Value.InfiniteValue;
+
+            f[0] = Math.Clamp((eval - beta) / 400.0f, -4.0f, 4.0f);
+            f[1] = BitOperations.PopCount(board.Pawns) / 16.0f;
+            f[2] = rawEval != -Value.InfiniteValue ? Math.Clamp((staticEval - rawEval) / 200.0f, -2.0f, 2.0f) : 0.0f;
+            f[3] = Math.Clamp(Math.Abs(eval) / 1000.0f, 0.0f, 4.0f);
+            f[4] = hasPrev2 ? Math.Clamp((staticEval - _stack[ply - 2].StaticEval) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            f[5] = hasPrev4 ? Math.Clamp((staticEval - _stack[ply - 4].StaticEval) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            f[6] = hasPrev1 ? Math.Clamp((staticEval + _stack[ply - 1].StaticEval) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            f[7] = improving ? 1.0f : 0.0f;
+            f[8] = opponentWorsening ? 1.0f : 0.0f;
+            f[9] = Math.Clamp(depth / 16.0f, 0.0f, 2.0f);
+            f[10] = Math.Clamp(ply / 24.0f, 0.0f, 2.0f);
+            f[11] = _rootDepth > 0 ? Math.Clamp((float)depth / _rootDepth, 0.0f, 1.5f) : 0.5f;
+            f[12] = cutNode ? 1.0f : 0.0f;
+            f[13] = Math.Clamp(_stack[ply].CriticalChain / 8.0f, 0.0f, 2.0f);
+            f[14] = ply >= 1 ? Math.Clamp(_stack[ply - 1].LmrReduction / 6.0f, 0.0f, 2.0f) : 0.0f;
+            f[15] = ttHit ? 1.0f : 0.0f;
+            f[16] = ttHit ? Math.Clamp((entry.Depth - depth) / 8.0f, -2.0f, 2.0f) : -1.0f;
+            f[17] = ttHit ? Math.Clamp((ttScore - beta) / 400.0f, -4.0f, 4.0f) : 0.0f;
+            f[18] = (ttHit && entry.Flags == TTFlags.LowerBound) ? 1.0f : 0.0f;
+            f[19] = (ttHit && entry.Flags == TTFlags.UpperBound) ? 1.0f : 0.0f;
+            f[20] = (ttHit && entry.Flags == TTFlags.Exact) ? 1.0f : 0.0f;
+            f[21] = 0.0f; // openness pruned in Stage 2
+            f[22] = BitOperations.PopCount(board.Occupied) / 32.0f;
+            f[23] = Math.Clamp(PruneNet.ComputeNonPawnMaterial(in board, board.SideToMove) / 31.0f, 0.0f, 1.5f);
+            f[24] = Math.Clamp(PruneNet.ComputeNonPawnMaterial(in board, board.SideToMove.Opponent()) / 31.0f, 0.0f, 1.5f);
+            f[25] = 0.0f; // has_queens pruned in Stage 2
+            f[26] = (ply >= 1 && !_stack[ply - 1].CurrentMove.IsNull && _stack[ply - 1].CurrentMove.IsCapture) ? 1.0f : 0.0f;
+            f[27] = (ply >= 1 && _stack[ply - 1].CurrentMove == Move.Null) ? 1.0f : 0.0f;
+
+            return net.EvaluateFromFull28(f);
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private float GetOpenness(in Board board)
         {
@@ -2460,6 +2661,44 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             float openness = -1.0f;
 
+            // 6c. Guarded Extended RFP (depth 7..8, ply >= 3) via PruneNet (APRN)
+            PruneNet? pruneNet = _engine._pruneNet;
+            if (pruneNet != null &&
+                !isPv && !inCheck &&
+                (depth == 7 || depth == 8) && ply >= 3 &&
+                eval >= beta + 250 &&
+                _stack[ply].ExcludedMove.IsNull &&
+                Math.Abs(beta) < TTEntry.MateBound &&
+                SearchHeuristics.HasNonPawnMaterial(in board, board.SideToMove))
+            {
+                PruneNetOutput pOut = EvaluatePruneNet(
+                    pruneNet, in board, depth, ply, beta, eval, staticEval, rawEval,
+                    cutNode, improving, opponentWorsening, ttHit, in entry, ttScore);
+                if (pOut.LogitFailHigh >= 2.944f)
+                {
+                    return eval - 250;
+                }
+            }
+
+#if PRUNE_TELEMETRY
+            bool logPruneNode = false;
+            ulong pruneNodesBefore = 0UL;
+            PruneTelemetryRecord pruneRec = default;
+            if (s_pruneTelemetry != null &&
+                !isPv && !inCheck &&
+                depth >= s_pruneTelemetry.MinDepth &&
+                _stack[ply].ExcludedMove.IsNull &&
+                Math.Abs(beta) < TTEntry.MateBound &&
+                SearchHeuristics.HasNonPawnMaterial(in board, board.SideToMove))
+            {
+                logPruneNode = true;
+                pruneNodesBefore = Nodes;
+                CapturePruneTelemetryEntry(
+                    in board, depth, ply, alpha, beta, eval, staticEval, rawEval,
+                    cutNode, improving, opponentWorsening, ttHit, in entry, ttScore, out pruneRec);
+            }
+#endif
+
             // 7. Adaptive Null Move Pruning (NMP)
             if (!isPv && !inCheck && depth >= 2 && eval >= beta &&
                 _stack[ply].ExcludedMove.IsNull &&
@@ -2494,7 +2733,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 if (nullScore >= beta)
                 {
                     // Do not return unproven mate scores from null move
-                    return nullScore >= Value.MateValue - 100 ? beta : nullScore;
+                    int nmpRet = nullScore >= Value.MateValue - 100 ? beta : nullScore;
+#if PRUNE_TELEMETRY
+                    if (logPruneNode) RecordPruneTelemetryExit(ref pruneRec, pruneNodesBefore, nmpRet, alphaOrig, beta, 1, cancellationToken);
+#endif
+                    return nmpRet;
                 }
             }
 
@@ -2506,6 +2749,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             {
                 if (TryProbCut(ref board, key, depth, probCutBeta, eval, ply, cutNode, cancellationToken, out int pcResult))
                 {
+#if PRUNE_TELEMETRY
+                    if (logPruneNode) RecordPruneTelemetryExit(ref pruneRec, pruneNodesBefore, pcResult, alphaOrig, beta, 2, cancellationToken);
+#endif
                     return pcResult;
                 }
             }
@@ -2536,6 +2782,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 }
                 else if (singularBeta >= beta)
                 {
+#if PRUNE_TELEMETRY
+                    if (logPruneNode) RecordPruneTelemetryExit(ref pruneRec, pruneNodesBefore, singularBeta, alphaOrig, beta, 3, cancellationToken);
+#endif
                     return singularBeta;
                 }
                 else if (ttScore >= beta)
@@ -2874,6 +3123,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                                 _tt.Store(key, move, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(score, ply), _tt.CurrentAge, TTFlags.LowerBound, evalShort);
                             }
 
+#if PRUNE_TELEMETRY
+                            if (logPruneNode) RecordPruneTelemetryExit(ref pruneRec, pruneNodesBefore, score, alphaOrig, beta, 4, cancellationToken);
+#endif
                             return score;
                         }
                     }
@@ -2888,7 +3140,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     return alpha;
                 }
 
-                return inCheck ? -(Value.MateValue - ply) : 0;
+                int termScore = inCheck ? -(Value.MateValue - ply) : 0;
+#if PRUNE_TELEMETRY
+                if (logPruneNode) RecordPruneTelemetryExit(ref pruneRec, pruneNodesBefore, termScore, alphaOrig, beta, 0, cancellationToken);
+#endif
+                return termScore;
             }
 
             // Correction history update on non-cutoff nodes (skip tactical best moves)
@@ -2929,6 +3185,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 _tt.Store(key, storeMove, (byte)Math.Clamp(depth, 0, 255), TTEntry.ScoreToTt(bestScore, ply), _tt.CurrentAge, flag, evalShort);
             }
 
+#if PRUNE_TELEMETRY
+            if (logPruneNode) RecordPruneTelemetryExit(ref pruneRec, pruneNodesBefore, bestScore, alphaOrig, beta, 0, cancellationToken);
+#endif
             return bestScore;
         }
 

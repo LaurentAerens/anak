@@ -12,6 +12,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\networks\timenet.bin" LogicalName="networks.timenet.bin" Condition="Exists('..\..\networks\timenet.bin')" />
     <EmbeddedResource Include="..\..\networks\stopnet.bin" LogicalName="networks.stopnet.bin" Condition="Exists('..\..\networks\stopnet.bin')" />
+    <EmbeddedResource Include="..\..\networks\prunenet.bin" LogicalName="networks.prunenet.bin" Condition="Exists('..\..\networks\prunenet.bin')" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>2.0.26</Version>
+    <Version>2.0.27</Version>
     <Authors>Laurent Aerens</Authors>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -27,5 +27,9 @@
 
   <PropertyGroup Condition="'$(StopTelemetry)' == 'true'">
     <DefineConstants>$(DefineConstants);STOP_TELEMETRY</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PruneTelemetry)' == 'true'">
+    <DefineConstants>$(DefineConstants);PRUNE_TELEMETRY</DefineConstants>
   </PropertyGroup>
 </Project>
