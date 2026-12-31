@@ -3008,6 +3008,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             int statDiv = _engine.LmrStatDiv;
                             rScaled -= statDiv == 8 ? (statScore >> 3) : (statScore / statDiv);
 
+                            // CorrectionHistory volatility LMR guard: reduce less when corrHist strongly disagrees with raw NNUE
+                            if (depth >= 5 && rawEval != -Value.InfiniteValue && Math.Abs(staticEval - rawEval) >= 60)
+                            {
+                                rScaled -= 512;
+                            }
+
                             r = Math.Clamp((rScaled + 512) >> 10, 0, depth - 2);
                         }
                         else if (move.IsCapture && !move.IsPromotion && movesSearched > 4)
