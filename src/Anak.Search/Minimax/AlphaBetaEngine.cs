@@ -2674,7 +2674,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 PruneNetOutput pOut = EvaluatePruneNet(
                     pruneNet, in board, depth, ply, beta, eval, staticEval, rawEval,
                     cutNode, improving, opponentWorsening, ttHit, in entry, ttScore);
-                if (pOut.LogitFailHigh >= 2.944f)
+                if (pOut.LogitFailHigh >= 1.47f)
                 {
                     return eval - 250;
                 }

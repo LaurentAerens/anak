@@ -1,0 +1,22 @@
+{
+  "v1": {
+    "n_boundary": 10000,
+    "n_fired": 5828,
+    "fire_rate_pct": 58.28,
+    "nodes_saved_pct": 27.843568374168413,
+    "sf_traps_hit": 220,
+    "sf_trap_rate_pct": 3.7748798901853124,
+    "anak_fp_hit": 6,
+    "anak_prec_pct": 99.89704873026767
+  },
+  "v2": {
+    "n_boundary": 10000,
+    "n_fired": 5828,
+    "fire_rate_pct": 58.28,
+    "nodes_saved_pct": 50.97648513851054,
+    "sf_traps_hit": 97,
+    "sf_trap_rate_pct": 1.6643788606726149,
+    "anak_fp_hit": 8,
+    "anak_prec_pct": 99.8627316403569
+  }
+}
