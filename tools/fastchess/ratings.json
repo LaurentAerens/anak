@@ -2657,6 +2657,31 @@
         473,
         36
       ]
+    },
+    "v2.0.34": {
+      "version": "v2.0.34",
+      "date": "2027-01-01",
+      "estimated_elo": 3707,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.33 (Known Elo: 3703)",
+      "score": "2024.0 / 4000",
+      "wins": 867,
+      "losses": 819,
+      "draws": 2314,
+      "perf_percent": 50.6,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.33_20270101_185702.pgn",
+      "notes": "Pruning SPSA retune (80 steps at 3+0.03): FutilityD1D2 149->144, FutilityD3 125->127, ExtFutilityBase 120->121, LmpBase 4->3, LmpMultiplier 3->4, SeeCapture 63->66, SeeQuiet 35->32, Razor 301->300, ProbCut 180->181, QsDelta 190->192, QsSeeHistDiv 64->58 (+4.17 +/- 5.73 Elo / +7.84 nElo, +48 net wins, LOS 92.33%).",
+      "draw_rate": 0.579,
+      "nelo": 7.84,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        22,
+        450,
+        1012,
+        490,
+        26
+      ]
     }
   }
 }

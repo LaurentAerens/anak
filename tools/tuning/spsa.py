@@ -183,20 +183,20 @@ V1221_SEARCH_PARAMETERS: List[SpsaParam] = [
     SpsaParam("SeeQuietMargin", default=35.0, min_val=10.0, max_val=100.0, c=4.0, a=75.0),
 ]
 
-# Tier A Pruning Suite (Shallow & Extended Futility, LMP, SEE, Razor, ProbCut, QS)
+# Tier A Pruning Suite (Shallow & Extended Futility, LMP, SEE, Razor, ProbCut, QS, synced to v2.0.34)
 PRUNING_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="FutilityMarginD1D2", default=149.0, min_val=60.0, max_val=300.0, c=10.0, a=250.0),
-    SpsaParam(name="FutilityMarginD3", default=125.0, min_val=40.0, max_val=250.0, c=8.0, a=200.0),
-    SpsaParam(name="ExtFutilityBase", default=120.0, min_val=20.0, max_val=300.0, c=10.0, a=220.0),
+    SpsaParam(name="FutilityMarginD1D2", default=144.0, min_val=60.0, max_val=300.0, c=10.0, a=250.0),
+    SpsaParam(name="FutilityMarginD3", default=127.0, min_val=40.0, max_val=250.0, c=8.0, a=200.0),
+    SpsaParam(name="ExtFutilityBase", default=121.0, min_val=20.0, max_val=300.0, c=10.0, a=220.0),
     SpsaParam(name="ExtFutilityMargin", default=90.0, min_val=20.0, max_val=200.0, c=8.0, a=180.0),
-    SpsaParam(name="LmpBase", default=4.0, min_val=1.0, max_val=10.0, c=0.5, a=5.0),
-    SpsaParam(name="LmpMultiplier", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
-    SpsaParam(name="SeeCaptureMargin", default=63.0, min_val=15.0, max_val=150.0, c=5.0, a=120.0),
-    SpsaParam(name="SeeQuietMargin", default=35.0, min_val=10.0, max_val=100.0, c=4.0, a=80.0),
-    SpsaParam(name="RazorMargin", default=301.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
-    SpsaParam(name="ProbCutMargin", default=180.0, min_val=80.0, max_val=350.0, c=12.0, a=250.0),
-    SpsaParam(name="QsDeltaMargin", default=190.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
-    SpsaParam(name="QsSeeHistDiv", default=64.0, min_val=16.0, max_val=256.0, c=8.0, a=250.0),
+    SpsaParam(name="LmpBase", default=3.0, min_val=1.0, max_val=10.0, c=0.5, a=5.0),
+    SpsaParam(name="LmpMultiplier", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="SeeCaptureMargin", default=66.0, min_val=15.0, max_val=150.0, c=5.0, a=120.0),
+    SpsaParam(name="SeeQuietMargin", default=32.0, min_val=10.0, max_val=100.0, c=4.0, a=80.0),
+    SpsaParam(name="RazorMargin", default=300.0, min_val=120.0, max_val=550.0, c=18.0, a=400.0),
+    SpsaParam(name="ProbCutMargin", default=181.0, min_val=80.0, max_val=350.0, c=12.0, a=250.0),
+    SpsaParam(name="QsDeltaMargin", default=192.0, min_val=80.0, max_val=380.0, c=12.0, a=220.0),
+    SpsaParam(name="QsSeeHistDiv", default=58.0, min_val=16.0, max_val=256.0, c=8.0, a=250.0),
 ]
 
 # Batch B, C, D Hidden Parameters Suite
