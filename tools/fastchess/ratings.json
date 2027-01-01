@@ -2707,6 +2707,31 @@
         520,
         29
       ]
+    },
+    "v2.0.36": {
+      "version": "v2.0.36",
+      "date": "2027-01-01",
+      "estimated_elo": 3720,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.35 (Known Elo: 3717)",
+      "score": "2015.0 / 4000",
+      "wins": 868,
+      "losses": 838,
+      "draws": 2294,
+      "perf_percent": 50.38,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.35_20270101_221640.pgn",
+      "notes": "History & CorrectionHistory SPSA retune (80 steps at 3+0.03): HistoryBonusSlope 300->298, Offset 250->251, MaxBonus 2000->1995, MaxMalus 2000->2011, CorrHistDivisor 2031->2015, CorrHistMax 126->131, HistoryThreshold 2139->2125 (+2.61 +/- 5.74 Elo / +4.89 nElo, +30 net wins, LOS 81.33%).",
+      "draw_rate": 0.574,
+      "nelo": 4.89,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        17,
+        470,
+        1011,
+        470,
+        32
+      ]
     }
   }
 }

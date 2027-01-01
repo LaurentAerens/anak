@@ -104,17 +104,17 @@ WEAKNESS_PARAMETERS: List[SpsaParam] = [
     ),
 ]
 
-# Batch B: History Dynamics & Correction History (synced to v2.0.32)
+# Batch B: History Dynamics & Correction History (synced to v2.0.36)
 BATCH_B_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="HistoryBonusSlope", default=300.0, min_val=100.0, max_val=600.0, c=25.0, a=1000.0),
-    SpsaParam(name="HistoryBonusOffset", default=250.0, min_val=0.0, max_val=600.0, c=25.0, a=1000.0),
-    SpsaParam(name="HistoryMaxBonus", default=2000.0, min_val=500.0, max_val=4000.0, c=150.0, a=25000.0),
-    SpsaParam(name="HistoryMaxMalus", default=2000.0, min_val=400.0, max_val=3000.0, c=150.0, a=25000.0),
+    SpsaParam(name="HistoryBonusSlope", default=298.0, min_val=100.0, max_val=600.0, c=25.0, a=1000.0),
+    SpsaParam(name="HistoryBonusOffset", default=251.0, min_val=0.0, max_val=600.0, c=25.0, a=1000.0),
+    SpsaParam(name="HistoryMaxBonus", default=1995.0, min_val=500.0, max_val=4000.0, c=150.0, a=25000.0),
+    SpsaParam(name="HistoryMaxMalus", default=2011.0, min_val=400.0, max_val=3000.0, c=150.0, a=25000.0),
     SpsaParam(name="HighMarginHistoryThreshold", default=140.0, min_val=40.0, max_val=350.0, c=15.0, a=350.0),
     SpsaParam(name="FailLowParentBonusPct", default=25.0, min_val=0.0, max_val=100.0, c=5.0, a=80.0),
-    SpsaParam(name="CorrHistDivisor", default=2031.0, min_val=512.0, max_val=8192.0, c=128.0, a=15000.0),
-    SpsaParam(name="CorrHistMax", default=126.0, min_val=16.0, max_val=256.0, c=8.0, a=1000.0),
-    SpsaParam(name="HistoryThreshold", default=2139.0, min_val=1000.0, max_val=3500.0, c=120.0, a=15000.0),
+    SpsaParam(name="CorrHistDivisor", default=2015.0, min_val=512.0, max_val=8192.0, c=128.0, a=15000.0),
+    SpsaParam(name="CorrHistMax", default=131.0, min_val=16.0, max_val=256.0, c=8.0, a=1000.0),
+    SpsaParam(name="HistoryThreshold", default=2125.0, min_val=1000.0, max_val=3500.0, c=120.0, a=15000.0),
 ]
 
 # Batch Corr: Pawn Correction History Dynamics

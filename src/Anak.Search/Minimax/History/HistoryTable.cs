@@ -132,8 +132,8 @@ public sealed class HistoryTable
 
     public static int BonusSlope { get; set; } = SearchHeuristics.TunedHistoryBonusSlope;
     public static int BonusOffset { get; set; } = SearchHeuristics.TunedHistoryBonusOffset;
-    public static int MaxBonus { get; set; } = 2000;
-    public static int MaxMalus { get; set; } = 2000;
+    public static int MaxBonus { get; set; } = 1995;
+    public static int MaxMalus { get; set; } = 2011;
 
     /// <summary>
     /// Computes history bonus based on search depth.

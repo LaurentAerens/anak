@@ -333,8 +333,8 @@ public sealed class UciOptionRegistry
         QsSeeHistDiv = new SpinOption("QsSeeHistDiv", defaultValue: SearchHeuristics.TunedQsSeeHistDiv, min: 8, max: 256);
         HistoryBonusSlope = new SpinOption("HistoryBonusSlope", defaultValue: SearchHeuristics.TunedHistoryBonusSlope, min: 50, max: 800);
         HistoryBonusOffset = new SpinOption("HistoryBonusOffset", defaultValue: SearchHeuristics.TunedHistoryBonusOffset, min: 0, max: 800);
-        HistoryMaxBonus = new SpinOption("HistoryMaxBonus", defaultValue: 2000, min: 200, max: 5000);
-        HistoryMaxMalus = new SpinOption("HistoryMaxMalus", defaultValue: 2000, min: 200, max: 5000);
+        HistoryMaxBonus = new SpinOption("HistoryMaxBonus", defaultValue: 1995, min: 200, max: 5000);
+        HistoryMaxMalus = new SpinOption("HistoryMaxMalus", defaultValue: 2011, min: 200, max: 5000);
         HighMarginHistoryThreshold = new SpinOption("HighMarginHistoryThreshold", defaultValue: SearchHeuristics.TunedHighMarginHistoryThreshold, min: 40, max: 400);
         FailLowParentBonusPct = new SpinOption("FailLowParentBonusPct", defaultValue: SearchHeuristics.TunedFailLowParentBonusPct, min: 0, max: 100);
         CorrHistDivisor = new SpinOption("CorrHistDivisor", defaultValue: SearchHeuristics.TunedCorrHistDivisor, min: 256, max: 8192);

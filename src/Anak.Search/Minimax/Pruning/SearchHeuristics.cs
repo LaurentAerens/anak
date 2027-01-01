@@ -23,13 +23,13 @@ public static class SearchHeuristics
     public const int TunedRfpMargin = 76;           // v2.0.32: 75, SPSA core: 76
     public const int TunedNmpBase = 5;              // v2.0.32: 4, SPSA core: 5
     public const int TunedAspirationDelta = 11;     // v2.0.32: 12, SPSA core: 11
-    public const int TunedHistoryThreshold = 2139;  // default: 2101, SPSA-tuned: 2139 (SearchRoot LMR)
+    public const int TunedHistoryThreshold = 2125;  // v2.0.35: 2139, SPSA history: 2125
     public const int TunedRfpImprovingMultiplier = 108; // v1.3.35: 109, SPSA core: 108
     public const int TunedSingularMargin = 4;           // v2.0.34: 6, SPSA extensions: 4
     public const int TunedQsDeltaMargin = 192;          // v2.0.33: 190, SPSA pruning: 192
     public const int TunedQsSeeHistDiv = 58;            // v2.0.33: 64, SPSA pruning: 58
-    public const int TunedCorrHistDivisor = 2031;       // v1.1.x: 2028, v1.2.0 SPSA: 2031
-    public const int TunedCorrHistMax = 126;           // v1.1.x: 110, v1.2.0 SPSA: 126
+    public const int TunedCorrHistDivisor = 2015;       // v2.0.35: 2031, SPSA history: 2015
+    public const int TunedCorrHistMax = 131;           // v2.0.35: 126, SPSA history: 131
     public const int TunedFutilityMarginD1D2 = 144;    // v2.0.33: 149, SPSA pruning: 144
     public const int TunedFutilityMarginD3 = 127;      // v2.0.33: 125, SPSA pruning: 127
     public const int TunedExtFutilityBase = 121;       // v2.0.33: 120, SPSA pruning: 121
@@ -53,9 +53,9 @@ public static class SearchHeuristics
     public const int TunedLmrOpponentWorsening = 248;  // v1.3.33: opponentWorsening fractional nudge
     public const int TunedLmrStatDiv = 9;              // v1.3.26: statScore / 9
 
-    // History dynamics (v1.3.28, v1.3.31)
-    public const int TunedHistoryBonusSlope = 300;     // HistoryTable.CalculateBonus: slope * depth - offset
-    public const int TunedHistoryBonusOffset = 250;
+    // History dynamics (v1.3.28, v1.3.31, v2.0.35 SPSA history)
+    public const int TunedHistoryBonusSlope = 298;     // HistoryTable.CalculateBonus: slope * depth - offset
+    public const int TunedHistoryBonusOffset = 251;
     public const int TunedHighMarginHistoryThreshold = 140; // v1.3.28: score > beta + threshold
     public const int TunedFailLowParentBonusPct = 25;       // v1.3.31: bonus >> 2 (25%)
 
