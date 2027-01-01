@@ -60,28 +60,28 @@ DEFAULT_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="ScoreDropThreshold", default=45.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# High-impact Core Search Heuristics (all live at 1 thread, synced to v1.3.35)
+# High-impact Core Search Heuristics (all live at 1 thread, synced to v2.0.33)
 CORE_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="LmrBase", default=82.0, min_val=40.0, max_val=150.0, c=3.0, a=60.0),
-    SpsaParam(name="LmrDivision", default=224.0, min_val=140.0, max_val=350.0, c=6.0, a=120.0),
-    SpsaParam(name="RfpMargin", default=75.0, min_val=40.0, max_val=140.0, c=3.0, a=60.0),
+    SpsaParam(name="LmrBase", default=83.0, min_val=40.0, max_val=150.0, c=3.0, a=60.0),
+    SpsaParam(name="LmrDivision", default=220.0, min_val=140.0, max_val=350.0, c=6.0, a=120.0),
+    SpsaParam(name="RfpMargin", default=76.0, min_val=40.0, max_val=140.0, c=3.0, a=60.0),
     SpsaParam(name="RfpImprovingMultiplier", default=108.0, min_val=100.0, max_val=180.0, c=4.0, a=80.0),
-    SpsaParam(name="NmpBase", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
-    SpsaParam(name="AspirationDelta", default=12.0, min_val=2.0, max_val=40.0, c=2.0, a=25.0),
+    SpsaParam(name="NmpBase", default=5.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="AspirationDelta", default=11.0, min_val=2.0, max_val=40.0, c=2.0, a=25.0),
 ]
 
-# Fractional 1024-Scaled LMR Parameters (v1.3.26, v1.3.27, v1.3.33)
+# Fractional 1024-Scaled LMR Parameters (synced to v2.0.33)
 LMR_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="LmrBase", default=82.0, min_val=40.0, max_val=150.0, c=3.0, a=60.0),
-    SpsaParam(name="LmrDivision", default=224.0, min_val=140.0, max_val=350.0, c=6.0, a=120.0),
-    SpsaParam(name="LmrPv", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
-    SpsaParam(name="LmrImproving", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
-    SpsaParam(name="LmrCutNode", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
-    SpsaParam(name="LmrTtCapture", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
-    SpsaParam(name="LmrCounterMove", default=1024.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
-    SpsaParam(name="LmrKingRing", default=512.0, min_val=0.0, max_val=1536.0, c=64.0, a=8000.0),
-    SpsaParam(name="LmrOpponentWorsening", default=256.0, min_val=0.0, max_val=1024.0, c=48.0, a=4500.0),
-    SpsaParam(name="LmrStatDiv", default=8.0, min_val=2.0, max_val=24.0, c=1.0, a=10.0),
+    SpsaParam(name="LmrBase", default=83.0, min_val=40.0, max_val=150.0, c=3.0, a=60.0),
+    SpsaParam(name="LmrDivision", default=220.0, min_val=140.0, max_val=350.0, c=6.0, a=120.0),
+    SpsaParam(name="LmrPv", default=1000.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrImproving", default=1039.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrCutNode", default=1014.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrTtCapture", default=1050.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrCounterMove", default=1026.0, min_val=0.0, max_val=2048.0, c=96.0, a=15000.0),
+    SpsaParam(name="LmrKingRing", default=536.0, min_val=0.0, max_val=1536.0, c=64.0, a=8000.0),
+    SpsaParam(name="LmrOpponentWorsening", default=248.0, min_val=0.0, max_val=1024.0, c=48.0, a=4500.0),
+    SpsaParam(name="LmrStatDiv", default=9.0, min_val=2.0, max_val=24.0, c=1.0, a=10.0),
 ]
 
 # Extensions, IIR & Singular Search Parameters (v1.3.29, v1.3.30)
@@ -89,7 +89,7 @@ EXTENSIONS_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="IirMinDepth", default=4.0, min_val=2.0, max_val=8.0, c=0.5, a=5.0),
     SpsaParam(name="IirDepthDiff", default=4.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
     SpsaParam(name="SingularMargin", default=6.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
-    SpsaParam(name="NmpBase", default=4.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
+    SpsaParam(name="NmpBase", default=5.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
 ]
 
 # Weakness Remediation Parameters (Syzygy Probing)
@@ -104,7 +104,7 @@ WEAKNESS_PARAMETERS: List[SpsaParam] = [
     ),
 ]
 
-# Batch B: History Dynamics & Correction History (v1.3.28, v1.3.31, synced to v1.3.35)
+# Batch B: History Dynamics & Correction History (synced to v2.0.32)
 BATCH_B_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="HistoryBonusSlope", default=300.0, min_val=100.0, max_val=600.0, c=25.0, a=1000.0),
     SpsaParam(name="HistoryBonusOffset", default=250.0, min_val=0.0, max_val=600.0, c=25.0, a=1000.0),
@@ -114,6 +114,7 @@ BATCH_B_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="FailLowParentBonusPct", default=25.0, min_val=0.0, max_val=100.0, c=5.0, a=80.0),
     SpsaParam(name="CorrHistDivisor", default=2031.0, min_val=512.0, max_val=8192.0, c=128.0, a=15000.0),
     SpsaParam(name="CorrHistMax", default=126.0, min_val=16.0, max_val=256.0, c=8.0, a=1000.0),
+    SpsaParam(name="HistoryThreshold", default=2139.0, min_val=1000.0, max_val=3500.0, c=120.0, a=15000.0),
 ]
 
 # Batch Corr: Pawn Correction History Dynamics
@@ -135,7 +136,7 @@ TIME_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="ScoreDropThreshold", default=41.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# TimeNet Neural Time Management Parameters (synced to v2.0.15 warm-TT SPSA)
+# TimeNet Neural Time Management Parameters (synced to v2.0.32)
 TIMENET_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="SoftScaleClampMin", default=65.0, min_val=35.0, max_val=95.0, c=5.0, a=100.0),
     SpsaParam(name="SoftScaleClampMax", default=161.0, min_val=110.0, max_val=230.0, c=8.0, a=180.0),
@@ -145,13 +146,14 @@ TIMENET_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="TimeNetFlipScale", default=123.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
     SpsaParam(name="TimeNetScoreDropScale", default=115.0, min_val=102.0, max_val=180.0, c=6.0, a=140.0),
     SpsaParam(name="TimeNetNodeFracWeight", default=50.0, min_val=0.0, max_val=120.0, c=8.0, a=180.0),
+    SpsaParam(name="ScoreDropThreshold", default=41.0, min_val=15.0, max_val=120.0, c=4.0, a=100.0),
 ]
 
-# Stage-2 StopNet Threshold Parameters (v2.0.16 defaults)
+# Stage-2 StopNet Threshold Parameters (synced to v2.0.32)
 STOPNET_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="StopNetChangeTenths", default=40.0, min_val=5.0, max_val=200.0, c=8.0, a=180.0),
+    SpsaParam(name="StopNetChangeTenths", default=0.0, min_val=0.0, max_val=200.0, c=8.0, a=180.0),
     SpsaParam(name="StopNetSoftGatePct", default=45.0, min_val=10.0, max_val=95.0, c=6.0, a=140.0),
-    SpsaParam(name="StopNetDoomedPct", default=100.0, min_val=60.0, max_val=160.0, c=8.0, a=180.0),
+    SpsaParam(name="StopNetDoomedPct", default=85.0, min_val=50.0, max_val=160.0, c=8.0, a=180.0),
 ]
 
 # PruneNet v3 Guarded Extended RFP Parameters

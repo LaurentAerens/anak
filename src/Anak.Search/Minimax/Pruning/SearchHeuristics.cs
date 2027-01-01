@@ -17,12 +17,12 @@ public static class SearchHeuristics
     public const int MaxLmrDepth = 128;
     public const int MaxLmrMoves = 128;
 
-    // SPSA Tuned Search Parameters (from live engine self-play on v1.2.21 - v1.3.35)
-    public const int TunedLmrBase = 84;             // v1.3.36: 82, SPSA lmr: 84
-    public const int TunedLmrDivision = 225;        // v1.3.36: 224, SPSA lmr: 225
-    public const int TunedRfpMargin = 75;           // v1.2.21: 74, SPSA: 75
-    public const int TunedNmpBase = 4;              // v1.2.21: 3, SPSA: 4
-    public const int TunedAspirationDelta = 12;     // v1.3.35: 8, SPSA core: 12
+    // SPSA Tuned Search Parameters (from live engine self-play on v1.2.21 - v2.0.32)
+    public const int TunedLmrBase = 83;             // v2.0.32: 84, SPSA core: 83
+    public const int TunedLmrDivision = 220;        // v2.0.32: 225, SPSA core: 220
+    public const int TunedRfpMargin = 76;           // v2.0.32: 75, SPSA core: 76
+    public const int TunedNmpBase = 5;              // v2.0.32: 4, SPSA core: 5
+    public const int TunedAspirationDelta = 11;     // v2.0.32: 12, SPSA core: 11
     public const int TunedHistoryThreshold = 2139;  // default: 2101, SPSA-tuned: 2139 (SearchRoot LMR)
     public const int TunedRfpImprovingMultiplier = 108; // v1.3.35: 109, SPSA core: 108
     public const int TunedSingularMargin = 6;           // default: 6
