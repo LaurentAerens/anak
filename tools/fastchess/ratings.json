@@ -2506,6 +2506,82 @@
         532,
         36
       ]
+    },
+    "v2.0.27": {
+      "version": "v2.0.27",
+      "date": "2026-12-31",
+      "estimated_elo": 3687,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.26 (Known Elo: 3682)",
+      "score": "2026.0 / 4000",
+      "wins": 846,
+      "losses": 794,
+      "draws": 2360,
+      "perf_percent": 50.65,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.26_20261231_031147.pgn",
+      "notes": "PruneNet v1 (APRN) embedded 4.6 KB SIMD MLP for Guarded Extended RFP at depth 7..8 (+4.52 +/- 5.63 Elo / +8.63 nElo, +52 net wins, LOS 94.20%, 0% NPS tax).",
+      "draw_rate": 0.59,
+      "nelo": 8.63
+    },
+    "v2.0.28": {
+      "version": "v2.0.28",
+      "date": "2026-12-31",
+      "estimated_elo": 3689,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.26 (Known Elo: 3682)",
+      "score": "2011.5 / 4000",
+      "wins": 876,
+      "losses": 853,
+      "draws": 2271,
+      "perf_percent": 50.29,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.26_20261231_072320.pgn",
+      "notes": "CorrectionHistory volatility LMR guard distilled from PruneNet feature attribution (+2.00 +/- 5.60 Elo / +3.84 nElo, +23 net wins, LOS 75.79%, 0% NPS cost).",
+      "draw_rate": 0.568,
+      "nelo": 3.84
+    },
+    "v2.0.29": {
+      "version": "v2.0.29",
+      "date": "2026-12-31",
+      "estimated_elo": 3692,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.28 (Known Elo: 3689)",
+      "score": "2018.5 / 4000",
+      "wins": 896,
+      "losses": 859,
+      "draws": 2245,
+      "perf_percent": 50.46,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.28_20261231_124929.pgn",
+      "notes": "PruneNet v2 Stockfish-Teacher tactical-trap veto (35k train + 10k val boundary nodes relabeled by Stockfish, -56% SF traps, +3.21 +/- 5.63 Elo / +6.14 nElo, +37 net wins, LOS 86.83%).",
+      "draw_rate": 0.561,
+      "nelo": 6.14
+    },
+    "v2.0.30": {
+      "version": "v2.0.30",
+      "date": "2027-01-01",
+      "estimated_elo": 3696,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.29 (Known Elo: 3692)",
+      "score": "2023.0 / 4000",
+      "wins": 874,
+      "losses": 828,
+      "draws": 2298,
+      "perf_percent": 50.58,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.29_20261231_182728.pgn",
+      "notes": "PruneNet v3 (Exact-Beta Stockfish-Teacher veto on 5.12M Round-2 telemetry records + PruneNet UCI SpinOptions; +4.00 +/- 5.58 Elo / +7.71 nElo, +46 net wins, LOS 91.99%).",
+      "draw_rate": 0.575,
+      "nelo": 7.71,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        26,
+        411,
+        1079,
+        459,
+        25
+      ]
     }
   }
 }
