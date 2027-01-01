@@ -2582,6 +2582,31 @@
         459,
         25
       ]
+    },
+    "v2.0.31": {
+      "version": "v2.0.31",
+      "date": "2027-01-01",
+      "estimated_elo": 3700,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.30 (Known Elo: 3696)",
+      "score": "2022.0 / 4000",
+      "wins": 894,
+      "losses": 850,
+      "draws": 2256,
+      "perf_percent": 50.55,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.30_20270101_071439.pgn",
+      "notes": "NNUE |mlpRaw| nonlinear-tension LMR guard: expose Dual-Head MLP residual (fullCp - skipCp) and reduce fractional LMR by -512 when depth >= 5 and |mlpResidual| >= 60 (+3.82 +/- 5.67 Elo / +7.26 nElo, +44 net wins, LOS 90.70%, 0% NPS cost).",
+      "draw_rate": 0.564,
+      "nelo": 7.26,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        19,
+        449,
+        1027,
+        479,
+        26
+      ]
     }
   }
 }

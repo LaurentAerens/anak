@@ -50,7 +50,10 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
     private string _nnueDirectory = "./networks";
     private int _mlpThreshold = 350;
     private int _searchMlpThreshold = 350;
+    private int _lastMlpResidualCp;
     private SyzygyTablebase? _tablebase;
+
+    public int LastMlpResidualCp => _lastMlpResidualCp;
 
     public int MlpThreshold
     {
@@ -367,9 +370,11 @@ public sealed unsafe class MultiTierNnueEvaluator : IIncrementalEvaluator, IDisp
 
                 short* whiteAcc = _stackAcc + ((nint)meta.Slot * 2 * dim);
                 int bucket = NnueInference.GetV2OutputBucket(in board, weights.OutputBuckets);
+                int mlpRes = 0;
                 int scoreCp = weights.IsDualHead
-                    ? NnueInference.EvaluateDualHead(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket, _searchMlpThreshold)
+                    ? NnueInference.EvaluateDualHead(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket, _searchMlpThreshold, out mlpRes)
                     : NnueInference.EvaluateV2(whiteAcc, whiteAcc + dim, weights, board.SideToMove, bucket);
+                _lastMlpResidualCp = mlpRes;
                 return new Value(ScaleByHalfmoveClock(scoreCp, board.HalfmoveClock));
             }
         }

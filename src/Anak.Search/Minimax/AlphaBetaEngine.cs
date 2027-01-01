@@ -2567,6 +2567,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             int staticEval = -Value.InfiniteValue;
             int rawEval = -Value.InfiniteValue;
             int eval = -Value.InfiniteValue;
+            int mlpResidual = 0;
             if (!inCheck)
             {
                 if (ttHit && entry.StaticEval != short.MinValue)
@@ -2576,6 +2577,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 else
                 {
                     rawEval = _evaluator.Evaluate(in board).Raw;
+                    mlpResidual = _evaluator.LastMlpResidualCp;
                 }
                 staticEval = _correctionHistory.GetAdjustedEval(in board, prev1Piece, prev1To, prev2Piece, prev2To, rawEval);
                 eval = staticEval;
@@ -3019,6 +3021,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                             // CorrectionHistory volatility LMR guard: reduce less when corrHist strongly disagrees with raw NNUE
                             if (depth >= 5 && rawEval != -Value.InfiniteValue && Math.Abs(staticEval - rawEval) >= 60)
+                            {
+                                rScaled -= 512;
+                            }
+
+                            // NNUE nonlinear-tension LMR guard: reduce less when MLP strongly disagrees with linear Skip head
+                            if (depth >= 5 && Math.Abs(mlpResidual) >= 60)
                             {
                                 rScaled -= 512;
                             }

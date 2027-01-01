@@ -306,6 +306,17 @@ public static unsafe class NnueInference
         Color sideToMove,
         int outputBucket,
         int mlpThreshold = 0)
+        => EvaluateDualHead(whiteAcc, blackAcc, weights, sideToMove, outputBucket, mlpThreshold, out _);
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static int EvaluateDualHead(
+        short* whiteAcc,
+        short* blackAcc,
+        NnueWeights weights,
+        Color sideToMove,
+        int outputBucket,
+        int mlpThreshold,
+        out int mlpResidualCp)
     {
         short* ourAcc = sideToMove == Color.White ? whiteAcc : blackAcc;
         short* theirAcc = sideToMove == Color.White ? blackAcc : whiteAcc;
@@ -322,6 +333,7 @@ public static unsafe class NnueInference
 
         if (mlpThreshold > 0 && Math.Abs(skipCp) >= mlpThreshold)
         {
+            mlpResidualCp = 0;
             return skipCp;
         }
 
@@ -335,7 +347,9 @@ public static unsafe class NnueInference
 
         // Out: 32 -> 1
         int mlpRaw = ComputeDualHeadOut(l2, b.MlpOutWeights);
-        return ((skipRaw + mlpRaw) * NnueConstants.V2OutputScale) >> 13;
+        int fullCp = ((skipRaw + mlpRaw) * NnueConstants.V2OutputScale) >> 13;
+        mlpResidualCp = fullCp - skipCp;
+        return fullCp;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
