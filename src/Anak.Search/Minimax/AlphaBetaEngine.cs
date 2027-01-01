@@ -1473,6 +1473,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             ulong stopPrevIterNodes = 1;
             ulong stopIterStartNodes = 0;
             int stopPrevScore = 0;
+            float prevStopChangeProb = -1.0f;
             Span<float> stopFeat = stackalloc float[StopNet.FeatureCount];
 #if STOP_TELEMETRY
             stopStaticEvalCp = _engine._evaluator.Evaluate(in board);
@@ -1574,6 +1575,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     {
                         float volScale = Math.Clamp(1.0f + _engine._timeManager.PredictedLogSoftRatio * 0.45f, 0.75f, 1.45f);
                         baseAspDelta = Math.Max(4, (int)MathF.Round(baseAspDelta * volScale));
+                    }
+                    if (prevStopChangeProb >= 0.0f)
+                    {
+                        float stopScale = Math.Clamp(0.85f + prevStopChangeProb, 0.85f, 1.45f);
+                        baseAspDelta = Math.Max(4, (int)MathF.Round(baseAspDelta * stopScale));
                     }
                     int delta = baseAspDelta + (clampedPrev * clampedPrev) / 16384;
                     int alpha = Math.Max(-Value.InfiniteValue, prevScore - delta);
@@ -1794,6 +1800,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                             stopHadFailLow,
                             stopHadFailHigh);
                         StopNetOutput stopOut = stopNet.Evaluate(stopFeat);
+                        prevStopChangeProb = stopOut.ChangeProbability;
 
                         float nextRatio = MathF.Exp(Math.Clamp(stopOut.LogNextIterRatio, -1.0f, 2.5f));
                         long predNextIterMs;

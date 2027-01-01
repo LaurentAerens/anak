@@ -2607,6 +2607,31 @@
         479,
         26
       ]
+    },
+    "v2.0.32": {
+      "version": "v2.0.32",
+      "date": "2027-01-01",
+      "estimated_elo": 3701,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.31 (Known Elo: 3700)",
+      "score": "2008.5 / 4000",
+      "wins": 852,
+      "losses": 835,
+      "draws": 2313,
+      "perf_percent": 50.21,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.31_20270101_083939.pgn",
+      "notes": "StopNet ChangeProbability-adaptive next-ply aspiration window scaling (0.85 + P(change) clamped [0.85, 1.45]; +1.48 +/- 5.70 Elo / +2.79 nElo, +17 net wins, LOS 69.42%, 0% NPS cost).",
+      "draw_rate": 0.578,
+      "nelo": 2.79,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        22,
+        464,
+        1011,
+        481,
+        22
+      ]
     }
   }
 }
