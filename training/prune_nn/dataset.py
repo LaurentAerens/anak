@@ -58,7 +58,7 @@ RECORD_DTYPE = np.dtype(
         ("cut_node", "u1"),
         ("outcome", "u1"),
         ("pruned_by", "u1"),
-        ("reserved", "<u2"),
+        ("beta", "<i2"),
         ("subtree_nodes", "<i4"),
         ("deep_margin", "<i4"),
         ("sample_prob", "<f4"),

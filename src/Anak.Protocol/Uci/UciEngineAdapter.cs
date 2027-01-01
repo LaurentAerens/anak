@@ -144,6 +144,10 @@ public sealed class UciEngineAdapter
         _alphaBetaEngine.StopNetChangeTenths = _options.StopNetChangeTenths.Value;
         _alphaBetaEngine.StopNetSoftGatePct = _options.StopNetSoftGatePct.Value;
         _alphaBetaEngine.StopNetDoomedPct = _options.StopNetDoomedPct.Value;
+        _alphaBetaEngine.PruneNetRfpMargin = _options.PruneNetRfpMargin.Value;
+        _alphaBetaEngine.PruneNetRfpReturnSub = _options.PruneNetRfpReturnSub.Value;
+        _alphaBetaEngine.PruneNetRfpLogitHundredths = _options.PruneNetRfpLogitHundredths.Value;
+        _alphaBetaEngine.PruneNetMinPly = _options.PruneNetMinPly.Value;
 
         _options.LmrBase.ValueChanged += val => _alphaBetaEngine.LmrBase = val;
         _options.LmrDivision.ValueChanged += val => _alphaBetaEngine.LmrDivision = val;
@@ -204,6 +208,10 @@ public sealed class UciEngineAdapter
         _options.StopNetChangeTenths.ValueChanged += val => _alphaBetaEngine.StopNetChangeTenths = val;
         _options.StopNetSoftGatePct.ValueChanged += val => _alphaBetaEngine.StopNetSoftGatePct = val;
         _options.StopNetDoomedPct.ValueChanged += val => _alphaBetaEngine.StopNetDoomedPct = val;
+        _options.PruneNetRfpMargin.ValueChanged += val => _alphaBetaEngine.PruneNetRfpMargin = val;
+        _options.PruneNetRfpReturnSub.ValueChanged += val => _alphaBetaEngine.PruneNetRfpReturnSub = val;
+        _options.PruneNetRfpLogitHundredths.ValueChanged += val => _alphaBetaEngine.PruneNetRfpLogitHundredths = val;
+        _options.PruneNetMinPly.ValueChanged += val => _alphaBetaEngine.PruneNetMinPly = val;
 #if TIME_TELEMETRY
         _options.TimeTelemetryPath.ValueChanged += OnTimeTelemetryPathChanged;
         _options.TimeTelemetryJitterPct.ValueChanged += val =>

@@ -154,6 +154,14 @@ STOPNET_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="StopNetDoomedPct", default=100.0, min_val=60.0, max_val=160.0, c=8.0, a=180.0),
 ]
 
+# PruneNet v3 Guarded Extended RFP Parameters
+PRUNENET_PARAMETERS: List[SpsaParam] = [
+    SpsaParam(name="PruneNetRfpMargin", default=250.0, min_val=120.0, max_val=420.0, c=25.0, a=1200.0),
+    SpsaParam(name="PruneNetRfpReturnSub", default=250.0, min_val=100.0, max_val=420.0, c=25.0, a=1200.0),
+    SpsaParam(name="PruneNetRfpLogitHundredths", default=147.0, min_val=60.0, max_val=300.0, c=20.0, a=900.0),
+    SpsaParam(name="PruneNetMinPly", default=3.0, min_val=1.0, max_val=6.0, c=0.5, a=4.0),
+]
+
 # Unified Search & Pruning Retune Suite (synced to v1.3.35 defaults)
 V1221_SEARCH_PARAMETERS: List[SpsaParam] = [
     SpsaParam("LmrBase", default=81.0, min_val=40.0, max_val=150.0, c=4.0, a=80.0),
@@ -876,7 +884,7 @@ def parse_args():
     parser.add_argument("--engine", type=str, choices=["anak", "zanak"], default="anak",
                         help="Engine to tune: 'anak' (default) or 'zanak'")
     parser.add_argument("--zanak", type=str, default=None, help="Path to Zanak binary")
-    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "timenet", "stopnet", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
+    parser.add_argument("--batch", type=str, choices=["core", "lmr", "extensions", "history", "pruning", "v1221_search", "b", "corr", "time", "timenet", "stopnet", "prunenet", "search", "bcd", "all", "weakness", "history_pruning", "zanak_time", "zanak_curve", "zanak_search", "zanak_pickup", "zanak_all"], default="core",
                         help="Parameter batch to tune ('core', 'lmr', 'extensions', 'history', 'pruning', 'v1221_search', 'b', 'corr', 'time', 'search', 'bcd', 'all', 'weakness', 'history_pruning', 'zanak_*')")
     parser.add_argument("--param", type=str, default=None, help="Tune a single parameter by name (e.g. --param HistoryPruningThreshold)")
     parser.add_argument("--openings", type=str, default=None, help="Path to openings.epd suite")
@@ -939,6 +947,8 @@ def main():
         param_set = TIMENET_PARAMETERS
     elif args.batch == "stopnet":
         param_set = STOPNET_PARAMETERS
+    elif args.batch == "prunenet":
+        param_set = PRUNENET_PARAMETERS
     elif args.batch == "bcd":
         param_set = BATCH_BCD_PARAMETERS
     elif args.batch == "search":

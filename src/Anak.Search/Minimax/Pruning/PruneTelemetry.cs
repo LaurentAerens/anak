@@ -35,7 +35,7 @@ public unsafe struct PruneTelemetryRecord
     public byte CutNode;         // 67 (0 or 1)
     public byte Outcome;         // 68 (0=FailLow, 1=FailHigh, 2=Exact)
     public byte PrunedBy;        // 69 (0=NormalExit, 1=NMP, 2=ProbCut, 3=SingularBeta, 4=LoopCutoff)
-    public ushort Reserved;      // 70..71
+    public short Beta;           // 70..71 (exact signed beta, always within [-MateBound, +MateBound])
     public int SubtreeNodes;     // 72..75
     public int DeepMargin;       // 76..79 (bestScore - beta)
     public float SampleProb;     // 80..83 (p_keep in (0, 1], importance weight = 1 / SampleProb)

@@ -298,6 +298,10 @@ public sealed class UciOptionRegistry
     public SpinOption StopNetChangeTenths { get; }
     public SpinOption StopNetSoftGatePct { get; }
     public SpinOption StopNetDoomedPct { get; }
+    public SpinOption PruneNetRfpMargin { get; }
+    public SpinOption PruneNetRfpReturnSub { get; }
+    public SpinOption PruneNetRfpLogitHundredths { get; }
+    public SpinOption PruneNetMinPly { get; }
 #if TIME_TELEMETRY
     public StringOption TimeTelemetryPath { get; }
     public SpinOption TimeTelemetryJitterPct { get; }
@@ -369,6 +373,10 @@ public sealed class UciOptionRegistry
         StopNetChangeTenths = new SpinOption("StopNetChangeTenths", defaultValue: 0, min: 0, max: 250);
         StopNetSoftGatePct = new SpinOption("StopNetSoftGatePct", defaultValue: 45, min: 10, max: 100);
         StopNetDoomedPct = new SpinOption("StopNetDoomedPct", defaultValue: 85, min: 50, max: 180);
+        PruneNetRfpMargin = new SpinOption("PruneNetRfpMargin", defaultValue: 250, min: 100, max: 450);
+        PruneNetRfpReturnSub = new SpinOption("PruneNetRfpReturnSub", defaultValue: 250, min: 80, max: 450);
+        PruneNetRfpLogitHundredths = new SpinOption("PruneNetRfpLogitHundredths", defaultValue: 147, min: 50, max: 350);
+        PruneNetMinPly = new SpinOption("PruneNetMinPly", defaultValue: 3, min: 1, max: 6);
 #if TIME_TELEMETRY
         TimeTelemetryPath = new StringOption("TimeTelemetryPath", defaultValue: string.Empty);
         TimeTelemetryJitterPct = new SpinOption("TimeTelemetryJitterPct", defaultValue: 0, min: 0, max: 50);
@@ -438,6 +446,10 @@ public sealed class UciOptionRegistry
         Register(StopNetChangeTenths);
         Register(StopNetSoftGatePct);
         Register(StopNetDoomedPct);
+        Register(PruneNetRfpMargin);
+        Register(PruneNetRfpReturnSub);
+        Register(PruneNetRfpLogitHundredths);
+        Register(PruneNetMinPly);
 #if TIME_TELEMETRY
         Register(TimeTelemetryPath);
         Register(TimeTelemetryJitterPct);

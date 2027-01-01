@@ -453,6 +453,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
         set => _timeManager.StopNetDoomedPct = value;
     }
 
+    public int PruneNetRfpMargin { get; set; } = 250;
+    public int PruneNetRfpReturnSub { get; set; } = 250;
+    public int PruneNetRfpLogitHundredths { get; set; } = 147;
+    public int PruneNetMinPly { get; set; } = 3;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetLmrReduction(int depth, int moveIndex)
     {
@@ -1199,6 +1204,7 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             rec.Depth = (byte)Math.Clamp(depth, 0, 255);
             rec.Ply = (byte)Math.Clamp(ply, 0, 255);
             rec.CutNode = cutNode ? (byte)1 : (byte)0;
+            rec.Beta = (short)Math.Clamp(beta, short.MinValue, short.MaxValue);
             rec.SearchId = _currentPruneSearchId;
 
             bool hasPrev1 = ply >= 1 && !_stack[ply - 1].InCheck && _stack[ply - 1].StaticEval != -Value.InfiniteValue;
@@ -2661,12 +2667,14 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
             float openness = -1.0f;
 
-            // 6c. Guarded Extended RFP (depth 7..8, ply >= 3) via PruneNet (APRN)
+#if !PRUNE_TELEMETRY
+            // 6c. Guarded Extended RFP (depth 7..8, ply >= PruneNetMinPly) via PruneNet (APRN)
             PruneNet? pruneNet = _engine._pruneNet;
+            int pnMargin = _engine.PruneNetRfpMargin;
             if (pruneNet != null &&
                 !isPv && !inCheck &&
-                (depth == 7 || depth == 8) && ply >= 3 &&
-                eval >= beta + 250 &&
+                (depth == 7 || depth == 8) && ply >= _engine.PruneNetMinPly &&
+                eval >= beta + pnMargin &&
                 _stack[ply].ExcludedMove.IsNull &&
                 Math.Abs(beta) < TTEntry.MateBound &&
                 SearchHeuristics.HasNonPawnMaterial(in board, board.SideToMove))
@@ -2674,11 +2682,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 PruneNetOutput pOut = EvaluatePruneNet(
                     pruneNet, in board, depth, ply, beta, eval, staticEval, rawEval,
                     cutNode, improving, opponentWorsening, ttHit, in entry, ttScore);
-                if (pOut.LogitFailHigh >= 1.47f)
+                if (pOut.LogitFailHigh >= _engine.PruneNetRfpLogitHundredths * 0.01f)
                 {
-                    return eval - 250;
+                    return eval - _engine.PruneNetRfpReturnSub;
                 }
             }
+#endif
 
 #if PRUNE_TELEMETRY
             bool logPruneNode = false;
