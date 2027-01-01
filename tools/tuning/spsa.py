@@ -84,11 +84,11 @@ LMR_PARAMETERS: List[SpsaParam] = [
     SpsaParam(name="LmrStatDiv", default=9.0, min_val=2.0, max_val=24.0, c=1.0, a=10.0),
 ]
 
-# Extensions, IIR & Singular Search Parameters (v1.3.29, v1.3.30)
+# Extensions, IIR & Singular Search Parameters (synced to v2.0.35)
 EXTENSIONS_PARAMETERS: List[SpsaParam] = [
-    SpsaParam(name="IirMinDepth", default=4.0, min_val=2.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="IirMinDepth", default=3.0, min_val=2.0, max_val=8.0, c=0.5, a=5.0),
     SpsaParam(name="IirDepthDiff", default=4.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
-    SpsaParam(name="SingularMargin", default=6.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
+    SpsaParam(name="SingularMargin", default=4.0, min_val=1.0, max_val=8.0, c=0.5, a=5.0),
     SpsaParam(name="NmpBase", default=5.0, min_val=1.0, max_val=6.0, c=0.5, a=5.0),
 ]
 

@@ -25,7 +25,7 @@ public static class SearchHeuristics
     public const int TunedAspirationDelta = 11;     // v2.0.32: 12, SPSA core: 11
     public const int TunedHistoryThreshold = 2139;  // default: 2101, SPSA-tuned: 2139 (SearchRoot LMR)
     public const int TunedRfpImprovingMultiplier = 108; // v1.3.35: 109, SPSA core: 108
-    public const int TunedSingularMargin = 6;           // default: 6
+    public const int TunedSingularMargin = 4;           // v2.0.34: 6, SPSA extensions: 4
     public const int TunedQsDeltaMargin = 192;          // v2.0.33: 190, SPSA pruning: 192
     public const int TunedQsSeeHistDiv = 58;            // v2.0.33: 64, SPSA pruning: 58
     public const int TunedCorrHistDivisor = 2031;       // v1.1.x: 2028, v1.2.0 SPSA: 2031
@@ -40,7 +40,7 @@ public static class SearchHeuristics
     public const int TunedSeeQuietMargin = 32;         // v2.0.33: 35, SPSA pruning: 32
     public const int TunedRazorMargin = 300;           // v2.0.33: 301, SPSA pruning: 300
     public const int TunedProbCutMargin = 181;         // v2.0.33: 180, SPSA pruning: 181
-    public const int TunedIirMinDepth = 4;             // v1.3.30: IIR min depth
+    public const int TunedIirMinDepth = 3;             // v2.0.34: 4, SPSA extensions: 3
     public const int TunedIirDepthDiff = 4;            // v1.3.30: IIR stale TT entry depth gap
 
     // Fractional 1024-scaled LMR adjustments (v1.3.26, v1.3.27, v1.3.33, SPSA lmr)

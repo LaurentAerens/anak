@@ -2682,6 +2682,31 @@
         490,
         26
       ]
+    },
+    "v2.0.35": {
+      "version": "v2.0.35",
+      "date": "2027-01-01",
+      "estimated_elo": 3717,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.0.34 (Known Elo: 3707)",
+      "score": "2058.0 / 4000",
+      "wins": 900,
+      "losses": 784,
+      "draws": 2316,
+      "perf_percent": 51.45,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.0.34_20270101_202953.pgn",
+      "notes": "Extensions SPSA retune (53 steps at 3+0.03): IirMinDepth 4->3, SingularMargin 6->4 (+10.08 +/- 5.76 Elo / +18.86 nElo, +116 net wins, LOS 99.97%).",
+      "draw_rate": 0.579,
+      "nelo": 18.86,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        25,
+        412,
+        1014,
+        520,
+        29
+      ]
     }
   }
 }
