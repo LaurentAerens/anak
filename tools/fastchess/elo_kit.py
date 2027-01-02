@@ -250,9 +250,12 @@ def calibrate_anchor_elo(
         if abs(step) < 1e-4:
             break
 
-    # Fisher information & standard error
-    fisher_info = -f_prime(current_r)
-    if fisher_info > 1e-9:
+    # Fisher information & standard error:
+    # Log-likelihood l(r) has l'(r) = scale * f_score(r) and l''(r) = scale * f_prime(r),
+    # so I(r) = -l''(r) = -scale * f_prime(r) = scale^2 * sum(n_j * e_j * (1 - e_j)).
+    scale = math.log(10.0) / 400.0
+    fisher_info = -f_prime(current_r) * scale
+    if fisher_info > 1e-12:
         se = 1.0 / math.sqrt(fisher_info)
         ci95 = 1.95996 * se
     else:

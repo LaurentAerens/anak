@@ -2675,6 +2675,8 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
             }
 
             float openness = -1.0f;
+            bool pruneNetEvaluated = false;
+            float pruneLogitFailHigh = 0.0f;
 
 #if !PRUNE_TELEMETRY
             // 6c. Guarded Extended RFP (depth 7..8, ply >= PruneNetMinPly) via PruneNet (APRN)
@@ -2691,7 +2693,9 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                 PruneNetOutput pOut = EvaluatePruneNet(
                     pruneNet, in board, depth, ply, beta, eval, staticEval, rawEval,
                     cutNode, improving, opponentWorsening, ttHit, in entry, ttScore);
-                if (pOut.LogitFailHigh >= _engine.PruneNetRfpLogitHundredths * 0.01f)
+                pruneNetEvaluated = true;
+                pruneLogitFailHigh = pOut.LogitFailHigh;
+                if (pruneLogitFailHigh >= _engine.PruneNetRfpLogitHundredths * 0.01f)
                 {
                     return eval - _engine.PruneNetRfpReturnSub;
                 }
@@ -2729,6 +2733,11 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
                     openness = 0.50f;
                 }
                 int r = SearchHeuristics.GetNmpReduction(depth, eval, beta, openness, _engine.NmpBase);
+                // PruneNet tactical-trap NMP guard: ease NMP reduction when PruneNet expects fail-low despite eval >= beta + 250
+                if (pruneNetEvaluated && pruneLogitFailHigh < 0.0f && r > 1)
+                {
+                    r--;
+                }
                 int nullDepth = depth - 1 - r;
 
                 board.MakeNullMove(out BoardState nullState);
@@ -3034,6 +3043,12 @@ public sealed class AlphaBetaEngine : ISearchEngine, IDisposable
 
                             // NNUE nonlinear-tension LMR guard: reduce less when MLP strongly disagrees with linear Skip head
                             if (depth >= 5 && Math.Abs(mlpResidual) >= 60)
+                            {
+                                rScaled -= 512;
+                            }
+
+                            // PruneNet tactical-trap LMR guard: reduce less when PruneNet expects fail-low despite eval >= beta + 250
+                            if (pruneNetEvaluated && pruneLogitFailHigh < 0.0f)
                             {
                                 rScaled -= 512;
                             }

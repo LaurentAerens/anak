@@ -133,22 +133,29 @@ class BookEntry:
         return (self.learn >> 16) & 0xFFFF
 
     @property
-    def games_won(self) -> int:
+    def half_points(self) -> int:
+        """Packed half-points (2 per win, 1 per draw, 0 per loss) in the low 16 bits."""
         return self.learn & 0xFFFF
 
     @property
+    def games_won(self) -> int:
+        """Backward-compatible alias returning floor(half_points / 2)."""
+        return self.half_points // 2
+
+    @property
     def has_valid_learn_stats(self) -> bool:
-        """True only when learn holds plausible packed (games_played, games_won) stats rather than external PolyGlot metadata."""
+        """True only when learn holds plausible packed (games_played, half_points) stats rather than external PolyGlot metadata."""
         gp = self.games_played
-        gw = self.games_won
-        return gw <= gp and gp <= 5000
+        hp = self.half_points
+        return gp > 0 and hp <= 2 * gp and gp <= 5000
 
     @property
     def win_rate(self) -> float:
+        """Expected score rate (wins + 0.5 * draws) / games_played."""
         gp = self.games_played
         if gp <= 0 or not self.has_valid_learn_stats:
             return 0.5
-        return min(1.0, max(0.0, self.games_won / gp))
+        return min(1.0, max(0.0, self.half_points / (2.0 * gp)))
 
 
 class PolyGlotBookTable:
@@ -219,14 +226,16 @@ class PolyGlotBookTable:
         new_weight = max(min_weight, min(max_weight, entry.weight + delta_weight))
         entry.weight = new_weight
 
-        # Update packed learn field: [games_played: 16 bits | games_won: 16 bits]
+        # Update packed learn field: [games_played: 16 bits | half_points: 16 bits]
+        # Half-points: win = +2, draw = +1, loss = +0 -> score = (wins + 0.5 * draws) / games
+        hp_inc = 2 if is_win else (0 if is_loss else 1)
         if entry.has_valid_learn_stats:
             gp = min(5000, entry.games_played + 1)
-            gw = min(gp, entry.games_won + (1 if is_win else 0))
+            hp = min(2 * gp, entry.half_points + hp_inc)
         else:
             gp = 1
-            gw = 1 if is_win else 0
-        entry.learn = (gp << 16) | gw
+            hp = hp_inc
+        entry.learn = (gp << 16) | hp
 
         return entry
 
@@ -237,11 +246,28 @@ class PolyGlotBookTable:
         return before - len(self.entries)
 
     def prune_blunders(self, min_games: int = 3, max_win_rate: float = 0.25) -> int:
-        """Removes entries with sufficient sample size that have an abysmal win rate."""
-        to_del = []
+        """Removes entries with sufficient sample size and an abysmal score rate, always preserving at least 1 move per position."""
+        by_key: Dict[int, List[Tuple[Tuple[int, int], BookEntry]]] = {}
         for k, v in self.entries.items():
-            if v.has_valid_learn_stats and v.games_played >= min_games and v.win_rate < max_win_rate:
-                to_del.append(k)
+            by_key.setdefault(k[0], []).append((k, v))
+
+        to_del: List[Tuple[int, int]] = []
+        for pos_entries in by_key.values():
+            if len(pos_entries) <= 1:
+                continue
+            bad = [
+                (k, v)
+                for k, v in pos_entries
+                if v.has_valid_learn_stats and v.games_played >= min_games and v.win_rate < max_win_rate
+            ]
+            if not bad:
+                continue
+            if len(bad) == len(pos_entries):
+                # Keep the single best-performing (then highest-weight) move so the position is never wiped
+                best_k = max(pos_entries, key=lambda kv: (kv[1].win_rate, kv[1].weight))[0]
+                bad = [(k, v) for k, v in bad if k != best_k]
+            to_del.extend(k for k, _ in bad)
+
         for k in to_del:
             del self.entries[k]
         return len(to_del)
