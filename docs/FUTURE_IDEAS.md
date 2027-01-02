@@ -1,140 +1,125 @@
 ﻿# Anak Engine — Future Ideas & Improvement Backlog
 
-This document maintains a living backlog of concrete architectural experiments, neural network enhancements, search optimizations, and parameter tuning initiatives for future Anak iterations.
-
----
-
-## 🧠 Category 1: Neural Networks & NNUE (Eval & Datagen)
+This document maintains a living backlog of concrete architectural experiments, neural network enhancements, search optimizations, parameter tuning initiatives, and tooling improvements for future Anak iterations.
 
 > [!IMPORTANT]
-> **Status (as of `v1.3.14`):** The multi-expert MoE (open/closed/endgame/queenless/imbalance/attack) and the micro/volatility nets were **removed in `v1.2.0`**. Anak now ships a single **Shared-FT Dual-Head NNUE (`0x0005`)**: `(16 king buckets x 768, mirrored) -> 1024 x2 -> pairwise mul -> 8 material-phase output buckets`, each with a Skip head (`1024 -> 1`) + MLP head (`1024 -> 16 -> 32 -> 1`, `MlpThreshold = 350`), trained on 1B positions via `training/cuda_v2/train_v3.cu` plus GPU hard-example mining (`mine_hard_examples.cu`). Items below that refer to experts/micro nets are marked **OBSOLETE** and kept for history. See `training/README.md`.
-
-### 1. In-Engine Self-Play Training Data Flywheel (Self-Generated Datagen)
-- **Status: PARTIALLY OUTDATED / still open.** The native datagen exists (`anak datagen`, `src/Anak.Protocol/Datagen/DatagenRunner.cs`), but current nets are trained on Stockfish-labelled data (`.v2bin` converted from SF binpacks via `training/cpp_binpack/sf_binpack_to_v2.cpp`), not engine self-play data. Self-generated data for the dual-head net remains unexplored; the 6-way expert stratification in step 3 and `train_all.py` in step 4 no longer apply (trainer is `train_v3.cu`).
-- **Background & Context:**
-  - In earlier versions, Anak's NNUE models were trained on external heterogeneous datasets (Stockfish evaluations, TCEC championship games, Leela Chess Zero self-play, and Lichess master archives).
-  - While external data provided initial bootstrapping, it introduces severe **domain shift**: Anak's internal Alpha-Beta PVS search tree, move ordering heuristics, singular extensions, and dynamic time management explore positions and evaluate branches very differently from Stockfish or Leela.
-  - In Phase 4 (`v0.0.5`), the native multi-threaded self-play engine (`anak datagen`, `DatagenRunner`, `StratifiedBinpackWriter`, `BinpackWriter`) was implemented in C#, capable of generating ~750–1,000 pos/sec per core with zero GC allocations and streaming directly into 144-byte binary pack format (`ANAKBINP`).
-- **Implementation & Next Steps:**
-  - **Closed-Loop Datagen Flywheel:**
-    1. Run high-volume self-play datagen using Anak's latest executable (`anak datagen --threads 16 --games 500000 --nodes 15000 --out-dir ./training/data/selfplay`).
-    2. Employ Syzygy 3-4-5-6 piece WDL/DTZ tablebase adjudication for rapid endgame resolution, score-drop resignation ($|\text{score}| \ge 1000\text{ cp}$ for 3 consecutive plies), and draw adjudication ($\le 10\text{ cp}$ after ply 40).
-    3. Stratify the generated positions across the 80/20 domain streams (`open.binpack`, `closed.binpack`, `endgame.binpack`, `queenless.binpack`, `attack.binpack`, `imbalance.binpack`, `volatility.binpack`, `micro.binpack`) guided by `PawnTopology.ClassifyExpert`.
-    4. Train updated NNUE networks using `training/train_all.py` on this engine-native distribution.
-    5. Benchmark the newly trained nets against the previous baseline; deploy the winner to generate the next generation of games.
+> **Status (as of `v2.0.30`, 2027-01-01):** Anak ships **4 embedded neural networks**:
+> 1. **Shared-FT Dual-Head NNUE (`0x0005`)** — `(16 king buckets × 768, mirrored) → 1024×2 → pairwise mul → 8 material-phase buckets`, Skip (`1024 → 1`) + MLP (`1024 → 16 → 32 → 1`, `MlpThreshold = 350`), trained on `1B SF + 1B Leela T76 (K=450)`.
+> 2. **`TimeNet` (`ATMN v3` 4-Head Regime-MoE)** — root time-allocation MLP (surgical Head 1 `LongFischer` updated in `v2.0.23`).
+> 3. **`StopNet` (`ASPN v2`, `64×32-screlu`)** — Head 1 doomed-iteration cutoff active (`StopNetChangeTenths = 0` in `v2.0.19`).
+> 4. **`PruneNet` v3 (`small_24×16_pruned`, 26 scalar features)** — guarded extended RFP at `d=7..8, ply>=3, eval>=beta+250, t=1.47` (`v2.0.30`).
+>
+> The old multi-expert MoE (6 experts) and `micro`/`volatility` nets were **removed in `v1.2.0`**. Legacy items referring to them are preserved at the bottom marked **OBSOLETE**.
 
 ---
 
-### 2. Targeted Fine-Tuning on Misevaluated Positions (Weakness Finder & Oracle Auditor)
-- **Status: PARTIALLY DONE.** Weakness-guided fine-tunes (ST9, multi-opponent DuckDB) were validated in `v1.2.17`/`v1.2.18`; the project then moved to pure Stockfish convergence + GPU hard-example mining (`v1.2.19`, `v1.2.21`, and for the dual-head net `v1.3.5`). Expert-specific exports (`--expert Closed`) are obsolete.
-- **Background & Context:**
-  - The `tools/anak_weakness_finder` automated diagnostic pipeline runs extensive ladder matches against calibrated Stockfish tiers (1600–2400) and ingests game plies into an embedded **DuckDB** database.
-  - In a 50,000-game audit, the tool identified systematic blind spots:
-    - **Color Asymmetry Gap:** Black defense collapse rate is $4.64\times$ higher than White ("Cracked Defenses" represent 29.8% of losses, with 4,201 Black losses vs. 905 White losses).
-    - **Vulnerable Endgames:** Bishop endgames (37.6% score), Mixed Minor pieces (46.7% score), and Rook & Pawn endgames (47.3% score) suffer disproportionate collapse.
-    - **Tactical Failure Archetypes:** Hanging piece drops (15.1% of blunders, avg. drop $-13.99\text{ cp}$) and blunder under check (10.8% of blunders, avg. drop $-14.69\text{ cp}$).
-  - The embedded Stockfish Oracle auditor (`oracle_analyzer.py`) audits extreme evaluation discrepancies ($|\Delta\text{eval}| \ge 1.5\text{ pawns}$ or blown winning leads $\ge +1.5\text{ pawns}$) by running full-strength Stockfish at depth 20–26 to establish objective ground-truth scores (`sf9_eval_cp`, `sf9_best_move`).
-- **Implementation & Next Steps:**
-  - **Export Pipeline:** Use `tools/anak_weakness_finder/export_training_fens.py` to dump critical misidentified positions:
-    ```bash
-    python -m tools.anak_weakness_finder.main export-fens --color black --expert Closed --out training/data/weakness_black_closed.epd
-    python -m tools.anak_weakness_finder.main export-fens --type throw --out training/data/weakness_throws_st9.epd
-    ```
-  - **Curriculum / Active Learning Fine-Tuning:**
-    - Incorporate exported weakness positions as a high-priority "booster set" (10–20% blend with the primary stratified binpack dataset) during training.
-    - Use low learning rate fine-tuning ($\text{LR} = 10^{-4}$ with AdamW and cosine decay) to correct the specific blindspots without catastrophic forgetting on general chess positions.
+## 🧠 Category 1: Neural Networks (`NNUE`, `PruneNet`, `TimeNet`, `StopNet`)
+
+### 1.1 Cross-Network Reuse (Proposed in Jan 1, 2027 Audit)
+- **`PruneNet` `LogitFailHigh` NMP/LMR guard:** Reuse already-evaluated depth 7–8 `LogitFailHigh` in `AlphaBetaEngine.cs` for NMP/LMR guarding (zero retrain).
+- **`PruneNet` `LogitFailLow` fail-low LMR/pruning at higher depth:** `LogitFailLow` is computed on every `PruneNet` call but never read. *(Note: Guarded Extended Razoring at `d=3..4` failed T2 at `-5.13 ± 5.72` Elo; higher-depth LMR/pruning remains untested.)*
+- **`TimeNet` `PredictedVolatility` / `PredictedCrisisProb` in aspiration windows:** `PredictedVolatility`, `PredictedCrisisProb`, and `PredictedEbf` are stored in `TimeManager.cs` and never read. *(Note: `P4.1` with `PredictedVolatility` alone failed T2 at `-2.78 ± 5.74`; combining with `PredictedCrisisProb` / re-evaluating on `ATMN v3` is open.)*
+- **`StopNet` `ChangeProbability` → next-ply aspiration window width:** `ChangeProbability` / `LogitChange` is disabled via `StopNetChangeTenths = 0`. Using it for aspiration width (instead of soft-limit scaling or early-stop cliffs) is untested.
+- **NNUE `|mlpRaw|` residual as LMR/RFP complexity guard:** `NnueInference.cs` computes `scoreCp = skipCp + mlpRaw`; `|mlpRaw|` is unused.
+- **Window-aware lazy MLP skip in QSearch / AlphaBeta:** Skip MLP computation when `skipCp` is safely outside the alpha-beta window margin.
+- **Tap NNUE's compact 16-byte `L1` layer (+ `mlpRaw`) into `TimeNet` v4 & `PruneNet` v4:** Cheaper than tapping the 1024-dim accumulator (which failed offline in `PruneNet` Option A). `FlagNnueTap` / `tapK` already exists in the APRN header (unimplemented).
+- **Feed `TimeNet` outputs + root `|mlpRaw|` into `StopNet` v3:** `StopNet.PopulateFeatures` currently only receives `stage1LogSoftRatio` (feature 0) from `TimeNet`.
+
+### 1.2 `PruneNet` & Branch Pruning Follow-Ups
+- **Root-distance safety guard scaled by `expectedDepth`:** Combine fixed remaining-depth floor (`depth >= 6..7`) with `ply >= max(2, expectedDepth / 4)` for hard cutoffs so LTC doesn't hard-prune near root.
+- **Depth-scaled confidence threshold:** `threshold(depth) = base + slope * depth`.
+- **Bidirectional continuous LMR modulation via `PruneNet`:** `rScaled += clamp(scale * logit, -1024, +2048)` to reduce dead branches and extend high-surprise branches.
+- **On-demand `768 → 16` piece-square sum (Option B, NNUE-independent):** ~40–60 ns at `d>=6` if richer board features are revisited.
+- **Open-source Stockfish `search.cpp` instrumentation** for exact board-level pruning labels (beyond the cross-engine teacher used in `v2.0.29`/`v2.0.30`).
+
+### 1.3 `TimeNet` / `StopNet` / `ScaleNet` Follow-Ups
+- **Dedicated `NextIterNet`:** 100% network capacity + more warm-TT data dedicated solely to predicting `next_iter_ms` (pushing `R²` past `0.331`), since `v2.0.19` proved 100% of `StopNet`'s ~`+20 Elo` came from Head 1.
+- **7 new per-iteration `StopNet` features:** `top1_vs_top2_score_gap`, `second_best_node_frac`, `fail_low_count`, `fail_high_count`, `pv_length / currentDepth`, `tt_hashfull`, `log2_threads` + retrained Head 1 node-EBF.
+- **Unified `TimeNet v3` (low-variance `v1` calibration + warm-TT features):** Replace self-imitated feedback loops.
+- **Zero-feedback `TimeNet = null` telemetry collection:** Generate telemetry with flat analytical baseline + jitter to break self-imitation amplification.
+- **Diverse sparring opponents in `label_sf_teacher.py`:** Move beyond Anak self-play to sparring vs `Laser`/`Clover`/`Seer`.
+- **Outcome / regret-weighted `TimeNet` retraining:** Weight samples by actual best-move flips and eval swings where extra depth changed the played move.
+- **Tier 3 LTC validation (`20+0.2` / `30+0.3`) of `StopNet` / `v2.0.19+`** and **standalone `TimeNet ON` vs `OFF` A/B on warm TT**.
+- **Optional `ScaleNet` at shallow plies (`ply <= 2` / root)** (Q8 cached `P5.1d` was flat at `50.00%`).
+- **Port `StopNet` & `TimeNet` to Stockfish** (`stockfish_timenet_stopnet_plan.md`): Two-gate port (`Gate 3A` doomed-iter stop, `Gate 3B` VoI) with right-censoring fix and logistic/linear baseline ablation.
+
+### 1.4 NNUE Architecture & Training Data
+- **Additional Leela datasets (not yet downloaded/used):** `farseerT74.binpack`, `T60T70wIsRightFarseer.binpack`, `dfrc_n5000.binpack`, or `linrock/test80-2024` as 5–10% mix or fresh 3B run.
+- **Stronger Dual-Head MLP:** `SCReLU` on L1/L2 or wider `L1 = 32` using the fast AVX-512BW + NNZ kernel; also expand `16 → 32` king buckets.
+- **Test `HL = 768` Pairwise** (25% faster accumulator updates, smaller L3 footprint) for speed/eval Pareto check.
+- **Lower `λ_wdl` (e.g. `0.15`) pure-eval training** (`exp06_wdl_pure_eval`) and **Black defense oversampling** (`exp07_black_defense`).
+- **Higher-node Anak self-play / search-leaf sampling:** Sample ~1 in 5,000 positions from Anak's own search and **relabel strictly with deep Stockfish** (or `nodes 15000+` with fixed `V2BinWriter.cs` — 4k-node self-play labels failed).
+- **Lichess tactical puzzle ingestion (`ingest_puzzles.py`)** and **non-SF blindspot mining** (quiet eval jumps, Skip-vs-MLP head disagreement) as `.v2bin` booster sets.
+- **Save float32 `.ckpt` via `--save-ckpt`** during fine-tunes to avoid int16/int8 round-trip quantization loss, and **measure quantization loss** on export.
+- **Multi-Net Small-vs-Big disagreement oracle** (Master Plan `4.1`/`4.2`) and **Policy-guided LMR / root policy net** (`4.12`/`4.13`/`7.3`, `tools/zanak_policy/`).
 
 ---
 
-### 3. Tactical Micro-Model: Tactical Puzzle Augmentation & Coarse Eval Quantization (Blunder Detector)
-- **Status: OBSOLETE** - `micro.nnue` was removed in `v1.2.0`; the engine loads no micro net.
-- **Background & Context:**
-  - `micro.nnue` is an ultra-compact neural network ($768 \to 16\times 2 \to 1$) intended to run at 20M+ NPS as a rapid watchdog for leaf nodes, QSearch stand-pat evaluation, and pruning validation.
-  - In earlier iterations, `micro.nnue` was trained on continuous floating-point centipawn values identical to standard networks. Because a 16-hidden-dim network lacks the parameter capacity to accurately grade subtle positional differences (e.g., $+15\text{ cp}$ vs. $+35\text{ cp}$), it became noisy and ineffective for pruning decisions.
-- **Implementation & Next Steps:**
-  - **Tactical Puzzle Dataset Ingestion:**
-    - Augment the micro training pipeline (`micro.binpack`) with dedicated tactical blunder sets: Lichess tactical puzzles, mate-in-1/2/3 sequences, hanging piece refutations, and blunder swing positions ($\ge 150\text{ cp}$ delta between plies) extracted from `volatility.binpack`.
-  - **Coarse Target Discretization (Blunder-Only Target Rounding):**
-    - Modify `training/dataset.py` for target `micro` to discretize/round evaluations:
-      - Positions within $[-100, +100]\text{ cp}$ (quiet positional play) are clamped or rounded to `0.0`.
-      - Blunders, drop tactics, and tactical losses are snapped to extreme categorical values: $-1.0$ ($-500\text{ cp}$ or loss) and $+1.0$ ($+500\text{ cp}$ or win).
-    - This forces the 16 hidden neurons to act purely as a sharp non-linear tactical classifier ("is there a tactical catastrophe / hanging piece on the board?") rather than wasting capacity fitting quiet positional noise.
+## ⚡ Category 2: Search Heuristics, Pruning & Hybrid Architectures
+
+### 2.1 Open Master-Plan & Tweakeroo Items
+- **ShashChess-style Hybrid Root-MCTS + Alpha-Beta leaf** (Master Plan `5.7`) and **AxiomChess Adversarial Tactic Calculus (ATC)** confidence-gated root tactical prover (`7.1`, safe redesign of retired `BlunderWatchdog` / `BUG-03`).
+- **Weakness-Finder "Danger Classifier" pruning brake** (`4.4`) trained on DuckDB plies.
+- **Root-only Syzygy DTZ probing & blunder filtering** (`ply == 0`): Prevent win→draw/loss and draw→loss blunders without in-tree score cliffs; **DTZ-aware 50-move handling**.
+- **Volatility-adaptive RFP / Futility / NMP margins** from `PredictedLogSoftRatio` computed at `Init`.
+- **Near-root LMR modulation from `PredictedLogSoftRatio` (`ply <= 3` only)** (narrower than rejected global `VolLMR`).
+- **Helper-thread `TimeNet` volatility-adaptive aspiration (`Threads=4`)** for Lazy SMP workers.
+- **Unify `SearchRoot` LMR with interior `rScaled`** and **link `FutilityMarginD1D2`/`D3` into `base + slope * depth`**.
+- **Persistent `CorrectionHistory` retune/fix:** Lower LR / smaller cap / drop unhashed `_contTable`/`_cont2Table` so `CorrectionHistory` can persist across moves instead of resetting per search (`v2.0.9`).
+- **QSearch `TTFlags.Exact` pollution fix** (`QuiescenceSearch.cs`): Track `bestScore = standPat` separately from `alpha`, only store `Exact` when `alpha > originalAlpha`, and don't let `qsDepth > 0` TT entries skip `qsDepth == 0` check generation.
+- **Root-only repetition trap under check:** Require 3-fold (or `ply > 2` for 2-fold) when root is in check.
+- **Prerequisite-gated retries from Search Matrix:**
+  - `3.5c` Major-Piece Correction History (after incremental `MajorKey`).
+  - `3.12` Pure Unified History `MovePicker` (after richer history tables).
+  - `1.4` 50-Move Scaling, `1.8` OCB `0.75x`, `1.9` VNMP, `3.11` Triple Singular Ext., `5.2` FHR, `6.4` Demote ProbCut-failed captures (at LTC / deeper search).
+  - `2.9` Triangular PV Table (at 8–16+ thread SMP).
+  - `5.8` Anti-Fortress Mode & `4.10` Fortress/Repetition Detector (analysis / LTC mode).
+- **Double Singular Extension with open fail-soft verification bounds** (both unconditional and margin-based failed under narrow `[sBeta - 1, sBeta]`).
+- **Fail-Soft Quiescence Search** (note: even with stand-pat clamping + selective `UpperBound` guards it failed in `v1.1.1` retry at `-18.06` Elo — low priority).
+
+### 2.2 SPSA Tuning & Parameter Optimization
+- **Warm-TT SPSA re-tune (`--batch pruning`, `history`, `extensions`, `time`):** Previous `v1.3.36–v1.3.38` SPSA runs executed on *cold TT* prior to `v2.0.8`'s `Warmup()` fix.
+- **SPSA-tune `MlpThreshold` (`350`) and `EvalScale` (`200 / 220 / 240`)** on `v1.3.35+` (avoid 250g grid sweeps due to winner's curse).
+- **Gruff loss-absorbing SPSA tuning loop** (`7.4`, 50/50 UHO + `weakness_training_blitz_st9.epd`).
+- **`P4.5b` Late Fischer endgame divisor gated on `increment >= 150 ms`** (after `P4.5` failed at `5+0.05` due to `SafetyLagMs = 40 ms`).
+- **Remaining unwired/hardcoded constants:** `NmpEvalDivisor`, `NmpDepthDivisor`, `SingularMinDepth`, `LateCaptureLmrThreshold`, `IirMinDepth`, history bonus curve shape (linear vs quadratic).
+- **Direct Elo fine-tuning of `TimeNet`'s 33-weight `LogSoftRatio` head** (SPSA/CMA-ES under warm TT).
 
 ---
 
-### 4. Re-introducing Micro-NNUE Accumulators with a Specialized Watchdog Architecture
-- **Status: OBSOLETE / not planned** - the micro net no longer exists; a tactical watchdog would be a new design, not a restoration.
-- **Background & Context:**
-  - In `v1.0.3`, we removed the per-node incremental accumulator updates for the existing Micro-NNUE (`768 -> 16x2 -> 1`) during search.
-  - In the earlier design, copying the micro accumulator at *every single node* throughout the minimax search tree introduced unnecessary memory bandwidth overhead, while the existing general-purpose micro model had negligible impact on pruning.
-- **Architectural Enhancements for Re-introduction:**
-  - **Specialized Tactical Training Integration:** Rather than training Micro-NNUE on standard game positions (where it is merely a low-precision clone of the full network), train a dedicated ultra-compact network on **tactical blunders, hanging piece traps, and forced tactical sequences** (as outlined in Item 3).
-  - **Dual-Accumulator Architecture:** Only allocate, refresh, and incrementally update the micro accumulator when entering specific search subtrees (e.g., tactical plies, sharp branching, or Quiescence Search), completely bypassing it in deep quiet alpha-beta nodes.
-  - **Wider / Modern Micro Architecture:** Consider expanding from `768 -> 16x2 -> 1` to `768 -> 32x2 -> 1` or `768 -> 64x2 -> 1`. With modern SIMD intrinsics, a 32- or 64-wide dot product fits in 1–2 AVX2 registers, giving significantly greater tactical discrimination with minimal execution time.
-  - **Conditional In-Tree Querying:** Query this network specifically in Quiescence Search stand-pat evaluation or as a fast pre-filter for null-move / futility pruning.
+## 🚀 Category 3: Low-Level Hardware, Code Cleanup & Tooling
+
+### 3.1 Low-Level Performance & Hardware
+- **NativeAOT `win-x64-avx512` publish benchmark** (following `v2.0.26` wave).
+- **1D flattening of remaining multi-dimensional search tables:** `_counterMoves[2, 64, 64]` → 1D `[8,192]`.
+- **Zero-allocation `Board.IsLegal` without `MakeMove`/`UnmakeMove`.**
+- **Decouple 8 KB `RepetitionTable` via separate value-type/pointer state stack** (never managed `ulong[]`), also unlocking cheap incremental `PawnKey`.
+- **AVX-512 4-row register blocking in `ComputeHiddenLayer`** (AVX2 spilled YMM registers at `-39%` NPS; AVX-512 has 32 ZMM registers).
+- **512-bit VNNI dot-product intrinsics (`AvxVnniInt16.V512` / `AvxVnniInt8.V512` / future `Avx512Vnni`):** .NET 11 exposes `AvxVnni` (128/256-bit) and `AvxVnniInt16.V512` / `AvxVnniInt8.V512` (Intel Arrow Lake / Lunar Lake+), not a standalone 512-bit `Avx512Vnni` (`vpdpwssd`/`vpdpbusd`) class for Zen 4/5 / Ice Lake. Revisit when targeting Intel Arrow Lake+ or when .NET exposes 512-bit `Avx512Vnni` (`vpdpbusd`/`vpdpwssd`).
+- **Memory prefetching audit (`Sse.Prefetch0`)** across TT vs. history table probing.
+
+### 3.2 Tooling, Diagnostics & Benchmarking
+- **Additional multicore weakness profiles:** `smp4_blitz` (`10+0.1 [4t]`, 512 MB) and `smp4_ltc` (`30+0.3 [4t]`, 512 MB) are wired in `run_sub2800_bug_hunt.py` but not yet run.
+- **Consume exported flywheel datasets** from the 13,944-game sub-2800 tournament: `tactical_blindspots.epd` (24 pos), `endgame_conversion.epd` (242 pos), `timenet_hard_negatives.jsonl` (509 records), `poison_openings.epd` (9 openings for `book.bin` audit).
+- **Fix `tune_book.py` `prune_blunders`:** Account for draws `(wins + 0.5 * draws) / games` and add a minimum-1-move guard per position (preventing the `1. e4` wipe bug).
+- **Fix `run_gauntlet.py` `ci95` calculation** (printed `± 1.4` instead of true logistic `± 19.0`) and run a **`10+0.1` CCRL gauntlet re-anchor** vs closest bracket (`Ethereal-13.00`, `Berserk-8`, `Koivisto-8.0`).
+- **Fix `tools/anak_weakness_finder/` 2-ply attribution lag & eval-sign edge cases** in `ingest_pgn.py` / `oracle_analyzer.py`.
+- **Extra DuckDB telemetry & auto regression EPDs:** Log `seldepth - depth`, `hashfull`, root PV flips, `tbhits`, and time-vs-complexity; auto-export single-ply blunder drops as search regression EPDs.
+- **Optional `--ollama-model` narrative summary hook** in `bug_detector.py` / `deep_bug_analyzer.py` (wired, unused).
+- **Offline dataset dedup with `System.IO.Hashing` (`XxHash3`) & `CommunityToolkit.HighPerformance` (`SpanOwner<T>`)** (data prep only, not engine hot paths).
+
+### 3.3 Code & Documentation Cleanup
+- **Audit leftover dead code:** `ExpertRouting.cs` / `PawnTopology.cs`, legacy `V2` naming suffixes in `Anak.Data.Nnue`, dead `SearchHeuristics.LmrTable` / `NnueConstants.WeightScale`, unused `Zanak` code (`ZapSearch.TestLeaderRefutations`, `_compatTt` 16 MB, etc.), and `dotnet format` on `ZapPolicy.cs` / `ZapTranspositionTable.cs`.
+- **Documentation sync:** Update `docs/NNUE_TRAINING_ROADMAP.md` (still describes old 8-net setup), `docs/BENCHMARKING_POLICY.md` (Tier 1 says `1+0.01` vs `AGENTS.md` `3+0.03`), add `MlpThreshold` to `README.md` UCI table, and add `ZANAK_RELEASE_v1.0.0.md` if needed.
+- **Delete legacy `micro.binpack` / `volatility.binpack` download hooks** (~8.6 GB) from `download_data.py` / `preprocess.py`.
 
 ---
 
-### 5. Retrain Models Post-Selector / Topology Boundary Refactoring
-- **Status: OBSOLETE** - expert routing (`ClassifyExpert`) is gone; the 6 expert nets were deleted in `v1.2.0`.
-- **Background & Context:**
-  - In commit `64e10f4`, the position classification boundaries in `PawnTopology.ClassifyExpert` (C#) and `classify_expert` (`training/query.py`) were refined based on tournament analytics:
-    - **Endgame piece count threshold:** Increased from $\le 14$ pieces to $\le 16$ pieces.
-    - **Material imbalance threshold:** Tightened from $\ge 2$ pawns to $\ge 4$ pawns difference.
-    - **Openness boundary:** Shifted from $0.50$ to $0.49$.
-    - **Attack classification:** Now requires opposite-side castling *and* pawn openness $\ge 0.03$.
-  - However, the neural network weights currently deployed in `networks/` were trained on datasets partitioned under the *previous* thresholds. This created a boundary mismatch between training data routing and runtime inference routing.
-- **Implementation & Next Steps:**
-  - Re-run dataset preparation (`training/preprocess.py`) using the updated `classify_expert` logic.
-  - Retrain all 6 primary expert networks:
-    - `open.nnue` & `closed.nnue` (updated openness threshold $0.49$)
-    - `endgame.nnue` (now captures 15–16 piece transitions)
-    - `imbalance.nnue` (now strictly captures major material imbalances $\ge 4$ pawns)
-    - `attack.nnue` (filtered for open-file opposite-castling positions)
-    - `queenless.nnue`
-  - Re-export quantized weights via `training/export.py` to `networks/` and verify runtime inference consistency.
+## 🗄️ Historical / Obsolete Items (Kept for Context)
 
----
-
-### 6. Multi-Net Specialization & Expert Fine-Tuning
-- **Status: OBSOLETE (superseded)** - replaced by 8 material-phase output buckets and the dual-head (Skip + MLP) output on a shared feature transformer.
-- Further specialize sub-networks for high-frequency game phases:
-  - **Sharp Tactical / King Attack Net:** Specialized for open king shelters, pawn storms, and heavy piece attacks.
-  - **Endgame Specialist:** Dedicated sub-net for $\le 6$ piece positions operating directly alongside Syzygy tablebase probing.
-  - **Pawn Endgame Net:** Dedicated micro net trained on pure pawn structures, breakthrough tactics, and king opposition geometry.
-
----
-
-## ⚡ Category 2: Search Heuristics & Advanced Pruning Research
-
-### 1. Refined ProbCut (Probability Cutoff) with SEE Safeguards
-- **Status: LARGELY DONE** - `TryProbCut` exists in `AlphaBetaEngine.cs` (`!cutNode` gating in `v1.3.1`, MVV-LVA capture ordering in `v1.3.12`). The SEE-gating refinement below was not verified as implemented.
-- **Context:** A naive ProbCut experiment was reverted in `v0.0.5` due to search instability when elevated QSearch cutoffs pruned critical defensive tactics.
-- **Direction:** Re-investigate ProbCut gated by strict Static Exchange Evaluation ($\text{SEE} \ge 0$) and limited to non-quiet moves when static eval exceeds $\beta + 200\text{ cp}$.
-
-### 2. Comprehensive SPSA Re-Tuning Post-Engine Changes
-- **Status: PARTIALLY DONE** - 15-parameter search SPSA (`v1.2.22`) and multi-TC time-management SPSA (`v1.2.23`) were run; many search changes landed since (`v1.3.6`-`v1.3.14`), so another full re-tune remains a reasonable item.
-- **Context:** Multiple foundational search, data structure, and evaluation changes landed in Anak (`v1.0.1`, `v1.0.2`, `v1.0.3`, Syzygy probing, unified TT). Once all structural search features in the active plan are implemented, a comprehensive long-running SPSA re-tune across all pruning thresholds and time management parameters should be executed.
-
-### 3. Dedicated Tactical Move Generator Scoped to Blunder Checking
-- **Status: OBSOLETE** - the root Blunder Checker / micro watchdog it targeted was removed with the micro net.
-- **Context:** An experimental dedicated `GenerateLegalTacticalMoves` (generating only captures and promotions) was evaluated in Quiescence Search (Step 1.9). While it provided +5.4% raw NPS speedup, in general QSearch it altered move ordering ties and yielded -6.4 Elo in match play against v1.0.3 across 1,029 games.
-- **Direction:** Repurpose the dedicated tactical move generator specifically for the root/candidate **Blunder Checker** and shallow tactical watchdog screens. In blunder check routines, the engine only cares about immediate counter-tactics, hanging pieces, and tactical threats. Generating solely tactical moves there eliminates generating quiet non-threats without risking QSearch move-ordering side effects.
-
-### 4. Fail-Soft Quiescence Search with TT Pruning Guards & Stand-Pat Clamping
-- **Context:** An isolated test of fail-soft Quiescence Search (`QuiescenceSearch.Search`) in Step 2.10 scored 117.5 / 250 (-20.9 Elo, 13.9% LOS) vs v1.0.6. The regression occurred because QS is an asymmetric cut-off heuristic: losing captures (`SEE < 0`) and moves failing delta pruning are discarded without search, and quiet moves are completely omitted. When a position fails low in QS, the returned score does not represent the minimax value of the subtree. Storing these incomplete, pruning-skewed floor values into the Transposition Table as `TTFlags.UpperBound` and returning scores below `standPat` leaked false refutations into parent PVS re-search windows and caused search tree instability.
-- **Direction for Future Research:**
-  1. **Selective TT Storing:** Only store `TTFlags.UpperBound` in QS if no candidate tactical moves were discarded by Delta or SEE pruning, preventing hash table pollution from incomplete tactical subtrees.
-  2. **Stand-Pat Floor Clamping:** In QS, because quiet moves are omitted, the player always retains the option to stand pat (play a quiet move instead of a losing capture); thus, `bestScore` should be clamped to `Math.Max(bestScore, standPat)` when not in check to ensure a bad capture never drags the position's evaluation below the quiet positional score.
-  3. **Guarded TT Probing in QS:** In QS leaf nodes, do not take `TTFlags.UpperBound` cutoffs if `standPat < alpha` or if the TT entry originated from a depth-0 pruned QS node.
-  4. **PVS Re-Search Boundaries:** Ensure `AlphaBeta` depth 1 null-window searches properly handle fail-soft QS boundaries without triggering spurious full-window re-searches on delta-pruned leaves.
-
----
-
-## 🚀 Category 3: Low-Level Hardware Research
-
-### 1. Memory Prefetching in Transposition Table & History Probing
-- **Status: partly present** - prefetch calls exist in `AlphaBetaEngine.cs`; their coverage (TT vs. history tables) was not audited.
-- **Context:** Probing the Transposition Table and butterfly history tables accounts for a notable fraction of L3 cache misses in deep searches.
-- **Direction:** Issue hardware prefetch instructions (`_mm_prefetch` via C# `System.Runtime.Intrinsics.X86.Sse.Prefetch0`) for target TT cluster addresses during move generation and candidate move unpacking.
-
+- **OBSOLETE — 6-Way Expert MoE Retraining & Routing (`open`/`closed`/`endgame`/`queenless`/`imbalance`/`attack`):** Removed in `v1.2.0`; replaced by Shared-FT Dual-Head NNUE with 8 material-phase output buckets.
+- **OBSOLETE — `micro.nnue` / `volatility.nnue` Tactical Watchdog & Dual-Accumulator Re-introduction:** Removed in `v1.2.0`; `BlunderWatchdog` retired after `v1.0.19` post-mortem (`-52.5` Elo MTC) and Proposals A/C failed.
+- **OBSOLETE — Dedicated Tactical Move Generator Scoped to Blunder Checker:** Target Blunder Checker no longer exists.
+- **OBSOLETE — `MCTSEngine` / `NodeArena` policy-prior net:** Removed in `v1.0.22`.
+- **DONE — Weakness-Guided Fine-Tunes (ST9, DuckDB, GPU hard-example mining):** Validated in `v1.2.17`–`v1.2.21` and `v1.3.5`.
+- **DONE — Refined ProbCut (`TryProbCut`):** Present in `AlphaBetaEngine.cs` (`!cutNode` gating `v1.3.1`, MVV-LVA ordering `v1.3.12`).

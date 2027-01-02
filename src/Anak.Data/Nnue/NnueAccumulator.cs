@@ -1,8 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 using Anak.Core;
+using Anak.Data.Nnue.Kernels;
 
 namespace Anak.Data.Nnue;
 
@@ -50,9 +49,6 @@ public static unsafe class NnueAccumulator
     public static void ComputeFull(in Board board, NnueWeights weights, short* whiteAcc, short* blackAcc)
     {
         int dim = weights.HiddenDim;
-        Buffer.MemoryCopy(weights.FeatureBiases, whiteAcc, dim * sizeof(short), dim * sizeof(short));
-        Buffer.MemoryCopy(weights.FeatureBiases, blackAcc, dim * sizeof(short), dim * sizeof(short));
-
         int wKingSq = GetWhiteKingSquare(in board);
         int bKingSq = GetBlackKingSquare(in board);
         int wBucket = weights.Buckets == 1 ? 0 : GetKingBucket((Square)wKingSq);
@@ -63,26 +59,37 @@ public static unsafe class NnueAccumulator
         short* wWeights = weights.FeatureWeights16 + ((nint)wBucket * NnueConstants.RawFeatureCount * dim);
         short* bWeights = weights.FeatureWeights16 + ((nint)bBucket * NnueConstants.RawFeatureCount * dim);
 
+        short** wPtrs = stackalloc short*[32];
+        short** bPtrs = stackalloc short*[32];
+        int count = 0;
+
         ulong occupied = board.Occupied;
         while (occupied != 0)
         {
             Square sq = (Square)BitOperations.TrailingZeroCount(occupied);
             Piece piece = board.GetPieceAt(sq);
-            AddFeature16(GetWhiteFeatureIndexMirrored(piece.Type(), piece.Color(), sq, wFlip), wWeights, whiteAcc, dim);
-            AddFeature16(GetBlackFeatureIndexMirrored(piece.Type(), piece.Color(), sq, bFlip), bWeights, blackAcc, dim);
+            int wIdx = GetWhiteFeatureIndexMirrored(piece.Type(), piece.Color(), sq, wFlip);
+            int bIdx = GetBlackFeatureIndexMirrored(piece.Type(), piece.Color(), sq, bFlip);
+            wPtrs[count] = wWeights + ((nint)wIdx * dim);
+            bPtrs[count] = bWeights + ((nint)bIdx * dim);
+            count++;
             occupied &= occupied - 1;
         }
+
+        NnueKernel.Current.AccumulateFeatures16(weights.FeatureBiases, whiteAcc, wPtrs, count, dim);
+        NnueKernel.Current.AccumulateFeatures16(weights.FeatureBiases, blackAcc, bPtrs, count, dim);
     }
 
     public static void RefreshWhite(in Board board, NnueWeights weights, short* whiteAcc)
     {
         int dim = weights.HiddenDim;
-        Buffer.MemoryCopy(weights.FeatureBiases, whiteAcc, dim * sizeof(short), dim * sizeof(short));
-
         int wKingSq = GetWhiteKingSquare(in board);
         int wBucket = weights.Buckets == 1 ? 0 : GetKingBucket((Square)wKingSq);
         int wFlip = weights.Buckets == 1 ? 0 : ((wKingSq & 4) != 0 ? 7 : 0);
-        short* wWeights = weights.FeatureWeights16 + (wBucket * NnueConstants.RawFeatureCount * dim);
+        short* wWeights = weights.FeatureWeights16 + ((nint)wBucket * NnueConstants.RawFeatureCount * dim);
+
+        short** wPtrs = stackalloc short*[32];
+        int count = 0;
 
         ulong occupied = board.Occupied;
         while (occupied != 0)
@@ -91,21 +98,25 @@ public static unsafe class NnueAccumulator
             Piece piece = board.GetPieceAt(sq);
             if (piece != Piece.None)
             {
-                AddFeature16(GetWhiteFeatureIndexMirrored(piece.Type(), piece.Color(), sq, wFlip), wWeights, whiteAcc, dim);
+                int wIdx = GetWhiteFeatureIndexMirrored(piece.Type(), piece.Color(), sq, wFlip);
+                wPtrs[count++] = wWeights + ((nint)wIdx * dim);
             }
             occupied &= occupied - 1;
         }
+
+        NnueKernel.Current.AccumulateFeatures16(weights.FeatureBiases, whiteAcc, wPtrs, count, dim);
     }
 
     public static void RefreshBlack(in Board board, NnueWeights weights, short* blackAcc)
     {
         int dim = weights.HiddenDim;
-        Buffer.MemoryCopy(weights.FeatureBiases, blackAcc, dim * sizeof(short), dim * sizeof(short));
-
         int bKingSq = GetBlackKingSquare(in board);
         int bBucket = weights.Buckets == 1 ? 0 : GetKingBucket((Square)(bKingSq ^ 56));
         int bFlip = weights.Buckets == 1 ? 0 : ((bKingSq & 4) != 0 ? 7 : 0);
-        short* bWeights = weights.FeatureWeights16 + (bBucket * NnueConstants.RawFeatureCount * dim);
+        short* bWeights = weights.FeatureWeights16 + ((nint)bBucket * NnueConstants.RawFeatureCount * dim);
+
+        short** bPtrs = stackalloc short*[32];
+        int count = 0;
 
         ulong occupied = board.Occupied;
         while (occupied != 0)
@@ -114,10 +125,13 @@ public static unsafe class NnueAccumulator
             Piece piece = board.GetPieceAt(sq);
             if (piece != Piece.None)
             {
-                AddFeature16(GetBlackFeatureIndexMirrored(piece.Type(), piece.Color(), sq, bFlip), bWeights, blackAcc, dim);
+                int bIdx = GetBlackFeatureIndexMirrored(piece.Type(), piece.Color(), sq, bFlip);
+                bPtrs[count++] = bWeights + ((nint)bIdx * dim);
             }
             occupied &= occupied - 1;
         }
+
+        NnueKernel.Current.AccumulateFeatures16(weights.FeatureBiases, blackAcc, bPtrs, count, dim);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -291,33 +305,8 @@ public static unsafe class NnueAccumulator
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void AddFeature16(int featureIdx, short* weights, short* acc, int dim)
     {
-        short* wPtr = weights + (featureIdx * dim);
-        int i = 0;
-        if (Avx512BW.IsSupported && dim >= 64)
-        {
-            for (; i <= dim - 64; i += 64)
-            {
-                (Vector512.Load(acc + i) + Vector512.Load(wPtr + i)).Store(acc + i);
-                (Vector512.Load(acc + i + 32) + Vector512.Load(wPtr + i + 32)).Store(acc + i + 32);
-            }
-        }
-        else if (Avx2.IsSupported && dim >= 32)
-        {
-            for (; i <= dim - 32; i += 32)
-            {
-                (Vector256.Load(acc + i) + Vector256.Load(wPtr + i)).Store(acc + i);
-                (Vector256.Load(acc + i + 16) + Vector256.Load(wPtr + i + 16)).Store(acc + i + 16);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && dim >= 16)
-        {
-            for (; i <= dim - 16; i += 16)
-            {
-                (Vector128.Load(acc + i) + Vector128.Load(wPtr + i)).Store(acc + i);
-                (Vector128.Load(acc + i + 8) + Vector128.Load(wPtr + i + 8)).Store(acc + i + 8);
-            }
-        }
-        for (; i < dim; i++) acc[i] += wPtr[i];
+        short* wPtr = weights + ((nint)featureIdx * dim);
+        NnueKernel.Current.AddFeature16(wPtr, acc, dim);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -325,33 +314,7 @@ public static unsafe class NnueAccumulator
     {
         short* wSub = weights + ((nint)subIdx * dim);
         short* wAdd = weights + ((nint)addIdx * dim);
-        nuint i = 0;
-        nuint uDim = (nuint)dim;
-        if (Avx512BW.IsSupported && uDim >= 64)
-        {
-            for (; i <= uDim - 64; i += 64)
-            {
-                (Vector512.Load(srcAcc + i) - Vector512.Load(wSub + i) + Vector512.Load(wAdd + i)).Store(dstAcc + i);
-                (Vector512.Load(srcAcc + i + 32) - Vector512.Load(wSub + i + 32) + Vector512.Load(wAdd + i + 32)).Store(dstAcc + i + 32);
-            }
-        }
-        else if (Avx2.IsSupported && uDim >= 32)
-        {
-            for (; i <= uDim - 32; i += 32)
-            {
-                (Vector256.Load(srcAcc + i) - Vector256.Load(wSub + i) + Vector256.Load(wAdd + i)).Store(dstAcc + i);
-                (Vector256.Load(srcAcc + i + 16) - Vector256.Load(wSub + i + 16) + Vector256.Load(wAdd + i + 16)).Store(dstAcc + i + 16);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && uDim >= 16)
-        {
-            for (; i <= uDim - 16; i += 16)
-            {
-                (Vector128.Load(srcAcc + i) - Vector128.Load(wSub + i) + Vector128.Load(wAdd + i)).Store(dstAcc + i);
-                (Vector128.Load(srcAcc + i + 8) - Vector128.Load(wSub + i + 8) + Vector128.Load(wAdd + i + 8)).Store(dstAcc + i + 8);
-            }
-        }
-        for (; i < uDim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub[i] + wAdd[i]);
+        NnueKernel.Current.SubAddFeature16(wSub, wAdd, srcAcc, dstAcc, dim);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -360,33 +323,7 @@ public static unsafe class NnueAccumulator
         short* wSub1 = weights + ((nint)sub1Idx * dim);
         short* wSub2 = weights + ((nint)sub2Idx * dim);
         short* wAdd = weights + ((nint)addIdx * dim);
-        nuint i = 0;
-        nuint uDim = (nuint)dim;
-        if (Avx512BW.IsSupported && uDim >= 64)
-        {
-            for (; i <= uDim - 64; i += 64)
-            {
-                ((Vector512.Load(srcAcc + i) - Vector512.Load(wSub1 + i)) + (Vector512.Load(wAdd + i) - Vector512.Load(wSub2 + i))).Store(dstAcc + i);
-                ((Vector512.Load(srcAcc + i + 32) - Vector512.Load(wSub1 + i + 32)) + (Vector512.Load(wAdd + i + 32) - Vector512.Load(wSub2 + i + 32))).Store(dstAcc + i + 32);
-            }
-        }
-        else if (Avx2.IsSupported && uDim >= 32)
-        {
-            for (; i <= uDim - 32; i += 32)
-            {
-                ((Vector256.Load(srcAcc + i) - Vector256.Load(wSub1 + i)) + (Vector256.Load(wAdd + i) - Vector256.Load(wSub2 + i))).Store(dstAcc + i);
-                ((Vector256.Load(srcAcc + i + 16) - Vector256.Load(wSub1 + i + 16)) + (Vector256.Load(wAdd + i + 16) - Vector256.Load(wSub2 + i + 16))).Store(dstAcc + i + 16);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && uDim >= 16)
-        {
-            for (; i <= uDim - 16; i += 16)
-            {
-                ((Vector128.Load(srcAcc + i) - Vector128.Load(wSub1 + i)) + (Vector128.Load(wAdd + i) - Vector128.Load(wSub2 + i))).Store(dstAcc + i);
-                ((Vector128.Load(srcAcc + i + 8) - Vector128.Load(wSub1 + i + 8)) + (Vector128.Load(wAdd + i + 8) - Vector128.Load(wSub2 + i + 8))).Store(dstAcc + i + 8);
-            }
-        }
-        for (; i < uDim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub1[i] - wSub2[i] + wAdd[i]);
+        NnueKernel.Current.SubSubAddFeature16(wSub1, wSub2, wAdd, srcAcc, dstAcc, dim);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -396,33 +333,7 @@ public static unsafe class NnueAccumulator
         short* wSub2 = weights + ((nint)sub2Idx * dim);
         short* wAdd1 = weights + ((nint)add1Idx * dim);
         short* wAdd2 = weights + ((nint)add2Idx * dim);
-        nuint i = 0;
-        nuint uDim = (nuint)dim;
-        if (Avx512BW.IsSupported && uDim >= 64)
-        {
-            for (; i <= uDim - 64; i += 64)
-            {
-                ((Vector512.Load(srcAcc + i) + (Vector512.Load(wAdd1 + i) - Vector512.Load(wSub1 + i))) + (Vector512.Load(wAdd2 + i) - Vector512.Load(wSub2 + i))).Store(dstAcc + i);
-                ((Vector512.Load(srcAcc + i + 32) + (Vector512.Load(wAdd1 + i + 32) - Vector512.Load(wSub1 + i + 32))) + (Vector512.Load(wAdd2 + i + 32) - Vector512.Load(wSub2 + i + 32))).Store(dstAcc + i + 32);
-            }
-        }
-        else if (Avx2.IsSupported && uDim >= 32)
-        {
-            for (; i <= uDim - 32; i += 32)
-            {
-                ((Vector256.Load(srcAcc + i) + (Vector256.Load(wAdd1 + i) - Vector256.Load(wSub1 + i))) + (Vector256.Load(wAdd2 + i) - Vector256.Load(wSub2 + i))).Store(dstAcc + i);
-                ((Vector256.Load(srcAcc + i + 16) + (Vector256.Load(wAdd1 + i + 16) - Vector256.Load(wSub1 + i + 16))) + (Vector256.Load(wAdd2 + i + 16) - Vector256.Load(wSub2 + i + 16))).Store(dstAcc + i + 16);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && uDim >= 16)
-        {
-            for (; i <= uDim - 16; i += 16)
-            {
-                ((Vector128.Load(srcAcc + i) + (Vector128.Load(wAdd1 + i) - Vector128.Load(wSub1 + i))) + (Vector128.Load(wAdd2 + i) - Vector128.Load(wSub2 + i))).Store(dstAcc + i);
-                ((Vector128.Load(srcAcc + i + 8) + (Vector128.Load(wAdd1 + i + 8) - Vector128.Load(wSub1 + i + 8))) + (Vector128.Load(wAdd2 + i + 8) - Vector128.Load(wSub2 + i + 8))).Store(dstAcc + i + 8);
-            }
-        }
-        for (; i < uDim; i++) dstAcc[i] = (short)(srcAcc[i] - wSub1[i] - wSub2[i] + wAdd1[i] + wAdd2[i]);
+        NnueKernel.Current.SubSubAddAddFeature16(wSub1, wSub2, wAdd1, wAdd2, srcAcc, dstAcc, dim);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

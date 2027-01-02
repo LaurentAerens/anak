@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <Authors>Laurent Aerens</Authors>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -31,5 +31,17 @@
 
   <PropertyGroup Condition="'$(PruneTelemetry)' == 'true'">
     <DefineConstants>$(DefineConstants);PRUNE_TELEMETRY</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(SimdTarget)' == 'avx512'">
+    <DefineConstants>$(DefineConstants);SIMD_AVX512</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(SimdTarget)' == 'avx2'">
+    <DefineConstants>$(DefineConstants);SIMD_AVX2</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(SimdTarget)' == 'generic'">
+    <DefineConstants>$(DefineConstants);SIMD_GENERIC</DefineConstants>
   </PropertyGroup>
 </Project>

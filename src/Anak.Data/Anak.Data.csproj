@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Anak.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="..\..\networks\*.nnue" LogicalName="networks.%(Filename)%(Extension)" Condition="Exists('..\..\networks')" />
   </ItemGroup>
 

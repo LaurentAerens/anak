@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Anak.Data.Nnue.Kernels;
 using File = System.IO.File;
 
 namespace Anak.Data.Nnue;
@@ -305,6 +306,7 @@ public sealed unsafe class NnueWeights : IDisposable
                 offset += sizeof(int);
             }
 
+            NnueKernel.Current.PrepareDualHeadBucket(ref bucket, hiddenDim);
             _dualHeadBuckets[b] = bucket;
         }
     }

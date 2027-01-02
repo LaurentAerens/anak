@@ -106,8 +106,12 @@ public sealed class NnueTests
             int simdFull = NnueInference.EvaluateDualHead(pW, pB, weights, board.SideToMove, bucket, mlpThreshold: 0);
             int simdSkip = NnueInference.EvaluateDualHead(pW, pB, weights, board.SideToMove, bucket, mlpThreshold: 1);
 
-            // Scalar reference
+            // Scalar reference against raw (unpermuted) binary payload
             ref readonly NnueWeights.DualHeadBucket bk = ref weights.GetDualHeadBucket(bucket);
+            int bucketOffset = 16 + ftWBytes + ftBBytes + (bucket * perBucketBytes);
+            int rawSkipOff = bucketOffset;
+            int rawL1Off = bucketOffset + hiddenDim;
+
             byte[] p = new byte[hiddenDim];
             int half = hiddenDim / 2;
             int skipDot = 0;
@@ -116,12 +120,12 @@ public sealed class NnueTests
                 int oa = Math.Clamp(pW[i], (short)0, NnueConstants.V2QA);
                 int ob = Math.Clamp(pW[i + half], (short)0, NnueConstants.V2QA);
                 p[i] = (byte)((oa * ob) >> 9);
-                skipDot += p[i] * bk.SkipWeights[i];
+                skipDot += p[i] * unchecked((sbyte)data[rawSkipOff + i]);
 
                 int ta = Math.Clamp(pB[i], (short)0, NnueConstants.V2QA);
                 int tb = Math.Clamp(pB[i + half], (short)0, NnueConstants.V2QA);
                 p[i + half] = (byte)((ta * tb) >> 9);
-                skipDot += p[i + half] * bk.SkipWeights[i + half];
+                skipDot += p[i + half] * unchecked((sbyte)data[rawSkipOff + i + half]);
             }
             int skipRaw = skipDot + bk.OutBias;
             int expectedSkip = (skipRaw * NnueConstants.V2OutputScale) >> 13;
@@ -132,8 +136,11 @@ public sealed class NnueTests
                 int acc = bk.L1Biases[k];
                 for (int c = 0; c < hiddenDim / 4; c++)
                 {
-                    sbyte* wk = bk.L1Weights + (c * 64) + (k * 4);
-                    acc += p[c * 4] * wk[0] + p[c * 4 + 1] * wk[1] + p[c * 4 + 2] * wk[2] + p[c * 4 + 3] * wk[3];
+                    int wk = rawL1Off + (c * 64) + (k * 4);
+                    acc += (p[c * 4] * unchecked((sbyte)data[wk]))
+                         + (p[c * 4 + 1] * unchecked((sbyte)data[wk + 1]))
+                         + (p[c * 4 + 2] * unchecked((sbyte)data[wk + 2]))
+                         + (p[c * 4 + 3] * unchecked((sbyte)data[wk + 3]));
                 }
                 l1[k] = (byte)Math.Clamp(acc >> 6, 0, 127);
             }

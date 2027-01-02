@@ -23,7 +23,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Anak.Core\Anak.Core.csproj" />
     <ProjectReference Include="..\Anak.Search\Anak.Search.csproj" />
-    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" />
+    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" AdditionalProperties="SimdTarget=$(SimdTarget)" Condition="'$(SimdTarget)' != ''" />
+    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" Condition="'$(SimdTarget)' == ''" />
   </ItemGroup>
 
   <ItemGroup>

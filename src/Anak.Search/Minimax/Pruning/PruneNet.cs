@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using Anak.Core;
 
 namespace Anak.Search;
@@ -39,10 +41,14 @@ public sealed class PruneNet
     private readonly int[] _layerSizes;
     private readonly float[][] _weights;
     private readonly float[][] _biases;
+    private readonly float[][] _weightsTransposed;
+    private readonly float[][] _biasesPadded;
+    private readonly int[] _paddedOutDims;
     private readonly float[]? _skipWeights;
     private readonly float[]? _skipBiases;
     private readonly bool _useSCReLU;
     private readonly int _maxWidth;
+    private readonly int _maxPaddedWidth;
 
     public int NumScalarFeatures => _numScalarFeatures;
     public int TapK => _tapK;
@@ -79,6 +85,35 @@ public sealed class PruneNet
             if (layerSizes[i] > maxW) maxW = layerSizes[i];
         }
         _maxWidth = maxW;
+        _maxPaddedWidth = (maxW + 15) & ~15;
+
+        int numLayers = weights.Length;
+        _weightsTransposed = new float[numLayers][];
+        _biasesPadded = new float[numLayers][];
+        _paddedOutDims = new int[numLayers];
+        for (int l = 0; l < numLayers; l++)
+        {
+            int nIn = layerSizes[l];
+            int nOut = layerSizes[l + 1];
+            int padOut = (nOut + 15) & ~15;
+            _paddedOutDims[l] = padOut;
+
+            var wT = new float[nIn * padOut];
+            float[] wSrc = weights[l];
+            for (int o = 0; o < nOut; o++)
+            {
+                int rowOff = o * nIn;
+                for (int i = 0; i < nIn; i++)
+                {
+                    wT[(i * padOut) + o] = wSrc[rowOff + i];
+                }
+            }
+            _weightsTransposed[l] = wT;
+
+            var bPad = new float[padOut];
+            Array.Copy(biases[l], bPad, nOut);
+            _biasesPadded[l] = bPad;
+        }
     }
 
     public static PruneNet? LoadEmbedded()
@@ -236,8 +271,8 @@ public sealed class PruneNet
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public PruneNetOutput EvaluatePacked(ReadOnlySpan<float> input)
     {
-        Span<float> bufA = stackalloc float[_maxWidth];
-        Span<float> bufB = stackalloc float[_maxWidth];
+        Span<float> bufA = stackalloc float[_maxPaddedWidth];
+        Span<float> bufB = stackalloc float[_maxPaddedWidth];
 
         int inDim = _layerSizes[0];
         input.Slice(0, inDim).CopyTo(bufA);
@@ -247,29 +282,65 @@ public sealed class PruneNet
         {
             int nIn = _layerSizes[l];
             int nOut = _layerSizes[l + 1];
-            float[] w = _weights[l];
-            float[] b = _biases[l];
             bool isLast = l == numLayers - 1;
 
             Span<float> src = (l & 1) == 0 ? bufA : bufB;
             Span<float> dst = (l & 1) == 0 ? bufB : bufA;
 
-            for (int o = 0; o < nOut; o++)
+            if (Avx512F.IsSupported && !isLast)
             {
-                float acc = b[o] + DotSimd(src.Slice(0, nIn), w.AsSpan(o * nIn, nIn));
-                if (!isLast)
+                int padOut = _paddedOutDims[l];
+                ref float srcRef = ref MemoryMarshal.GetReference(src);
+                ref float dstRef = ref MemoryMarshal.GetReference(dst);
+                ref float wTRef = ref MemoryMarshal.GetArrayDataReference(_weightsTransposed[l]);
+                ref float bRef = ref MemoryMarshal.GetArrayDataReference(_biasesPadded[l]);
+                Vector512<float> vZero = Vector512<float>.Zero;
+                Vector512<float> vOne = Vector512.Create(1.0f);
+
+                for (int o = 0; o < padOut; o += 16)
                 {
+                    Vector512<float> acc = Vector512.LoadUnsafe(ref bRef, (nuint)o);
+                    for (int i = 0; i < nIn; i++)
+                    {
+                        Vector512<float> vIn = Vector512.Create(Unsafe.Add(ref srcRef, i));
+                        Vector512<float> vW = Vector512.LoadUnsafe(ref wTRef, (nuint)((i * padOut) + o));
+                        acc = Avx512F.FusedMultiplyAdd(vIn, vW, acc);
+                    }
+
                     if (_useSCReLU)
                     {
-                        float c = Math.Clamp(acc, 0.0f, 1.0f);
+                        Vector512<float> c = Vector512.Min(Vector512.Max(acc, vZero), vOne);
                         acc = c * c;
                     }
                     else
                     {
-                        acc = acc > 0.0f ? acc : 0.0f;
+                        acc = Vector512.Max(acc, vZero);
                     }
+
+                    acc.StoreUnsafe(ref dstRef, (nuint)o);
                 }
-                dst[o] = acc;
+            }
+            else
+            {
+                float[] w = _weights[l];
+                float[] b = _biases[l];
+                for (int o = 0; o < nOut; o++)
+                {
+                    float acc = b[o] + DotSimd(src.Slice(0, nIn), w.AsSpan(o * nIn, nIn));
+                    if (!isLast)
+                    {
+                        if (_useSCReLU)
+                        {
+                            float c = Math.Clamp(acc, 0.0f, 1.0f);
+                            acc = c * c;
+                        }
+                        else
+                        {
+                            acc = acc > 0.0f ? acc : 0.0f;
+                        }
+                    }
+                    dst[o] = acc;
+                }
             }
         }
 

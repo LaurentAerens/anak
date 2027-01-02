@@ -2747,6 +2747,31 @@
       "tc": "10+0.1",
       "pgn": "tools/fastchess/results/gauntlet_20270102_041510/gauntlet_report_20270102_041510.json",
       "notes": "Minor Milestone v2.1.0 — The Crazy Ideas Worked (+68 CCRL Elo vs v2.0.0: 3515 -> 3583 +/- 16 CCRL in 2,100g 10+0.1 128MB gauntlet; 3593 +/- 17 excluding Stockfish). Consolidates all v2.0.0->v2.1.0 changes: TimeNet (ATMN v1->v3 4-head Regime-MoE neural clock manager, expected to fail but delivered real Elo with 0 timeouts), StopNet (ASPN v1->v2 doomed-iteration predictor + ChangeProbability-adaptive aspiration window), PruneNet (APRN v1->v3 Stockfish-teacher Guarded Extended RFP), TT/history persistence fixes (+92 & +36.6 Elo), CorrectionHistory gravity & volatility LMR guard, NNUE |mlpRaw| tension LMR guard, +3.5% bit-exact NPS overhaul, and 8-batch pre-2.1.0 SPSA retuning sweep (+19.2 Elo across core/pruning/extensions/history)."
+    },
+    "v2.1.1": {
+      "version": "v2.1.1",
+      "date": "2027-01-02",
+      "estimated_elo": 3589,
+      "elo_margin": 6,
+      "baseline_opponent": "Anak v2.1.0 (Known Elo: 3583)",
+      "score": "2033.5 / 4000",
+      "wins": 875,
+      "losses": 808,
+      "draws": 2317,
+      "perf_percent": 50.84,
+      "tc": "5+0.05",
+      "pgn": "tools/fastchess/results/anak_dev_vs_v2.1.0_20270102_124858.pgn",
+      "notes": "Compile-time specialized NNUE SIMD kernel hierarchy (NnueKernelBase / GenericNnueKernel / Avx2NnueKernel / Avx512NnueKernel with SimdTarget build flags per publish profile) + AVX-512 optimizations: load-time Dual-Head weight pre-permutation (eliminating 16 PermuteVar8x64 per eval), register-blocked 8-ZMM full accumulator refresh (AccumulateFeatures16), and output-parallel AVX-512 FMA PruneNet (+5.82 +/- 5.73 Elo / +10.95 +/- 10.77 nElo, +67 net wins, LOS 97.68% in 4,000g 5+0.05 vs v2.1.0).",
+      "draw_rate": 0.579,
+      "nelo": 10.95,
+      "nelo_margin": 10.77,
+      "pentanomial": [
+        23,
+        440,
+        1008,
+        505,
+        24
+      ]
     }
   }
 }

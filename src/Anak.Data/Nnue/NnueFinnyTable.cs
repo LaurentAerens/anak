@@ -1,9 +1,8 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
 using Anak.Core;
+using Anak.Data.Nnue.Kernels;
 
 namespace Anak.Data.Nnue;
 
@@ -183,47 +182,9 @@ public sealed unsafe class NnueFinnyTable : IDisposable
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void CopyAcc(short* src, short* dst, int dim)
-    {
-        nuint i = 0;
-        nuint uDim = (nuint)dim;
-        if (Avx512BW.IsSupported && uDim >= 128)
-        {
-            for (; i <= uDim - 128; i += 128)
-            {
-                Vector512.Load(src + i).Store(dst + i);
-                Vector512.Load(src + i + 32).Store(dst + i + 32);
-                Vector512.Load(src + i + 64).Store(dst + i + 64);
-                Vector512.Load(src + i + 96).Store(dst + i + 96);
-            }
-        }
-        else if (Avx2.IsSupported && uDim >= 64)
-        {
-            for (; i <= uDim - 64; i += 64)
-            {
-                Vector256.Load(src + i).Store(dst + i);
-                Vector256.Load(src + i + 16).Store(dst + i + 16);
-                Vector256.Load(src + i + 32).Store(dst + i + 32);
-                Vector256.Load(src + i + 48).Store(dst + i + 48);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && uDim >= 32)
-        {
-            for (; i <= uDim - 32; i += 32)
-            {
-                Vector128.Load(src + i).Store(dst + i);
-                Vector128.Load(src + i + 8).Store(dst + i + 8);
-                Vector128.Load(src + i + 16).Store(dst + i + 16);
-                Vector128.Load(src + i + 24).Store(dst + i + 24);
-            }
-        }
+        => NnueKernel.Current.CopyAcc(src, dst, dim);
 
-        for (; i < uDim; i++)
-        {
-            dst[i] = src[i];
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void ApplyDiffAndDualStore(
         short* cachedAcc,
         short* dstAcc,
@@ -232,175 +193,7 @@ public sealed unsafe class NnueFinnyTable : IDisposable
         short** removedPtrs,
         int removedCount,
         int dim)
-    {
-        nuint i = 0;
-        nuint uDim = (nuint)dim;
-
-        if (Avx512BW.IsSupported && uDim >= 256)
-        {
-            for (; i <= uDim - 256; i += 256)
-            {
-                Vector512<short> r0 = Vector512.Load(cachedAcc + i);
-                Vector512<short> r1 = Vector512.Load(cachedAcc + i + 32);
-                Vector512<short> r2 = Vector512.Load(cachedAcc + i + 64);
-                Vector512<short> r3 = Vector512.Load(cachedAcc + i + 96);
-                Vector512<short> r4 = Vector512.Load(cachedAcc + i + 128);
-                Vector512<short> r5 = Vector512.Load(cachedAcc + i + 160);
-                Vector512<short> r6 = Vector512.Load(cachedAcc + i + 192);
-                Vector512<short> r7 = Vector512.Load(cachedAcc + i + 224);
-
-                for (int a = 0; a < addedCount; a++)
-                {
-                    short* w = addedPtrs[a] + i;
-                    r0 += Vector512.Load(w);
-                    r1 += Vector512.Load(w + 32);
-                    r2 += Vector512.Load(w + 64);
-                    r3 += Vector512.Load(w + 96);
-                    r4 += Vector512.Load(w + 128);
-                    r5 += Vector512.Load(w + 160);
-                    r6 += Vector512.Load(w + 192);
-                    r7 += Vector512.Load(w + 224);
-                }
-
-                for (int r = 0; r < removedCount; r++)
-                {
-                    short* w = removedPtrs[r] + i;
-                    r0 -= Vector512.Load(w);
-                    r1 -= Vector512.Load(w + 32);
-                    r2 -= Vector512.Load(w + 64);
-                    r3 -= Vector512.Load(w + 96);
-                    r4 -= Vector512.Load(w + 128);
-                    r5 -= Vector512.Load(w + 160);
-                    r6 -= Vector512.Load(w + 192);
-                    r7 -= Vector512.Load(w + 224);
-                }
-
-                r0.Store(cachedAcc + i);
-                r1.Store(cachedAcc + i + 32);
-                r2.Store(cachedAcc + i + 64);
-                r3.Store(cachedAcc + i + 96);
-                r4.Store(cachedAcc + i + 128);
-                r5.Store(cachedAcc + i + 160);
-                r6.Store(cachedAcc + i + 192);
-                r7.Store(cachedAcc + i + 224);
-
-                r0.Store(dstAcc + i);
-                r1.Store(dstAcc + i + 32);
-                r2.Store(dstAcc + i + 64);
-                r3.Store(dstAcc + i + 96);
-                r4.Store(dstAcc + i + 128);
-                r5.Store(dstAcc + i + 160);
-                r6.Store(dstAcc + i + 192);
-                r7.Store(dstAcc + i + 224);
-            }
-        }
-        else if (Avx2.IsSupported && uDim >= 128)
-        {
-            for (; i <= uDim - 128; i += 128)
-            {
-                Vector256<short> r0 = Vector256.Load(cachedAcc + i);
-                Vector256<short> r1 = Vector256.Load(cachedAcc + i + 16);
-                Vector256<short> r2 = Vector256.Load(cachedAcc + i + 32);
-                Vector256<short> r3 = Vector256.Load(cachedAcc + i + 48);
-                Vector256<short> r4 = Vector256.Load(cachedAcc + i + 64);
-                Vector256<short> r5 = Vector256.Load(cachedAcc + i + 80);
-                Vector256<short> r6 = Vector256.Load(cachedAcc + i + 96);
-                Vector256<short> r7 = Vector256.Load(cachedAcc + i + 112);
-
-                for (int a = 0; a < addedCount; a++)
-                {
-                    short* w = addedPtrs[a] + i;
-                    r0 += Vector256.Load(w);
-                    r1 += Vector256.Load(w + 16);
-                    r2 += Vector256.Load(w + 32);
-                    r3 += Vector256.Load(w + 48);
-                    r4 += Vector256.Load(w + 64);
-                    r5 += Vector256.Load(w + 80);
-                    r6 += Vector256.Load(w + 96);
-                    r7 += Vector256.Load(w + 112);
-                }
-
-                for (int r = 0; r < removedCount; r++)
-                {
-                    short* w = removedPtrs[r] + i;
-                    r0 -= Vector256.Load(w);
-                    r1 -= Vector256.Load(w + 16);
-                    r2 -= Vector256.Load(w + 32);
-                    r3 -= Vector256.Load(w + 48);
-                    r4 -= Vector256.Load(w + 64);
-                    r5 -= Vector256.Load(w + 80);
-                    r6 -= Vector256.Load(w + 96);
-                    r7 -= Vector256.Load(w + 112);
-                }
-
-                r0.Store(cachedAcc + i);
-                r1.Store(cachedAcc + i + 16);
-                r2.Store(cachedAcc + i + 32);
-                r3.Store(cachedAcc + i + 48);
-                r4.Store(cachedAcc + i + 64);
-                r5.Store(cachedAcc + i + 80);
-                r6.Store(cachedAcc + i + 96);
-                r7.Store(cachedAcc + i + 112);
-
-                r0.Store(dstAcc + i);
-                r1.Store(dstAcc + i + 16);
-                r2.Store(dstAcc + i + 32);
-                r3.Store(dstAcc + i + 48);
-                r4.Store(dstAcc + i + 64);
-                r5.Store(dstAcc + i + 80);
-                r6.Store(dstAcc + i + 96);
-                r7.Store(dstAcc + i + 112);
-            }
-        }
-        else if (Vector128.IsHardwareAccelerated && uDim >= 32)
-        {
-            for (; i <= uDim - 32; i += 32)
-            {
-                Vector128<short> r0 = Vector128.Load(cachedAcc + i);
-                Vector128<short> r1 = Vector128.Load(cachedAcc + i + 8);
-                Vector128<short> r2 = Vector128.Load(cachedAcc + i + 16);
-                Vector128<short> r3 = Vector128.Load(cachedAcc + i + 24);
-
-                for (int a = 0; a < addedCount; a++)
-                {
-                    short* w = addedPtrs[a] + i;
-                    r0 += Vector128.Load(w);
-                    r1 += Vector128.Load(w + 8);
-                    r2 += Vector128.Load(w + 16);
-                    r3 += Vector128.Load(w + 24);
-                }
-
-                for (int r = 0; r < removedCount; r++)
-                {
-                    short* w = removedPtrs[r] + i;
-                    r0 -= Vector128.Load(w);
-                    r1 -= Vector128.Load(w + 8);
-                    r2 -= Vector128.Load(w + 16);
-                    r3 -= Vector128.Load(w + 24);
-                }
-
-                r0.Store(cachedAcc + i);
-                r1.Store(cachedAcc + i + 8);
-                r2.Store(cachedAcc + i + 16);
-                r3.Store(cachedAcc + i + 24);
-
-                r0.Store(dstAcc + i);
-                r1.Store(dstAcc + i + 8);
-                r2.Store(dstAcc + i + 16);
-                r3.Store(dstAcc + i + 24);
-            }
-        }
-
-        for (; i < uDim; i++)
-        {
-            int val = cachedAcc[i];
-            for (int a = 0; a < addedCount; a++) val += addedPtrs[a][i];
-            for (int r = 0; r < removedCount; r++) val -= removedPtrs[r][i];
-            short res = (short)val;
-            cachedAcc[i] = res;
-            dstAcc[i] = res;
-        }
-    }
+        => NnueKernel.Current.ApplyDiffAndDualStore(cachedAcc, dstAcc, addedPtrs, addedCount, removedPtrs, removedCount, dim);
 
     public void Dispose()
     {
