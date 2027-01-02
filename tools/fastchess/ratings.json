@@ -2772,6 +2772,21 @@
         505,
         24
       ]
+    },
+    "v2.1.2": {
+      "version": "v2.1.2",
+      "date": "2027-01-02",
+      "estimated_elo": 3589,
+      "elo_margin": null,
+      "baseline_opponent": "Anak v2.1.1 (Known Elo: 3589)",
+      "score": "-",
+      "wins": 0,
+      "losses": 0,
+      "draws": 0,
+      "perf_percent": 50.0,
+      "tc": "5+0.05",
+      "pgn": "-",
+      "notes": "Pure-AVX2 NPS patch release (100% bit-exact equivalence verified): load-time 32-byte Dual-Head weight pre-permutation in Avx2NnueKernel (deleting 32 Permute4x64 ops/eval), dual vSum0/vSum1 accumulators in ComputePairwiseAndSkip, 8-wide output-parallel AVX2+FMA PruneNet hidden-layer path, and uniform SimdTarget ProjectReference forwarding fix in Anak.Protocol.csproj (+1.0-1.5% AVX2 NPS on Zen 5; NativeAOT win-x64-avx2 within 2.9% of win-x64-avx512)."
     }
   }
 }

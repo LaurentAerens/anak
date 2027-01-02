@@ -320,6 +320,39 @@ public sealed class PruneNet
                     acc.StoreUnsafe(ref dstRef, (nuint)o);
                 }
             }
+            else if (Avx.IsSupported && Fma.IsSupported && !isLast)
+            {
+                int padOut = _paddedOutDims[l];
+                ref float srcRef = ref MemoryMarshal.GetReference(src);
+                ref float dstRef = ref MemoryMarshal.GetReference(dst);
+                ref float wTRef = ref MemoryMarshal.GetArrayDataReference(_weightsTransposed[l]);
+                ref float bRef = ref MemoryMarshal.GetArrayDataReference(_biasesPadded[l]);
+                Vector256<float> vZero = Vector256<float>.Zero;
+                Vector256<float> vOne = Vector256.Create(1.0f);
+
+                for (int o = 0; o < padOut; o += 8)
+                {
+                    Vector256<float> acc = Vector256.LoadUnsafe(ref bRef, (nuint)o);
+                    for (int i = 0; i < nIn; i++)
+                    {
+                        Vector256<float> vIn = Vector256.Create(Unsafe.Add(ref srcRef, i));
+                        Vector256<float> vW = Vector256.LoadUnsafe(ref wTRef, (nuint)((i * padOut) + o));
+                        acc = Fma.MultiplyAdd(vIn, vW, acc);
+                    }
+
+                    if (_useSCReLU)
+                    {
+                        Vector256<float> c = Vector256.Min(Vector256.Max(acc, vZero), vOne);
+                        acc = c * c;
+                    }
+                    else
+                    {
+                        acc = Vector256.Max(acc, vZero);
+                    }
+
+                    acc.StoreUnsafe(ref dstRef, (nuint)o);
+                }
+            }
             else
             {
                 float[] w = _weights[l];

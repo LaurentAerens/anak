@@ -14,6 +14,41 @@ internal unsafe class Avx2NnueKernel : NnueKernelBase
 {
     public override string Name => AvxVnni.IsSupported ? "AVX2+VNNI" : "AVX2";
 
+    /// <summary>
+    /// Pre-permutes SkipWeights and L1Weights in 32-byte blocks to match
+    /// <see cref="Avx2.PackUnsignedSaturate(Vector256{short}, Vector256{short})"/> qword lane order
+    /// (0, 2, 1, 3), eliminating all 32 runtime Permute4x64 instructions in ComputePairwiseAndSkip.
+    /// </summary>
+    public override void PrepareDualHeadBucket(ref NnueWeights.DualHeadBucket bucket, int hiddenDim)
+    {
+        if (hiddenDim < 128 || (hiddenDim & 127) != 0) return;
+
+        ReadOnlySpan<int> map = [0, 2, 1, 3];
+        int blocks = hiddenDim >> 5; // 32-byte blocks across both halves
+
+        // Permute SkipWeights (4 qwords = 32 bytes per block)
+        long* skip64 = (long*)bucket.SkipWeights;
+        long* tmpSkip = stackalloc long[4];
+        for (int blk = 0; blk < blocks; blk++)
+        {
+            long* dst = skip64 + (blk * 4);
+            for (int q = 0; q < 4; q++) tmpSkip[q] = dst[map[q]];
+            for (int q = 0; q < 4; q++) dst[q] = tmpSkip[q];
+        }
+
+        // Permute L1Weights (each qword = 2 uint32 chunks = 128 bytes of L1 weights; 4 qwords = 512 bytes per block)
+        sbyte* tmpL1 = stackalloc sbyte[512];
+        for (int blk = 0; blk < blocks; blk++)
+        {
+            sbyte* dst = bucket.L1Weights + ((nint)blk * 512);
+            for (int q = 0; q < 4; q++)
+            {
+                Buffer.MemoryCopy(dst + (map[q] * 128), tmpL1 + (q * 128), 128, 128);
+            }
+            Buffer.MemoryCopy(tmpL1, dst, 512, 512);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override void AddFeature16(short* wPtr, short* acc, int dim)
     {
@@ -426,7 +461,8 @@ internal unsafe class Avx2NnueKernel : NnueKernelBase
             Vector256<short> vMax = Vector256.Create(NnueConstants.V2QA);
             Vector256<short> vOne16 = Vector256.Create((short)1);
             Vector256<uint> vZeroU32 = Vector256<uint>.Zero;
-            Vector256<int> vSum = Vector256<int>.Zero;
+            Vector256<int> vSum0 = Vector256<int>.Zero;
+            Vector256<int> vSum1 = Vector256<int>.Zero;
 
             int halfMasks = halfDim >> 6;
             int limit = halfDim & ~63;
@@ -443,15 +479,15 @@ internal unsafe class Avx2NnueKernel : NnueKernelBase
 
                     Vector256<short> op0 = Avx2.MultiplyHigh(oa0.AsUInt16(), Avx2.ShiftLeftLogical(ob0.AsUInt16(), 7)).AsInt16();
                     Vector256<short> op1 = Avx2.MultiplyHigh(oa1.AsUInt16(), Avx2.ShiftLeftLogical(ob1.AsUInt16(), 7)).AsInt16();
-                    Vector256<byte> op = Avx2.Permute4x64(Avx2.PackUnsignedSaturate(op0, op1).AsInt64(), 0b11_01_10_00).AsByte();
+                    Vector256<byte> op = Avx2.PackUnsignedSaturate(op0, op1);
                     op.Store(pOut + idx);
                     oMask |= ((~Vector256.Equals(op.AsUInt32(), vZeroU32).ExtractMostSignificantBits()) & 0xFFu) << (sub * 8);
 
                     Vector256<sbyte> swO = Vector256.Load(skipW + idx);
                     if (AvxVnni.IsSupported)
-                        vSum = AvxVnni.MultiplyWideningAndAdd(vSum, op, swO);
+                        vSum0 = AvxVnni.MultiplyWideningAndAdd(vSum0, op, swO);
                     else
-                        vSum += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(op, swO), vOne16);
+                        vSum0 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(op, swO), vOne16);
 
                     Vector256<short> ta0 = Vector256.Min(Vector256.Max(Vector256.Load(theirAcc + idx), vZero), vMax);
                     Vector256<short> tb0 = Vector256.Min(Vector256.Max(Vector256.Load(theirB + idx), vZero), vMax);
@@ -460,22 +496,22 @@ internal unsafe class Avx2NnueKernel : NnueKernelBase
 
                     Vector256<short> tp0 = Avx2.MultiplyHigh(ta0.AsUInt16(), Avx2.ShiftLeftLogical(tb0.AsUInt16(), 7)).AsInt16();
                     Vector256<short> tp1 = Avx2.MultiplyHigh(ta1.AsUInt16(), Avx2.ShiftLeftLogical(tb1.AsUInt16(), 7)).AsInt16();
-                    Vector256<byte> tp = Avx2.Permute4x64(Avx2.PackUnsignedSaturate(tp0, tp1).AsInt64(), 0b11_01_10_00).AsByte();
+                    Vector256<byte> tp = Avx2.PackUnsignedSaturate(tp0, tp1);
                     tp.Store(pTheir + idx);
                     tMask |= ((~Vector256.Equals(tp.AsUInt32(), vZeroU32).ExtractMostSignificantBits()) & 0xFFu) << (sub * 8);
 
                     Vector256<sbyte> swT = Vector256.Load(skipTheir + idx);
                     if (AvxVnni.IsSupported)
-                        vSum = AvxVnni.MultiplyWideningAndAdd(vSum, tp, swT);
+                        vSum1 = AvxVnni.MultiplyWideningAndAdd(vSum1, tp, swT);
                     else
-                        vSum += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(tp, swT), vOne16);
+                        vSum1 += Avx2.MultiplyAddAdjacent(Avx2.MultiplyAddAdjacent(tp, swT), vOne16);
                 }
 
                 nnzMasks[m] = (ushort)oMask;
                 nnzMasks[halfMasks + m] = (ushort)tMask;
             }
 
-            total = Vector256.Sum(vSum);
+            total = Vector256.Sum(vSum0 + vSum1);
         }
 
         if (i < halfDim)

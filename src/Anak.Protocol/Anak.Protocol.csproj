@@ -20,11 +20,16 @@
     <MetadataUpdateSupport>false</MetadataUpdateSupport>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(SimdTarget)' != ''">
+    <ProjectReference Include="..\Anak.Core\Anak.Core.csproj" AdditionalProperties="SimdTarget=$(SimdTarget)" />
+    <ProjectReference Include="..\Anak.Search\Anak.Search.csproj" AdditionalProperties="SimdTarget=$(SimdTarget)" />
+    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" AdditionalProperties="SimdTarget=$(SimdTarget)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SimdTarget)' == ''">
     <ProjectReference Include="..\Anak.Core\Anak.Core.csproj" />
     <ProjectReference Include="..\Anak.Search\Anak.Search.csproj" />
-    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" AdditionalProperties="SimdTarget=$(SimdTarget)" Condition="'$(SimdTarget)' != ''" />
-    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" Condition="'$(SimdTarget)' == ''" />
+    <ProjectReference Include="..\Anak.Data\Anak.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>
