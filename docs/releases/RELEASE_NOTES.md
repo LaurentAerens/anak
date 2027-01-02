@@ -2,7 +2,7 @@
 
 This document provides a consolidated history of all official releases, validated optimizations, benchmark results, and architectural advancements in the Anak Chess Engine.
 
-> **Current Active Version:** `v2.0.0` (Grounded Rating: **3515 ± 19 CCRL (1T)** — Milestone release wrapping up `v1.0.0` → `v1.3.38`, 7-engine CCRL gauntlet re-anchor, and retuned opening book)  
+> **Current Active Version:** `v2.1.0` (Grounded Rating: **3583 ± 16 CCRL (1T)** — Minor milestone consolidating `v2.0.0` → `v2.0.36`: TimeNet, StopNet, PruneNet, TT/history fixes, NPS overhaul, and full SPSA retune, grounded via 2,100-game `10+0.1` 7-engine CCRL gauntlet)  
 > **Benchmark Archive & Progression:** [`BENCHMARKS.md`](../BENCHMARKS.md)  
 > **Benchmarking Protocol:** [`docs/BENCHMARKING_POLICY.md`](../BENCHMARKING_POLICY.md)  
 > **Failed Experiments & Archive:** [`docs/FAILED_IDEAS.md`](../FAILED_IDEAS.md)
@@ -10,6 +10,16 @@ This document provides a consolidated history of all official releases, validate
 ---
 
 ## 🌟 Releases & Optimization History
+
+### `v2.1.0` (2027-01-02) — The Crazy Ideas Worked: Neural Time, Stop & Prune Pipeline (3583 ± 16 CCRL, +68 CCRL vs v2.0.0)
+- **Category:** Minor Milestone Release (Full Notes: [`RELEASE_v2.1.0.md`](RELEASE_v2.1.0.md))
+- **Grounded CCRL Elo:** **`3583 ± 16` CCRL** (`3593 ± 17` excluding Stockfish; 95% CI logistic MLE across 2,100 games at `10+0.1`, `128 MB` hash against Seer-2.4.0, Ethereal-13.00, Berserk-8, Koivisto-8.0, Clover-6.2, Alexandria-7.0.0, and Stockfish — **+68 CCRL Elo** over `v2.0.0`'s `3515 ± 19`).
+- **Highlights (`v2.0.0` → `v2.1.0`):**
+  - **TimeNet (ATMN v1 → v3):** 4-head Regime-MoE neural time manager (Bullet, Blitz, LongFischer, Cyclic) with zero-allocation inference, ponder-hit time banking, volatility-adaptive aspiration priors, and 0 timeouts.
+  - **StopNet (ASPN v1 → v2):** Stage-2 per-iteration neural network predicting doomed plies before wasting clock budget + `ChangeProbability`-adaptive next-ply aspiration window scaling (`v2.0.16`–`v2.0.19`, `v2.0.32`).
+  - **PruneNet (APRN v1 → v3):** Embedded in-tree neural network for Guarded Extended RFP at depth 7–8, trained with exact-beta Stockfish-teacher supervision (`v2.0.27`, `v2.0.29`, `v2.0.30`).
+  - **Major Engine Fixes & Guards:** TT persistence across `isready` (`v2.0.8`, **+92 Elo**), move-history persistence & `CorrectionHistory` per-search reset (`v2.0.9`, **+36.6 Elo**), `CorrectionHistory` residual gravity fix (`v2.0.20`), `CorrectionHistory` volatility LMR guard (`v2.0.28`, +2.00 Elo), NNUE `|mlpRaw|` nonlinear-tension LMR guard (`v2.0.31`, +3.82 Elo), and Syzygy DTZ 50-move / TimeNet move-1 fixes (`v2.0.24`–`v2.0.25`).
+  - **Throughput & SPSA Sweep:** `+3.5%` bit-exact NPS & memory overhaul (`v2.0.26`) + full 8-batch pre-2.1.0 SPSA retuning sweep (`v2.0.33`–`v2.0.36`, **+19.2 Elo** across `core`, `pruning`, `extensions`, and `history`).
 
 ### `v2.0.0` (2026-12-20) — Major Milestone Release (3515 ± 19 CCRL)
 - **Category:** Major Milestone Release (Full Notes: [`RELEASE_v2.0.0.md`](RELEASE_v2.0.0.md))

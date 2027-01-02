@@ -2732,6 +2732,21 @@
         470,
         32
       ]
+    },
+    "v2.1.0": {
+      "version": "v2.1.0",
+      "date": "2027-01-02",
+      "estimated_elo": 3583,
+      "elo_margin": 16,
+      "baseline_opponent": "7-Engine CCRL Gauntlet (Seer-2.4.0 to Stockfish)",
+      "score": "1001.0 / 2100",
+      "wins": 562,
+      "losses": 660,
+      "draws": 878,
+      "perf_percent": 47.67,
+      "tc": "10+0.1",
+      "pgn": "tools/fastchess/results/gauntlet_20270102_041510/gauntlet_report_20270102_041510.json",
+      "notes": "Minor Milestone v2.1.0 — The Crazy Ideas Worked (+68 CCRL Elo vs v2.0.0: 3515 -> 3583 +/- 16 CCRL in 2,100g 10+0.1 128MB gauntlet; 3593 +/- 17 excluding Stockfish). Consolidates all v2.0.0->v2.1.0 changes: TimeNet (ATMN v1->v3 4-head Regime-MoE neural clock manager, expected to fail but delivered real Elo with 0 timeouts), StopNet (ASPN v1->v2 doomed-iteration predictor + ChangeProbability-adaptive aspiration window), PruneNet (APRN v1->v3 Stockfish-teacher Guarded Extended RFP), TT/history persistence fixes (+92 & +36.6 Elo), CorrectionHistory gravity & volatility LMR guard, NNUE |mlpRaw| tension LMR guard, +3.5% bit-exact NPS overhaul, and 8-batch pre-2.1.0 SPSA retuning sweep (+19.2 Elo across core/pruning/extensions/history)."
     }
   }
 }
